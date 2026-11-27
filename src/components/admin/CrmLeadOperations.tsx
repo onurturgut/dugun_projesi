@@ -32,6 +32,13 @@ function dateTime(value: string) {
   });
 }
 
+function dateTimeLocal(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
 export function CrmLeadOperations({
   leadId,
   team,
@@ -129,6 +136,31 @@ export function CrmLeadOperations({
     } catch (cause) {
       toast.error(
         cause instanceof Error ? cause.message : "Görev güncellenemedi.",
+      );
+    }
+  }
+
+  async function saveTaskPlan(event: FormEvent<HTMLFormElement>, task: CrmTask) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const dueAt = String(form.get("due_at") || "");
+    try {
+      await api(`/admin/crm/tasks/${task.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          priority: form.get("priority"),
+          due_at: dueAt ? new Date(dueAt).toISOString() : null,
+          assigned_to: String(form.get("assigned_to") || "") || null,
+        }),
+      });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["crm-tasks", leadId] }),
+        qc.invalidateQueries({ queryKey: ["crm-leads"] }),
+      ]);
+      toast.success("Görev planı güncellendi.");
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : "Görev planı güncellenemedi.",
       );
     }
   }
@@ -294,6 +326,39 @@ export function CrmLeadOperations({
                         </option>
                       ))}
                   </select>
+                  <form
+                    className="crm-task-plan"
+                    onSubmit={(event) => saveTaskPlan(event, task)}
+                  >
+                    <select
+                      name="priority"
+                      aria-label={`${task.title} önceliği`}
+                      defaultValue={task.priority}
+                    >
+                      <option value="low">Düşük öncelik</option>
+                      <option value="normal">Normal öncelik</option>
+                      <option value="high">Yüksek öncelik</option>
+                    </select>
+                    <input
+                      name="due_at"
+                      aria-label={`${task.title} vadesi`}
+                      type="datetime-local"
+                      defaultValue={dateTimeLocal(task.due_at)}
+                    />
+                    <select
+                      name="assigned_to"
+                      aria-label={`${task.title} sorumlusu`}
+                      defaultValue={task.assigned_to || ""}
+                    >
+                      <option value="">Sorumlu seçilmedi</option>
+                      {team.map((member) => (
+                        <option value={member.id} key={member.id}>
+                          {member.display_name}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit">Planı kaydet</button>
+                  </form>
                 </article>
               ))}
               {tasks.data?.length === 0 ? (

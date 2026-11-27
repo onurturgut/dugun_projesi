@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BUSINESS_CRM_INDEXES,
+  BUSINESS_CRM_MIGRATION,
+  canRestoreRoleBackup,
   classifyLegacyOwnerCandidates,
   duplicateLeadGroups,
+  inspectIndexDefinition,
 } from "../scripts/business-crm-migration-lib.mjs";
 
 test("a single legacy operational account becomes an explicit owner candidate", () => {
@@ -138,5 +141,81 @@ test("duplicate aggregation output is converted to a reviewable report", () => {
         ids: ["lead-1", "lead-2"],
       },
     ],
+  );
+});
+
+test("migration preflight rejects an index with the expected name but wrong contract", () => {
+  const definition = BUSINESS_CRM_INDEXES.find(
+    (index) => index.options.name === "business_leads_partner_idempotency_uq",
+  );
+  const matching = inspectIndexDefinition(definition, [
+    {
+      name: definition.options.name,
+      key: definition.keys,
+      unique: true,
+    },
+  ]);
+  assert.equal(matching.status, "matching");
+  assert.deepEqual(matching.conflicts, []);
+
+  const conflict = inspectIndexDefinition(definition, [
+    {
+      name: definition.options.name,
+      key: { idempotency_key: 1 },
+      unique: false,
+    },
+  ]);
+  assert.equal(conflict.status, "conflict");
+  assert.deepEqual(conflict.conflicts, ["keys", "unique"]);
+});
+
+test("rollback restores only the role written by this migration", () => {
+  const backup = {
+    partner_id: "studio",
+    previous_staff_role: "photographer",
+  };
+  assert.deepEqual(
+    canRestoreRoleBackup(
+      {
+        role: "partner",
+        partner_id: "studio",
+        staff_role: "partner_owner",
+        disabled: false,
+        business_owner_role_migration: {
+          id: BUSINESS_CRM_MIGRATION,
+          previous_staff_role: "photographer",
+        },
+      },
+      backup,
+    ),
+    { action: "restore", safe: true },
+  );
+  assert.deepEqual(
+    canRestoreRoleBackup(
+      {
+        role: "partner",
+        partner_id: "studio",
+        staff_role: "partner_sales",
+        disabled: false,
+        business_owner_role_migration: {
+          id: BUSINESS_CRM_MIGRATION,
+          previous_staff_role: "photographer",
+        },
+      },
+      backup,
+    ),
+    { action: "role_changed_after_migration", safe: false },
+  );
+  assert.deepEqual(
+    canRestoreRoleBackup(
+      {
+        role: "partner",
+        partner_id: "studio",
+        staff_role: "photographer",
+        disabled: false,
+      },
+      backup,
+    ),
+    { action: "already_restored", safe: true },
   );
 });

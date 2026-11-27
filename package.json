@@ -32,6 +32,7 @@
     "test:integration": "node --env-file=.env.local tests/integration.mjs",
     "test:finance-integration": "node --env-file=.env.local ./node_modules/tsx/dist/cli.mjs scripts/finance-integration-test.ts",
     "test:migration-rollback": "node --env-file=.env.local scripts/migration-rollback-test.mjs",
+    "test:business-crm-migration": "node scripts/business-crm-migration-integration-test.mjs",
     "test:accounting-concurrency": "node --env-file=.env.local scripts/accounting-concurrency-test.mjs",
     "test:e2e": "playwright test",
     "test:visual:update": "playwright test tests/e2e/public-visual.spec.ts --update-snapshots"

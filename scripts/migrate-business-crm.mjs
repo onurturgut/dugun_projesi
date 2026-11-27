@@ -1,10 +1,13 @@
 import "./configure-dns.mjs";
+import { randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
 import {
   BUSINESS_CRM_INDEXES,
   BUSINESS_CRM_MIGRATION,
+  canRestoreRoleBackup,
   classifyLegacyOwnerCandidates,
   duplicateLeadGroups,
+  inspectIndexDefinition,
 } from "./business-crm-migration-lib.mjs";
 
 const uri = process.env.MONGODB_URI;
@@ -19,6 +22,39 @@ const mode = rollback ? "rollback" : apply ? "apply" : "dry-run";
 const databaseName = process.env.MONGODB_DB || "wedding_memories";
 const backupCollectionName = "business_crm_migration_backups";
 const client = new MongoClient(uri);
+const lockOwner = randomUUID();
+let lockedDatabase = null;
+
+async function acquireMigrationLock(database) {
+  if (mode === "dry-run") return;
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+  try {
+    const result = await database.collection("migration_locks").findOneAndUpdate(
+      {
+        _id: BUSINESS_CRM_MIGRATION,
+        $or: [{ expires_at: { $lte: now } }, { owner: lockOwner }],
+      },
+      {
+        $set: {
+          owner: lockOwner,
+          mode,
+          acquired_at: now,
+          expires_at: expiresAt,
+        },
+      },
+      { upsert: true, returnDocument: "after" },
+    );
+    if (result?.owner !== lockOwner) throw new Error("migration_lock_unavailable");
+    lockedDatabase = database;
+  } catch (error) {
+    if (error?.code === 11000 || error?.message === "migration_lock_unavailable")
+      throw new Error(
+        `${BUSINESS_CRM_MIGRATION} için başka bir apply/rollback işlemi devam ediyor.`,
+      );
+    throw error;
+  }
+}
 
 async function duplicateReport(database) {
   const leadRows = await database
@@ -152,11 +188,7 @@ async function currentIndexState(database) {
       .collection(definition.collection)
       .indexes()
       .catch(() => []);
-    result.push({
-      collection: definition.collection,
-      name: definition.options.name,
-      exists: indexes.some((item) => item.name === definition.options.name),
-    });
+    result.push(inspectIndexDefinition(definition, indexes));
   }
   return result;
 }
@@ -164,6 +196,7 @@ async function currentIndexState(database) {
 try {
   await client.connect();
   const database = client.db(databaseName);
+  await acquireMigrationLock(database);
   const users = await database
     .collection("users")
     .find(
@@ -190,19 +223,62 @@ try {
       .find({ migration: BUSINESS_CRM_MIGRATION, kind: "staff_role" })
       .toArray();
     let restoredRoles = 0;
+    const unresolvedRoleBackups = [];
     for (const backup of backups) {
-      const result = await database.collection("users").updateOne(
+      const user = await database.collection("users").findOne(
+        { id: backup.user_id },
         {
-          id: backup.user_id,
-          partner_id: backup.partner_id,
-          staff_role: "partner_owner",
-        },
-        {
-          $set: { staff_role: backup.previous_staff_role },
-          $unset: { business_owner_role_migration: "" },
+          projection: {
+            id: 1,
+            partner_id: 1,
+            role: 1,
+            staff_role: 1,
+            disabled: 1,
+            business_owner_role_migration: 1,
+          },
         },
       );
-      restoredRoles += result.modifiedCount;
+      const decision = canRestoreRoleBackup(user, backup);
+      if (!decision.safe) {
+        unresolvedRoleBackups.push({
+          user_id: backup.user_id,
+          partner_id: backup.partner_id,
+          reason: decision.action,
+        });
+        continue;
+      }
+      if (decision.action === "restore") {
+        const result = await database.collection("users").updateOne(
+          {
+            id: backup.user_id,
+            partner_id: backup.partner_id,
+            role: "partner",
+            disabled: { $ne: true },
+            staff_role: "partner_owner",
+            "business_owner_role_migration.id": BUSINESS_CRM_MIGRATION,
+            "business_owner_role_migration.previous_staff_role":
+              backup.previous_staff_role,
+          },
+          {
+            $set: { staff_role: backup.previous_staff_role },
+            $unset: { business_owner_role_migration: "" },
+          },
+        );
+        if (!result.modifiedCount) {
+          unresolvedRoleBackups.push({
+            user_id: backup.user_id,
+            partner_id: backup.partner_id,
+            reason: "concurrent_change",
+          });
+          continue;
+        }
+        restoredRoles += 1;
+      }
+      await database.collection(backupCollectionName).deleteOne({
+        _id: backup._id,
+        migration: BUSINESS_CRM_MIGRATION,
+        kind: "staff_role",
+      });
     }
     const droppedIndexes = [];
     for (const definition of BUSINESS_CRM_INDEXES) {
@@ -229,16 +305,17 @@ try {
           `${definition.collection}.${definition.options.name}`,
         );
     }
-    await database
-      .collection(backupCollectionName)
-      .deleteMany({ migration: BUSINESS_CRM_MIGRATION });
+    await database.collection(backupCollectionName).deleteMany({
+      migration: BUSINESS_CRM_MIGRATION,
+      kind: "index",
+    });
     console.log(
       JSON.stringify(
         {
           migration: BUSINESS_CRM_MIGRATION,
           mode,
           restored_roles: restoredRoles,
-          skipped_role_restores: backups.length - restoredRoles,
+          unresolved_role_backups: unresolvedRoleBackups,
           dropped_indexes: droppedIndexes,
         },
         null,
@@ -260,7 +337,8 @@ try {
         duplicates.quote_ids.length > 0 ||
         duplicates.quote_versions.length > 0 ||
         duplicates.customer_identities.length > 0 ||
-        duplicates.quote_conversions.length > 0,
+        duplicates.quote_conversions.length > 0 ||
+        indexState.some((index) => index.status === "conflict"),
     };
     console.log(JSON.stringify(report, null, 2));
     if (apply) {
@@ -283,7 +361,7 @@ try {
               kind: "index",
               collection: index.collection,
               index_name: index.name,
-              existed_before: index.exists,
+              existed_before: index.status === "matching",
               created_at: now,
             },
           },
@@ -361,5 +439,10 @@ try {
     }
   }
 } finally {
+  if (lockedDatabase)
+    await lockedDatabase.collection("migration_locks").deleteOne({
+      _id: BUSINESS_CRM_MIGRATION,
+      owner: lockOwner,
+    });
   await client.close();
 }

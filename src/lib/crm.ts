@@ -56,9 +56,17 @@ export const crmTaskInput = z
 
 export const crmTaskUpdateInput = z
   .object({
-    status: z.enum(["todo", "in_progress", "done", "cancelled"]),
+    title: z.string().trim().min(2).max(180).optional(),
+    description: z.string().trim().max(2000).optional(),
+    priority: z.enum(["low", "normal", "high"]).optional(),
+    due_at: z.string().datetime().nullable().optional(),
+    assigned_to: z.string().uuid().nullable().optional(),
+    status: z.enum(["todo", "in_progress", "done", "cancelled"]).optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "En az bir görev alanı güncellenmelidir.",
+  });
 
 const transitions: Record<BusinessLeadStatus, readonly BusinessLeadStatus[]> = {
   new: ["contacted", "lost"],

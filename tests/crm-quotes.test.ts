@@ -6,6 +6,7 @@ import {
   crmQuoteStatusInput,
   quotePriceSnapshot,
   quoteFinanceSnapshot,
+  quotePredecessorAction,
   quoteTotals,
   snapshotQuoteLine,
 } from "../src/lib/crm-quotes";
@@ -76,6 +77,16 @@ test("accepted and superseded quotes are terminal", () => {
   assert.equal(canTransitionCrmQuote("sent", "accepted"), true);
   assert.equal(canTransitionCrmQuote("accepted", "sent"), false);
   assert.equal(canTransitionCrmQuote("superseded", "accepted"), false);
+});
+
+test("new versions preserve terminal customer decisions", () => {
+  assert.equal(quotePredecessorAction("accepted"), "block");
+  assert.equal(quotePredecessorAction("draft"), "supersede");
+  assert.equal(quotePredecessorAction("sent"), "supersede");
+  assert.equal(quotePredecessorAction("viewed"), "supersede");
+  assert.equal(quotePredecessorAction("rejected"), "preserve");
+  assert.equal(quotePredecessorAction("expired"), "preserve");
+  assert.equal(quotePredecessorAction("superseded"), "preserve");
 });
 
 test("manual accept or reject requires a customer decision evidence note", () => {

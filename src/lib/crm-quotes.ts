@@ -131,6 +131,14 @@ export function canTransitionCrmQuote(
   return from === to || transitions[from].includes(to);
 }
 
+export function quotePredecessorAction(
+  status: CrmQuoteStatus,
+): "block" | "supersede" | "preserve" {
+  if (status === "accepted") return "block";
+  if (["draft", "sent", "viewed"].includes(status)) return "supersede";
+  return "preserve";
+}
+
 export function snapshotQuoteLine(
   input: z.infer<typeof crmQuoteLineInput>,
   catalogItem?: BusinessCatalogItem | null,

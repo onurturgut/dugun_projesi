@@ -152,3 +152,63 @@ export function duplicateLeadGroups(rows) {
     ids: row.ids,
   }));
 }
+
+function sameDocument(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object")
+    return false;
+  const leftEntries = Object.entries(left);
+  const rightEntries = Object.entries(right);
+  if (leftEntries.length !== rightEntries.length) return false;
+  return leftEntries.every(([key, value]) => sameDocument(value, right[key]));
+}
+
+export function inspectIndexDefinition(definition, indexes) {
+  const actual = indexes.find((index) => index.name === definition.options.name);
+  if (!actual) {
+    return {
+      collection: definition.collection,
+      name: definition.options.name,
+      status: "missing",
+      exists: false,
+      conflicts: [],
+    };
+  }
+
+  const conflicts = [];
+  if (!sameDocument(definition.keys, actual.key)) conflicts.push("keys");
+  for (const option of ["unique", "sparse", "partialFilterExpression"]) {
+    const expected = definition.options[option];
+    const observed = actual[option];
+    if (expected === undefined && observed === undefined) continue;
+    if (!sameDocument(expected, observed)) conflicts.push(option);
+  }
+
+  return {
+    collection: definition.collection,
+    name: definition.options.name,
+    status: conflicts.length ? "conflict" : "matching",
+    exists: true,
+    conflicts,
+  };
+}
+
+export function canRestoreRoleBackup(user, backup) {
+  if (!user) return { action: "missing", safe: false };
+  if (
+    user.partner_id !== backup.partner_id ||
+    user.role !== "partner" ||
+    user.disabled === true
+  )
+    return { action: "identity_changed", safe: false };
+  if (user.staff_role === backup.previous_staff_role)
+    return { action: "already_restored", safe: true };
+  const marker = user.business_owner_role_migration;
+  if (
+    user.staff_role === ownerRole &&
+    marker?.id === BUSINESS_CRM_MIGRATION &&
+    marker?.previous_staff_role === backup.previous_staff_role
+  )
+    return { action: "restore", safe: true };
+  return { action: "role_changed_after_migration", safe: false };
+}

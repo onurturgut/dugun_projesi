@@ -195,6 +195,7 @@ import {
   crmQuoteStatusInput,
   quoteTotals,
   quotePriceSnapshot,
+  quotePredecessorAction,
   quoteFinanceApprovalInput,
   quoteFinanceSnapshot,
   snapshotQuoteLine,
@@ -2687,15 +2688,34 @@ export async function handle(
         partner_id: user.partner_id,
       });
       if (!current) throw new HttpError(404, "CRM görevi bulunamadı.");
-      if (!canTransitionCrmTask(current.status, input.status))
+      const nextStatus = input.status || current.status;
+      if (!canTransitionCrmTask(current.status, nextStatus))
         throw new HttpError(409, "Bu görev durum geçişine izin verilmiyor.");
+      if (input.assigned_to) {
+        const assignee = await database.collection<Account>("users").findOne({
+          id: input.assigned_to,
+          partner_id: user.partner_id,
+          role: "partner",
+          disabled: { $ne: true },
+        });
+        if (!assignee)
+          throw new HttpError(400, "Görev sorumlusu bu işletmeye ait değil.");
+      }
       const now = new Date().toISOString();
+      const changedFields = Object.keys(input);
       const updated = await tasks.findOneAndUpdate(
-        { id: current.id, partner_id: user.partner_id, status: current.status },
+        {
+          id: current.id,
+          partner_id: user.partner_id,
+          status: current.status,
+          updated_at: current.updated_at,
+        },
         {
           $set: {
-            status: input.status,
-            completed_at: input.status === "done" ? now : null,
+            ...input,
+            status: nextStatus,
+            completed_at:
+              nextStatus === "done" ? current.completed_at || now : null,
             updated_at: now,
             updated_by: user.id,
           },
@@ -2704,12 +2724,13 @@ export async function handle(
       );
       if (!updated)
         throw new HttpError(409, "CRM görevi başka bir oturumda güncellendi.");
-      await audit(req, "crm.task_status_changed", user, {
+      await audit(req, "crm.task_updated", user, {
         partner_id: user.partner_id,
         lead_id: current.lead_id,
         task_id: current.id,
         from: current.status,
-        to: input.status,
+        to: nextStatus,
+        changed_fields: changedFields,
       });
       return json(updated);
     }
@@ -2810,7 +2831,10 @@ export async function handle(
               { partner_id: user.partner_id!, lead_id: lead.id },
               { sort: { version: -1 }, session: transaction },
             );
-            if (previous?.status === "accepted")
+            const predecessorAction = previous
+              ? quotePredecessorAction(previous.status)
+              : null;
+            if (predecessorAction === "block")
               throw new HttpError(
                 409,
                 "Kabul edilmiş teklif değiştirilemez veya yeni sürümle değiştirilemez.",
@@ -2840,7 +2864,7 @@ export async function handle(
               updated_at: now,
               updated_by: user.id,
             };
-            if (previous) {
+            if (previous && predecessorAction === "supersede") {
               const superseded = await quotes.updateOne(
                 {
                   id: previous.id,

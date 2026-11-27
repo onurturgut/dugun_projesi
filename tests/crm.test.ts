@@ -5,6 +5,7 @@ import {
   canTransitionLead,
   crmActivityInput,
   crmTaskInput,
+  crmTaskUpdateInput,
   publicLeadInput,
 } from "../src/lib/crm";
 
@@ -86,4 +87,21 @@ test("CRM task lifecycle permits completion and explicit reopen only", () => {
   assert.equal(canTransitionCrmTask("done", "in_progress"), false);
   assert.equal(canTransitionCrmTask("done", "todo"), true);
   assert.equal(canTransitionCrmTask("cancelled", "done"), false);
+});
+
+test("CRM task can be safely rescheduled and reassigned", () => {
+  assert.equal(
+    crmTaskUpdateInput.safeParse({
+      priority: "high",
+      due_at: "2026-11-27T12:00:00.000Z",
+      assigned_to: "6bdbaf0d-1f2e-4f17-aa78-c4d243074cf8",
+    }).success,
+    true,
+  );
+  assert.equal(crmTaskUpdateInput.safeParse({}).success, false);
+  assert.equal(
+    crmTaskUpdateInput.safeParse({ assigned_to: "another-tenant-user" })
+      .success,
+    false,
+  );
 });
