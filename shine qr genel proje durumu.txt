@@ -380,6 +380,36 @@ Sonuc:
 P0 durumu: TAMAMLANDI VE VERITABANINA UYGULANDI.
 
 
+27 KASIM 2026 - P2.3 BANKA MUTABAKATI VE ROLLBACK GUVENLIGI
+============================================================
+
+Tamamlananlar:
+- Ayni tahsilatin birden fazla banka hareketiyle eslestirilmesi engellendi.
+- Tahsilat kilidi ve banka hareketi ayni MongoDB transaction'ina alindi.
+- Banka hareketi ile tahsilat arasinda isletme/tenant uyumu zorunlu kilindi.
+- Kismi unique index ile bire-bir mutabakat veritabani seviyesinde korundu.
+- Eszamanli mutabakat yarisi izole yerel replica-set ile dogrulandi.
+- accounting-ledgers-v2 dry-run, duplicate kontrolu ve migration kilidi eklendi.
+- Rollback yalnizca migration isaretli cari baglarini geri alacak sekilde
+  sinirlandi; sonradan degisen kayitlar korunuyor.
+- Tum koleksiyon indekslerini silen eski rollback davranisi kaldirildi.
+- Muhasebe belgeleri icin taslak, onay, gonderim, kabul/red ve iptal durum
+  makinesi eklendi; kabul ve iptal terminal hale getirildi.
+- Belge durum guncellemesine eski durum + updated_at eszamanlilik korumasi
+  ve onceki/yeni durumu iceren audit kaniti eklendi.
+
+Dogrulama:
+- 165/165 ana test basarili.
+- Typecheck, lint ve production build basarili.
+- Banka mutabakat transaction/tenant/yaris testi basarili.
+- Muhasebe migration apply/idempotency/rollback testi basarili.
+
+Mevcut asama:
+P2.3 uygulama ve yerel kabul seviyesinde tamamlandi. Staging migration veya
+gercek banka saglayicisi islemi yapilmadi. P3 saglayici sandbox ve P4 staging
+kapilari halen insan tarafindan onayli hesap/erisim bekliyor.
+
+
 15 KASIM 2026 - V4 ROL PANELI, ENTEGRASYON RUNTIME VE QA
 ========================================================
 

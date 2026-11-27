@@ -444,6 +444,9 @@ export interface PaymentRecord {
   paid_at: string;
   recorded_at: string;
   recorded_by: string;
+  bank_transaction_id?: string | null;
+  reconciled_at?: string | null;
+  reconciled_by?: string | null;
 }
 export interface PaymentIntentRecord {
   id: string;
@@ -521,13 +524,7 @@ export interface AccountingDocument {
     | "refund_document"
     | "expense_document"
     | "payout_document";
-  status:
-    | "draft"
-    | "pending_approval"
-    | "submitted"
-    | "accepted"
-    | "rejected"
-    | "cancelled";
+  status: import("./accounting-documents").AccountingDocumentStatus;
   document_number?: string;
   external_id?: string;
   issue_date: string;

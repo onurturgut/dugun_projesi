@@ -216,6 +216,7 @@ import {
   outboxIdempotencyKey,
   paymentIntentAmount,
 } from "@/lib/integration-events";
+import { canTransitionAccountingDocument } from "@/lib/accounting-documents";
 const addOnEffectValues: Record<
   NonNullable<AddOnProduct["effect_type"]>,
   readonly number[]
@@ -3468,6 +3469,7 @@ export async function handle(
       const input = z
         .object({
           status: z.enum([
+            "draft",
             "pending_approval",
             "submitted",
             "accepted",
@@ -3479,10 +3481,17 @@ export async function handle(
         })
         .strict()
         .parse(await req.json());
-      const document = await database
-        .collection<AccountingDocument>("accounting_documents")
-        .findOneAndUpdate(
-          { id: path[2], status: { $nin: ["cancelled"] } },
+      const documents =
+        database.collection<AccountingDocument>("accounting_documents");
+      const current = await documents.findOne({ id: path[2] });
+      if (!current) throw new HttpError(404, "Muhasebe belgesi bulunamadı.");
+      if (!canTransitionAccountingDocument(current.status, input.status))
+        throw new HttpError(
+          409,
+          `Muhasebe belgesi ${current.status} durumundan ${input.status} durumuna geçirilemez.`,
+        );
+      const document = await documents.findOneAndUpdate(
+          { id: path[2], status: current.status, updated_at: current.updated_at },
           {
             $set: {
               ...input,
@@ -3493,10 +3502,14 @@ export async function handle(
           { returnDocument: "after", projection: { _id: 0 } },
         );
       if (!document)
-        throw new HttpError(404, "Muhasebe belgesi bulunamadı veya kapalı.");
+        throw new HttpError(
+          409,
+          "Muhasebe belgesi başka bir oturumda güncellendi.",
+        );
       await audit(req, "accounting_document.status_changed", user, {
         document_id: document.id,
-        status: input.status,
+        from: current.status,
+        to: input.status,
       });
       return json(document);
     }
@@ -3604,39 +3617,101 @@ export async function handle(
         .object({ payment_id: z.string().uuid() })
         .strict()
         .parse(await req.json());
-      const payment = await database
-        .collection<PaymentRecord>("payments")
-        .findOne({ id: payment_id, status: "verified" });
-      if (!payment) throw new HttpError(404, "Tahsilat bulunamadı.");
-      const matched = await database
-        .collection<BankTransaction>("bank_transactions")
-        .findOneAndUpdate(
-          {
-            id: path[2],
-            status: "unmatched",
-            direction: "in",
-            amount_cents: payment.amount_cents,
-          },
-          {
-            $set: {
-              status: "matched",
-              payment_id,
-              matched_at: new Date().toISOString(),
-              matched_by: user.id,
+      const payments = database.collection<PaymentRecord>("payments");
+      const bankTransactions =
+        database.collection<BankTransaction>("bank_transactions");
+      const transaction = (await mongoClient()).startSession();
+      let matched: BankTransaction | null = null;
+      try {
+        await transaction.withTransaction(async () => {
+          const payment = await payments.findOne(
+            { id: payment_id, status: "verified" },
+            { session: transaction },
+          );
+          if (!payment) throw new HttpError(404, "Tahsilat bulunamadı.");
+          const bankTransaction = await bankTransactions.findOne(
+            { id: path[2] },
+            { session: transaction },
+          );
+          if (
+            !bankTransaction ||
+            bankTransaction.status !== "unmatched" ||
+            bankTransaction.direction !== "in" ||
+            bankTransaction.amount_cents !== payment.amount_cents
+          )
+            throw new HttpError(
+              409,
+              "Banka hareketi eşleşmeye uygun değil veya tutar farklı.",
+            );
+          if (
+            bankTransaction.partner_id &&
+            bankTransaction.partner_id !== payment.partner_id
+          )
+            throw new HttpError(
+              409,
+              "Banka hareketi ile tahsilat farklı işletmelere ait.",
+            );
+          const now = new Date().toISOString();
+          const paymentLock = await payments.updateOne(
+            {
+              id: payment.id,
+              status: "verified",
+              $or: [
+                { bank_transaction_id: { $exists: false } },
+                { bank_transaction_id: null },
+              ],
             },
-          },
-          { returnDocument: "after", projection: { _id: 0 } },
-        );
-      if (!matched)
-        throw new HttpError(
-          409,
-          "Banka hareketi eşleşmeye uygun değil veya tutar farklı.",
-        );
+            {
+              $set: {
+                bank_transaction_id: bankTransaction.id,
+                reconciled_at: now,
+                reconciled_by: user.id,
+              },
+            },
+            { session: transaction },
+          );
+          if (!paymentLock.modifiedCount)
+            throw new HttpError(
+              409,
+              "Bu tahsilat daha önce başka bir banka hareketiyle eşleştirildi.",
+            );
+          matched = await bankTransactions.findOneAndUpdate(
+            { id: bankTransaction.id, status: "unmatched" },
+            {
+              $set: {
+                status: "matched",
+                payment_id,
+                matched_at: now,
+                matched_by: user.id,
+              },
+            },
+            {
+              returnDocument: "after",
+              projection: { _id: 0 },
+              session: transaction,
+            },
+          );
+          if (!matched)
+            throw new HttpError(
+              409,
+              "Banka hareketi başka bir oturumda eşleştirildi.",
+            );
+        });
+      } catch (reason) {
+        if (reason instanceof MongoServerError && reason.code === 11000)
+          throw new HttpError(
+            409,
+            "Tahsilat veya banka hareketi daha önce eşleştirildi.",
+          );
+        throw reason;
+      } finally {
+        await transaction.endSession();
+      }
       await audit(req, "bank_transaction.matched", user, {
         bank_transaction_id: path[2],
         payment_id,
       });
-      return json(matched);
+      return json(matched!);
     }
     if (route === "admin/photographers" && method === "GET" && user) {
       requireManager(user);

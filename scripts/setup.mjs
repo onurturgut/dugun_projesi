@@ -62,6 +62,14 @@ try {
     db
       .collection("payments")
       .createIndex({ sale_id: 1, status: 1, paid_at: -1 }),
+    db.collection("payments").createIndex(
+      { bank_transaction_id: 1 },
+      {
+        name: "payments_bank_transaction_uq",
+        unique: true,
+        partialFilterExpression: { bank_transaction_id: { $type: "string" } },
+      },
+    ),
     db
       .collection("accounting_documents")
       .createIndex({ id: 1 }, { unique: true }),
