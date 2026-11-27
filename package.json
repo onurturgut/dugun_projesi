@@ -23,6 +23,7 @@
     "business-crm:migrate:rollback": "node --env-file=.env.local scripts/migrate-business-crm.mjs --rollback",
     "integrations:migrate:apply": "node --env-file=.env.local scripts/migrate-integration-runtime.mjs --apply",
     "integrations:migrate:rollback": "node --env-file=.env.local scripts/migrate-integration-runtime.mjs --rollback",
+    "integrations:migrate:check": "node --env-file=.env.local scripts/migrate-integration-runtime.mjs",
     "demo:seed": "node --env-file=.env.local scripts/seed-demo-accounts.mjs",
     "maintenance": "node --env-file=.env.local scripts/maintenance.mjs",
     "worker": "node --env-file=.env.local scripts/maintenance.mjs --watch",
@@ -37,6 +38,7 @@
     "test:accounting-concurrency": "node --env-file=.env.local scripts/accounting-concurrency-test.mjs",
     "test:bank-reconciliation": "node scripts/bank-reconciliation-integration-test.mjs",
     "test:accounting-migration": "node scripts/accounting-migration-integration-test.mjs",
+    "test:integration-migration": "node scripts/integration-migration-integration-test.mjs",
     "test:e2e": "playwright test",
     "test:visual:update": "playwright test tests/e2e/public-visual.spec.ts --update-snapshots"
   },

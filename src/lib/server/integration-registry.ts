@@ -33,5 +33,8 @@ export function availableIntegrationProviders(): IntegrationProviderRegistry {
     Object.values(integrationWebhookAdapters).filter(
       (adapter): adapter is IntegrationWebhookAdapter => Boolean(adapter),
     ),
+    Object.values(integrationWebhookHandlers).filter(
+      (handler): handler is NonNullable<typeof handler> => Boolean(handler),
+    ),
   );
 }

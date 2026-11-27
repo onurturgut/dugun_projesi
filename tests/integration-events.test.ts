@@ -366,7 +366,7 @@ test("outbox processor dead-letters expired payment intent before provider deliv
 });
 
 test("integration migration creates a provider-scoped outbox queue index", () => {
-  const migration = readFileSync("scripts/migrate-integration-runtime.mjs", "utf8");
+  const migration = readFileSync("scripts/integration-migration-lib.mjs", "utf8");
   assert.match(migration, /integration_outbox_provider_queue_v2/);
   assert.match(migration, /\{ capability: 1, provider: 1, status: 1, available_at: 1, created_at: 1 \}/);
   assert.match(migration, /integration_webhooks_provider_queue_v2/);

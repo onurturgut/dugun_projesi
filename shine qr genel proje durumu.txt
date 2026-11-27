@@ -554,3 +554,23 @@ Harici kosula bagli kalanlar:
   ortami saglandiginda calistirilacak; yerel testler staging yerine gecmez.
 - Staging migration apply/rollback provasi ve gercek rol hesaplariyla manuel
   ekran okuyucu/klavye kabul turu.
+
+
+27 KASIM 2026 - P3 READINESS VE ENTEGRASYON MIGRATION V2
+========================================================
+
+Tamamlananlar:
+- Payment/banking readiness outbound + webhook dogrulama + handler uclusu ayni
+  saglayici icin tam olmadan acilmayacak sekilde fail-closed yapildi.
+- integration-runtime-v2 icin dry-run ve tam index sozlesmesi kontrolu eklendi.
+- Apply/rollback migration kilidiyle eszamanli calisma engellendi.
+- Yalnizca migration tarafindan olusturulan indeksler sahiplik backup'ina alindi.
+- Rollback onceden var olan indeksleri koruyor; sonradan degistirilmis indexi
+  otomatik silmek yerine insan incelemesine birakiyor.
+- Yerel MongoDB ile lock, conflict, idempotent apply ve guvenli rollback kabul
+  testi basarili.
+
+Mevcut sinir:
+Gercek POS, banka, SMS, WhatsApp, e-posta, takvim ve muhasebe saglayicilari
+insan tarafindan onaylanmadi. Bu nedenle adapter kaydi, gercek sandbox kabul ve
+harici eylemler kapali kalmaya devam ediyor.

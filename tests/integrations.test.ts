@@ -31,7 +31,7 @@ test("integration readiness never exposes secret values", () => {
   );
 });
 
-test("payment and banking readiness require matching outbound and webhook adapters", () => {
+test("payment and banking readiness require matching outbound, webhook and handler adapters", () => {
   assert.deepEqual(
     registeredProviderRegistry(
       [
@@ -39,11 +39,21 @@ test("payment and banking readiness require matching outbound and webhook adapte
         { capability: "email", provider: "approved-mail" },
       ],
       [{ capability: "payment", provider: "different-pos" }],
+      [{ capability: "payment", provider: "approved-pos" }],
     ),
     { email: ["approved-mail"] },
   );
   assert.deepEqual(
     registeredProviderRegistry(
+      [{ capability: "payment", provider: "approved-pos" }],
+      [{ capability: "payment", provider: "approved-pos" }],
+      [],
+    ),
+    {},
+  );
+  assert.deepEqual(
+    registeredProviderRegistry(
+      [{ capability: "payment", provider: "approved-pos" }],
       [{ capability: "payment", provider: "approved-pos" }],
       [{ capability: "payment", provider: "approved-pos" }],
     ),

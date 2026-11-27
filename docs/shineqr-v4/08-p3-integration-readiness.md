@@ -21,6 +21,13 @@ P3 başlatıldı; sağlayıcıdan bağımsız hazırlık ve güvenlik katmanı k
 - İşletme ayarlarında hazır sağlayıcı sayısı gösterilir.
 - HMAC-SHA256 webhook imza doğrulama çekirdeği ve hatalı imza testleri eklendi.
 - `external_actions_enabled` güvenli varsayılanla `false` tutulur.
+- Payment ve banking readiness yalnızca aynı sağlayıcıya ait outbound,
+  imza doğrulayan webhook ve olay işleyici handler üçlüsü birlikte kayıtlıysa
+  `ready` olur; eksik zincir fail-closed kalır.
+- Entegrasyon indeks migration'ı dry-run, tam indeks sözleşmesi kontrolü,
+  migration kilidi ve oluşturulan indekse ait sahiplik backup'ı kullanır.
+- Rollback yalnızca bu migration'ın oluşturduğu ve daha sonra
+  değiştirilmemiş indeksleri kaldırır; önceden var olan indeksleri korur.
 
 ## Henüz yapılmayanlar
 

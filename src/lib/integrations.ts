@@ -14,15 +14,20 @@ export type IntegrationProviderRegistry = Partial<Record<IntegrationCapability, 
 export function registeredProviderRegistry(
   outbound: readonly { capability: IntegrationCapability; provider: string }[],
   webhooks: readonly { capability: IntegrationCapability; provider: string }[],
+  handlers: readonly { capability: IntegrationCapability; provider: string }[] = [],
 ): IntegrationProviderRegistry {
   const registry: Partial<Record<IntegrationCapability, string[]>> = {};
   const webhookPairs = new Set(
     webhooks.map((adapter) => `${adapter.capability}:${adapter.provider}`),
   );
+  const handlerPairs = new Set(
+    handlers.map((handler) => `${handler.capability}:${handler.provider}`),
+  );
   for (const adapter of outbound) {
     if (
       ["payment", "banking"].includes(adapter.capability) &&
-      !webhookPairs.has(`${adapter.capability}:${adapter.provider}`)
+      (!webhookPairs.has(`${adapter.capability}:${adapter.provider}`) ||
+        !handlerPairs.has(`${adapter.capability}:${adapter.provider}`))
     )
       continue;
     registry[adapter.capability] = Array.from(
