@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Edit3, PackagePlus, Power, Save, X } from "lucide-react";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { BusinessCatalogItem } from "@/lib/models";
 import { Notice } from "./Fields";
+import { StorefrontImageEditor, storefrontImagePresets } from "./StorefrontImageEditor";
 
 type Draft = {
   kind: BusinessCatalogItem["kind"];
@@ -84,6 +86,10 @@ export function StorefrontCatalogPanel() {
   const catalog = useQuery({
     queryKey: ["storefront-catalog"],
     queryFn: () => api<BusinessCatalogItem[]>("/admin/storefront-catalog"),
+  });
+  const storefront = useQuery({
+    queryKey: ["partner-storefront"],
+    queryFn: () => api<{ partner: { id: string } }>("/admin/storefront"),
   });
 
   async function save() {
@@ -250,6 +256,17 @@ export function StorefrontCatalogPanel() {
             }
           />
         </label>
+        {storefront.data?.partner.id ? (
+          <div className="catalog-wide">
+            <StorefrontImageEditor
+              preset={storefrontImagePresets.product}
+              partnerId={storefront.data.partner.id}
+              value={draft.image_url}
+              buttonLabel={draft.image_url ? "Kart görselini değiştir" : "Kart görseli yükle"}
+              onUploaded={(image_url) => setDraft({ ...draft, image_url })}
+            />
+          </div>
+        ) : null}
         <label className="form-field catalog-wide">
           <span>Görsel adresi</span>
           <input
@@ -314,6 +331,7 @@ export function StorefrontCatalogPanel() {
         {catalog.isLoading ? <p>Katalog yükleniyor…</p> : null}
         {catalog.data?.map((item) => (
           <article key={item.id}>
+            {item.image_url ? <span className="catalog-list-image"><Image src={item.image_url} alt="" fill unoptimized sizes="88px" /></span> : <span className="catalog-list-image is-empty"><PackagePlus size={20} /></span>}
             <div>
               <span>
                 {item.kind === "service"

@@ -203,6 +203,26 @@ export function PartnerSettingsPanel() {
               onChange={(e) => profile("instagram_url", e.target.value)}
             />
           </label>
+          <label className="form-field">
+            <span>TikTok adresi (HTTPS)</span>
+            <input
+              type="url"
+              value={form.profile.tiktok_url}
+              maxLength={500}
+              placeholder="https://tiktok.com/@…"
+              onChange={(e) => profile("tiktok_url", e.target.value)}
+            />
+          </label>
+          <label className="form-field">
+            <span>Facebook adresi (HTTPS)</span>
+            <input
+              type="url"
+              value={form.profile.facebook_url}
+              maxLength={500}
+              placeholder="https://facebook.com/…"
+              onChange={(e) => profile("facebook_url", e.target.value)}
+            />
+          </label>
           <label className="form-field partner-settings-wide">
             <span>Hizmet verilen şehirler</span>
             <input

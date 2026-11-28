@@ -1,15 +1,33 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { resolveRequestId } from "@/lib/request-id";
 
 const rootDomain = process.env.INVITATION_ROOT_DOMAIN || "davetiye.shineqr.com";
 
 export function proxy(request: NextRequest) {
+  const requestId = resolveRequestId(
+    request.headers.get("x-shineqr-request-id"),
+    () => crypto.randomUUID(),
+  );
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-shineqr-request-id", requestId);
   const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").split(":")[0].toLowerCase();
-  if (request.nextUrl.pathname !== "/" || !host.endsWith(`.${rootDomain}`)) return NextResponse.next();
+  let response: NextResponse;
+  if (request.nextUrl.pathname !== "/" || !host.endsWith(`.${rootDomain}`))
+    response = NextResponse.next({ request: { headers: requestHeaders } });
+  else {
   const subdomain = host.slice(0, -(rootDomain.length + 1));
-  if (!subdomain || subdomain.includes(".") || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return NextResponse.next();
-  const url = request.nextUrl.clone();
-  url.pathname = `/invitation/${subdomain}`;
-  return NextResponse.rewrite(url);
+    if (!subdomain || subdomain.includes(".") || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain))
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+    else {
+      const url = request.nextUrl.clone();
+      url.pathname = `/invitation/${subdomain}`;
+      response = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    }
+  }
+  response.headers.set("x-shineqr-request-id", requestId);
+  return response;
 }
 
-export const config = { matcher: "/" };
+export const config = {
+  matcher: "/((?!_next/static|_next/image|favicon.ico).*)",
+};

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { ExternalLink, Save, Store, UploadCloud } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -7,26 +8,39 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { BUSINESS_TYPE_LABELS } from "@/lib/business-directory";
-import type { BusinessStorefront, BusinessType } from "@/lib/models";
+import type { BusinessStorefront, BusinessType, PartnerSettings } from "@/lib/models";
 import { Notice } from "./Fields";
+import { StorefrontImageEditor, storefrontImagePresets } from "./StorefrontImageEditor";
+import { StorefrontLivePreview } from "./StorefrontLivePreview";
+import { WorkingHoursEditor } from "./WorkingHoursEditor";
 
 type StorefrontResponse = {
   storefront: BusinessStorefront;
   business_types: BusinessType[];
   preview_url: string;
+  partner: { id: string; name: string; logo_url: string; phone: string; address: string };
+  profile: PartnerSettings["profile"];
 };
 
 export function StorefrontSettingsPanel() {
   const qc = useQueryClient();
   const [form, setForm] = useState<BusinessStorefront | null>(null);
   const [busy, setBusy] = useState(false);
+  const [profile, setProfile] = useState<PartnerSettings["profile"] | null>(null);
   const storefront = useQuery({
     queryKey: ["partner-storefront"],
     queryFn: () => api<StorefrontResponse>("/admin/storefront"),
   });
+  const settings = useQuery({
+    queryKey: ["partner-settings"],
+    queryFn: () => api<PartnerSettings>("/admin/partner-settings"),
+  });
   useEffect(() => {
     if (storefront.data) setForm(storefront.data.storefront);
   }, [storefront.data]);
+  useEffect(() => {
+    if (settings.data) setProfile(settings.data.profile);
+  }, [settings.data]);
 
   async function save(status: BusinessStorefront["status"]) {
     if (!form) return;
@@ -40,6 +54,8 @@ export function StorefrontSettingsPanel() {
         service_cities: form.service_cities,
         featured_services: form.featured_services,
         whatsapp_phone: form.whatsapp_phone,
+        public_address: form.public_address,
+        map_url: form.map_url,
         show_phone: form.show_phone,
         show_address: form.show_address,
       };
@@ -47,10 +63,24 @@ export function StorefrontSettingsPanel() {
         method: "PATCH",
         body: JSON.stringify({ ...editable, status }),
       });
+      if (profile && settings.data) {
+        await api<PartnerSettings>("/admin/partner-settings", {
+          method: "PATCH",
+          body: JSON.stringify({
+            profile,
+            brand: settings.data.brand,
+            locations: settings.data.locations,
+            organization_defaults: settings.data.organization_defaults,
+            notifications: settings.data.notifications,
+            privacy: settings.data.privacy,
+          }),
+        });
+      }
       setForm(updated.storefront);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["partner-storefront"] }),
         qc.invalidateQueries({ queryKey: ["public-businesses"] }),
+        qc.invalidateQueries({ queryKey: ["partner-settings"] }),
       ]);
       toast.success(
         status === "published"
@@ -69,7 +99,7 @@ export function StorefrontSettingsPanel() {
   }
 
   if (storefront.error) return <Notice>{storefront.error.message}</Notice>;
-  if (!form)
+  if (!form || !storefront.data || !profile)
     return <div className="admin-empty">Dijital mağaza yükleniyor…</div>;
 
   const categories = storefront.data?.business_types || [];
@@ -106,7 +136,18 @@ export function StorefrontSettingsPanel() {
         ))}
       </div>
 
+      <StorefrontLivePreview storefront={form} partner={storefront.data.partner} profile={profile} />
+
+      <section className="storefront-studio-section" id="storefront-brand">
+        <div className="storefront-studio-heading"><div><span>01</span><h4>Logo ve marka görünümü</h4><p>Logo işletme detayında kare alana yerleşir.</p></div></div>
+        <StorefrontImageEditor preset={storefrontImagePresets.logo} partnerId={storefront.data.partner.id} value={storefront.data.partner.logo_url} buttonLabel={storefront.data.partner.logo_url ? "Logoyu değiştir" : "Logo yükle"} onUploaded={async (logo_url) => { await api("/admin/storefront-logo", { method: "PATCH", body: JSON.stringify({ logo_url }) }); await storefront.refetch(); }} />
+      </section>
+
       <div className="partner-settings-grid">
+        <label className="form-field">
+          <span>Vitrinde görünen işletme adı</span>
+          <input value={profile.public_name} maxLength={160} placeholder={storefront.data.partner.name} onChange={(event) => setProfile({ ...profile, public_name: event.target.value })} />
+        </label>
         <label className="form-field">
           <span>Mağaza adresi</span>
           <div className="storefront-slug-field">
@@ -137,6 +178,18 @@ export function StorefrontSettingsPanel() {
             }
           />
         </label>
+        <label className="form-field partner-settings-wide">
+          <span>Mağazada gösterilecek açık adres</span>
+          <input value={form.public_address} maxLength={500} placeholder={storefront.data.partner.address || "İşletme adresini yazın"} onChange={(event) => setForm({ ...form, public_address: event.target.value })} />
+          <small>Bu adres yalnızca “Adresi mağazada göster” seçeneği açıksa yayınlanır.</small>
+        </label>
+        <label className="form-field partner-settings-wide">
+          <span>Harita / yol tarifi bağlantısı</span>
+          <input type="url" value={form.map_url} maxLength={1000} placeholder="https://maps.google.com/…" onChange={(event) => setForm({ ...form, map_url: event.target.value })} />
+        </label>
+        <div className="partner-settings-wide">
+          <WorkingHoursEditor value={profile.working_hours} onChange={(working_hours) => setProfile({ ...profile, working_hours })} />
+        </div>
         <label className="form-field partner-settings-wide">
           <span>Kısa mağaza açıklaması</span>
           <textarea
@@ -198,6 +251,18 @@ export function StorefrontSettingsPanel() {
             }
           />
         </label>
+        <label className="form-field">
+          <span>Instagram profili</span>
+          <input type="url" value={profile.instagram_url} placeholder="https://instagram.com/…" onChange={(event) => setProfile({ ...profile, instagram_url: event.target.value })} />
+        </label>
+        <label className="form-field">
+          <span>TikTok profili</span>
+          <input type="url" value={profile.tiktok_url} placeholder="https://tiktok.com/@…" onChange={(event) => setProfile({ ...profile, tiktok_url: event.target.value })} />
+        </label>
+        <label className="form-field">
+          <span>Facebook profili</span>
+          <input type="url" value={profile.facebook_url} placeholder="https://facebook.com/…" onChange={(event) => setProfile({ ...profile, facebook_url: event.target.value })} />
+        </label>
         <label className="partner-setting-toggle">
           <span>
             <strong>Telefonu mağazada göster</strong>
@@ -228,13 +293,14 @@ export function StorefrontSettingsPanel() {
         </label>
       </div>
 
-      <div className="storefront-media-note">
-        <UploadCloud size={18} />
-        <p>
-          Kapak galerisi için güvenli medya yükleme alanı ürün/hizmet kataloğu
-          diliminde eklenecek. Mevcut kapaklar korunur.
-        </p>
-      </div>
+      <section className="storefront-studio-section" id="storefront-gallery">
+        <div className="storefront-studio-heading"><div><span>02</span><h4>Kapak ve fotoğraf galerisi</h4><p>İlk görsel büyük kapak, diğerleri galeri küçük resimleri olarak kullanılır.</p></div><small>{form.cover_images.length} / 12 görsel</small></div>
+        <div className="storefront-gallery-editor">
+          {form.cover_images.map((url, index) => <article key={`${url}-${index}`}><div><Image src={url} alt="" fill unoptimized sizes="240px" /></div><span>{index === 0 ? "Ana kapak" : `Galeri ${index}`}</span><button type="button" onClick={() => setForm({ ...form, cover_images: form.cover_images.filter((_, itemIndex) => itemIndex !== index) })}>Kaldır</button></article>)}
+        </div>
+        {form.cover_images.length < 12 ? <StorefrontImageEditor preset={storefrontImagePresets.gallery} partnerId={storefront.data.partner.id} onUploaded={(url) => setForm({ ...form, cover_images: [...form.cover_images, url] })} buttonLabel="Galeri görseli ekle" /> : null}
+        <div className="storefront-media-note"><UploadCloud size={18} /><p>Görseli yüklemeden önce yakınlaştırabilir ve yatay/dikey konumunu ayarlayabilirsiniz. Çıktı vitrin kartı oranında hazırlanır.</p></div>
+      </section>
 
       <div className="storefront-actions">
         <button

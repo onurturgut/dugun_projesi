@@ -292,6 +292,47 @@ final result: passed
 
 final result: blocked
 
+---
+
+# İşletme vitrini referans eşleştirmesi — 2026-11-28
+
+## Evidence
+
+- Source visual truth: `C:/Users/onurt/Downloads/Mavi Kare Stüdyo düğün fotoğrafçılığı vitrini.png` (1024 × 1536 px).
+- Implementation target: `/isletmeler/mavi-kare-studyo-demo`.
+- Intended desktop comparison viewport: 1024 × 1536 CSS px at device scale factor 1.
+- Implementation screenshot: unavailable; Computer Use returned `browser access host is unavailable`.
+- HTTP evidence: local Next.js route returned status 200; production build completed successfully.
+- State: demo storefront with all service categories selected.
+
+## Required fidelity surfaces
+
+- Fonts and typography: reference-like compact sans-serif hierarchy, heavy business/section headings and smaller UI copy were implemented; browser wrapping remains visually unverified.
+- Spacing and layout rhythm: header, breadcrumb, two-column identity/gallery hero, two-column service cards, sticky contact rail and gallery follow the source composition; exact rendered geometry remains unverified.
+- Colors and visual tokens: white background, pale blue surfaces, blue primary actions, green WhatsApp action and subtle blue-gray borders match the source direction.
+- Image quality and asset fidelity: existing local wedding photography and ShineQR brand assets are used; no placeholder boxes, CSS drawings or inline SVG assets were introduced.
+- Copy and content: Mavi Kare Stüdyo is explicitly marked as a demo storefront. Existing real storefronts continue to use API-provided business and catalog content.
+
+## Primary interactions
+
+- Service category filtering is implemented.
+- Contact, WhatsApp, call, directions, gallery and lead-form anchors are wired.
+- Desktop, tablet and mobile CSS breakpoints are implemented.
+- Browser interaction and console checks are blocked because no browser surface is available.
+
+## Findings
+
+- [P1] Same-viewport rendered comparison is unavailable, so the requested “birebir” visual acceptance cannot yet be certified.
+- [P2] Existing local photography matches the wedding subject and composition but is not pixel-identical to the photographs embedded in the supplied mockup.
+
+## Comparison history
+
+1. The previous burgundy/cream generic marketing storefront was replaced with a dedicated white/blue business shell and reference-matched detail layout.
+2. Automated type, lint, business-directory and production-build gates passed.
+3. Post-fix visual capture could not be produced because the browser access host was unavailable.
+
+final result: blocked
+
 ## Esra–Hüseyin responsive pass — 2026-11-15
 
 - Target: `/wedding/esrahuseyin`, loading and wedding idle-upload states.

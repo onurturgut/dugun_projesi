@@ -22,6 +22,8 @@ const partnerSettings = {
     public_name: "Mavi Kare Stüdyo",
     website_url: "https://example.com",
     instagram_url: "https://instagram.com/example",
+    tiktok_url: "https://tiktok.com/@example",
+    facebook_url: "https://facebook.com/example",
     service_cities: ["Elazığ", "Malatya"],
     working_hours: "Pazartesi - Cumartesi 09:00 - 19:00",
     operations_contact_name: "Operasyon Ekibi",
@@ -68,6 +70,8 @@ const storefront = {
   service_cities: ["Elazığ", "Malatya"],
   featured_services: ["Düğün çekimi", "Albüm", "Drone"],
   whatsapp_phone: "05321234567",
+  public_address: "Elazığ Merkez",
+  map_url: "https://maps.google.com/?q=Elazig",
   show_phone: true,
   show_address: true,
   updated_at: "2026-11-16T08:00:00.000Z",
@@ -103,6 +107,14 @@ async function mockPartnerApi(page: Page, theme: "light" | "dark") {
         storefront,
         business_types: ["photography"],
         preview_url: "/isletmeler/mavi-kare-studyo",
+        partner: {
+          id: "partner-photographer",
+          name: "Mavi Kare Stüdyo",
+          logo_url: "/brand/shineqr-mark.png",
+          phone: "05321234567",
+          address: "Elazığ Merkez",
+        },
+        profile: partnerSettings.profile,
       },
       "/api/admin/storefront-catalog": [
         {

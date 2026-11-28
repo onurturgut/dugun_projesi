@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MarketingShell } from "@/components/marketing/MarketingShell";
+import { BusinessShell } from "@/components/business/BusinessShell";
 import { BusinessDirectory } from "@/components/business/BusinessDirectory";
 
 export const metadata: Metadata = {
@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 
 export default function BusinessesPage() {
   return (
-    <MarketingShell>
+    <BusinessShell>
       <BusinessDirectory />
-    </MarketingShell>
+    </BusinessShell>
   );
 }

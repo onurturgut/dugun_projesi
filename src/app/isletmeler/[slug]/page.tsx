@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MarketingShell } from "@/components/marketing/MarketingShell";
+import { BusinessShell } from "@/components/business/BusinessShell";
 import { BusinessDetail } from "@/components/business/BusinessDetail";
 
 export const metadata: Metadata = {
@@ -14,8 +14,8 @@ export default async function BusinessPage({
 }) {
   const { slug } = await params;
   return (
-    <MarketingShell>
+    <BusinessShell detail>
       <BusinessDetail slug={slug} />
-    </MarketingShell>
+    </BusinessShell>
   );
 }

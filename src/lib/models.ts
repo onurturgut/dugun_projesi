@@ -32,6 +32,8 @@ export interface BusinessStorefront {
   service_cities: string[];
   featured_services: string[];
   whatsapp_phone: string;
+  public_address: string;
+  map_url: string;
   show_phone: boolean;
   show_address: boolean;
   published_at?: string | null;
@@ -278,6 +280,8 @@ export interface PartnerSettings {
     public_name: string;
     website_url: string;
     instagram_url: string;
+    tiktok_url: string;
+    facebook_url: string;
     service_cities: string[];
     working_hours: string;
     operations_contact_name: string;

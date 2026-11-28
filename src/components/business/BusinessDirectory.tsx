@@ -13,6 +13,7 @@ import {
 } from "@/lib/business-directory";
 import type { BusinessType } from "@/lib/models";
 import styles from "./business.module.css";
+import { demoBusiness } from "@/lib/demo-business";
 
 const fallbackImage = "/marketing/shineqr-wedding-hero-composition.png";
 const imageFor = (business: PublicBusiness) =>
@@ -24,10 +25,12 @@ export function BusinessDirectory() {
   const businesses = useQuery({
     queryKey: ["public-businesses"],
     queryFn: () => api<PublicBusiness[]>("/businesses"),
+    initialData: [demoBusiness],
   });
   const visible = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("tr-TR");
-    return (businesses.data || []).filter((business) => {
+    const source = [demoBusiness, ...(businesses.data || []).filter((item) => item.id !== demoBusiness.id)];
+    return source.filter((business) => {
       const matchesType =
         type === "all" || business.business_types.includes(type);
       const haystack = [
@@ -103,9 +106,9 @@ export function BusinessDirectory() {
           {!businesses.isLoading ? <span>{visible.length} işletme</span> : null}
         </div>
 
-        {businesses.isLoading ? (
+        {businesses.isLoading && !visible.length ? (
           <div className={styles.state}>İşletmeler yükleniyor…</div>
-        ) : businesses.error ? (
+        ) : businesses.error && !visible.length ? (
           <div className={styles.state} role="alert">
             İşletmeler şu anda yüklenemedi. Lütfen daha sonra yeniden deneyin.
           </div>

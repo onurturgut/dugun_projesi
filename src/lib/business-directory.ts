@@ -57,6 +57,8 @@ export const businessStorefrontInput = z
       .string()
       .regex(/^0[0-9]{10}$/)
       .or(z.literal("")),
+    public_address: z.string().trim().max(500).default(""),
+    map_url: z.string().trim().max(1000).refine((value) => !value || (value.startsWith("https://") && z.string().url().safeParse(value).success), "Harita bağlantısı HTTPS olmalı.").default(""),
     show_phone: z.boolean(),
     show_address: z.boolean(),
   })
@@ -76,6 +78,13 @@ export type PublicBusiness = {
   whatsapp_phone: string | null;
   phone: string | null;
   address: string | null;
+  map_url: string | null;
+  working_hours: string | null;
+  social_links: {
+    instagram: string | null;
+    tiktok: string | null;
+    facebook: string | null;
+  };
 };
 
 export function publicBusiness(partner: Partner): PublicBusiness | null {
@@ -104,7 +113,14 @@ export function publicBusiness(partner: Partner): PublicBusiness | null {
     featured_services: storefront?.featured_services || [],
     whatsapp_phone: storefront?.whatsapp_phone || null,
     phone: storefront?.show_phone ? partner.phone || null : null,
-    address: storefront?.show_address ? partner.address || null : null,
+    address: storefront?.show_address ? storefront.public_address || partner.address || null : null,
+    map_url: storefront?.show_address ? storefront.map_url || null : null,
+    working_hours: partner.settings?.profile.working_hours || null,
+    social_links: {
+      instagram: partner.settings?.profile.instagram_url || null,
+      tiktok: partner.settings?.profile.tiktok_url || null,
+      facebook: partner.settings?.profile.facebook_url || null,
+    },
   };
 }
 
@@ -120,6 +136,8 @@ export function defaultStorefront(
     service_cities: [],
     featured_services: [],
     whatsapp_phone: "",
+    public_address: "",
+    map_url: "",
     show_phone: false,
     show_address: false,
   };

@@ -7,6 +7,22 @@ test("partner settings start with safe notification defaults", () => {
   assert.equal(settings.profile.public_name, "Işık Davet");
   assert.equal(settings.notifications.quota_warning, true);
   assert.equal(settings.notifications.weekly_summary, false);
+  assert.equal(settings.profile.tiktok_url, "");
+  assert.equal(settings.profile.facebook_url, "");
+});
+
+test("social profile links require HTTPS", () => {
+  const settings = defaultPartnerSettings({ name: "Işık Davet" });
+  const input = {
+    profile: settings.profile,
+    brand: settings.brand,
+    locations: settings.locations,
+    organization_defaults: settings.organization_defaults,
+    notifications: settings.notifications,
+    privacy: settings.privacy,
+  };
+  assert.equal(partnerSettingsInput.safeParse({ ...input, profile: { ...input.profile, tiktok_url: "http://tiktok.com/example" } }).success, false);
+  assert.equal(partnerSettingsInput.safeParse({ ...input, profile: { ...input.profile, facebook_url: "https://facebook.com/example" } }).success, true);
 });
 
 test("partner settings reject non-HTTPS links and unknown commercial fields", () => {

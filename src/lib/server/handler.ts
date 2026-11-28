@@ -217,6 +217,7 @@ import {
   paymentIntentAmount,
 } from "@/lib/integration-events";
 import { canTransitionAccountingDocument } from "@/lib/accounting-documents";
+import { resolveRequestId } from "@/lib/request-id";
 const addOnEffectValues: Record<
   NonNullable<AddOnProduct["effect_type"]>,
   readonly number[]
@@ -486,11 +487,20 @@ export async function handle(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
 ) {
-  const requestId = req.headers.get("x-vercel-id") || randomUUID();
+  const requestId = resolveRequestId(
+    req.headers.get("x-shineqr-request-id") || req.headers.get("x-vercel-id"),
+    randomUUID,
+  );
   try {
     const { path } = await params;
     const route = path.join("/"),
       method = req.method;
+    if (route === "health/live" && (method === "GET" || method === "HEAD"))
+      return json({ status: "ok", request_id: requestId });
+    if (route === "health/ready" && (method === "GET" || method === "HEAD")) {
+      await (await db()).command({ ping: 1 });
+      return json({ status: "ready", request_id: requestId });
+    }
     if (
       !["GET", "HEAD"].includes(method) &&
       req.headers.get("origin") &&
@@ -2263,10 +2273,19 @@ export async function handle(
       );
       if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
       if (method === "GET") {
+        const settings = resolvePartnerSettings(partner);
         return json({
-          storefront: partner.storefront || defaultStorefront(partner),
+          storefront: { ...defaultStorefront(partner), ...(partner.storefront || {}) },
           business_types: partner.business_types || ["other"],
           preview_url: `/isletmeler/${partner.storefront?.slug || partner.id}`,
+          partner: {
+            id: partner.id,
+            name: partner.name,
+            logo_url: partner.logo_url || "",
+            phone: partner.phone || "",
+            address: partner.address || "",
+          },
+          profile: settings.profile,
         });
       }
       if (method === "PATCH") {
@@ -2305,8 +2324,33 @@ export async function handle(
           storefront,
           business_types: partner.business_types || ["other"],
           preview_url: `/isletmeler/${storefront.slug}`,
+          partner: {
+            id: partner.id,
+            name: partner.name,
+            logo_url: partner.logo_url || "",
+            phone: partner.phone || "",
+            address: partner.address || "",
+          },
+          profile: resolvePartnerSettings(partner).profile,
         });
       }
+    }
+    if (route === "admin/storefront-logo" && method === "PATCH" && user) {
+      if (!canManagePartnerSettings(user))
+        throw new HttpError(403, "İşletme logosunu yalnızca işletme sahibi yönetebilir.");
+      const partnerId = user.partner_id!;
+      const { logo_url } = z.object({
+        logo_url: z.string().regex(/^\/api\/covers\/[0-9a-f-]{36}$/),
+      }).strict().parse(await req.json());
+      await validateCovers([logo_url], partnerId);
+      const updated = await database.collection<Partner>("partners").findOneAndUpdate(
+        { id: partnerId, active: { $ne: false } },
+        { $set: { logo_url } },
+        { returnDocument: "after", projection: { _id: 0, id: 1, name: 1, logo_url: 1 } },
+      );
+      if (!updated) throw new HttpError(404, "İşletme bulunamadı.");
+      await audit(req, "partner.storefront_logo_updated", user, { partner_id: partnerId });
+      return json(updated);
     }
     if (route === "admin/storefront-catalog" && user) {
       if (!canManagePartnerSettings(user))

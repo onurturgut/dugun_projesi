@@ -574,3 +574,27 @@ Mevcut sinir:
 Gercek POS, banka, SMS, WhatsApp, e-posta, takvim ve muhasebe saglayicilari
 insan tarafindan onaylanmadi. Bu nedenle adapter kaydi, gercek sandbox kabul ve
 harici eylemler kapali kalmaya devam ediyor.
+
+
+27 KASIM 2026 - P4 YEREL GUVENLIK, GOZLEMLENEBILIRLIK VE RELEASE KAPISI
+======================================================================
+
+Tamamlananlar:
+- Tum uygulama yuzeylerine CSP, HSTS, frame, MIME, referrer ve permissions
+  guvenlik basliklari eklendi.
+- Guvenli bicimde dogrulanan veya uretilen x-shineqr-request-id tum dinamik
+  isteklere ve yanitlara baglandi; sunucu hata loglari ayni kimligi kullaniyor.
+- /api/health/live ve MongoDB ping yapan /api/health/ready eklendi.
+- Production smoke testi guvenlik basliklari, request-id, health/readiness,
+  yetkisiz API ve cross-origin reddini kapsayacak sekilde genisletildi.
+- Yerel production build uzerinde gercek HTTP smoke testi basarili.
+- Secret degerlerini yazdirmayan staging/production release:preflight kapisi
+  eklendi. Migration, rollback, WCAG, guvenlik, smoke ve provider sandbox
+  kanitlari eksikse kapali kaliyor.
+- Production icin ek staging kabul, acik deploy onayi ve degisiklik penceresi
+  zorunlu hale getirildi.
+
+Mevcut sinir:
+Bu calisma staging veya production deployment yapmadi. Gercek staging origin,
+hesaplar, cihazlar, onayli provider sandbox ve insan deployment onayi olmadan
+P4 ve P5 tamamlanmis sayilamaz.
