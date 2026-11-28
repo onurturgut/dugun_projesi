@@ -2,7 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, Camera, ChevronLeft, ChevronRight, Clock3, Expand, Facebook, Home, Instagram, MapPin, MessageCircle, Music2, Navigation, Phone, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Building2, Camera, ChevronLeft, ChevronRight, Clock3, Expand, Home, MapPin, MessageCircle, Navigation, Phone, X } from "lucide-react";
+import { AiFillTikTok } from "react-icons/ai";
+import { RiInstagramFill } from "react-icons/ri";
+import { FaFacebook } from "react-icons/fa";
+import { CgWebsite } from "react-icons/cg";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -59,9 +63,10 @@ export function BusinessDetail({ slug }: { slug: string }) {
   const whatsappHref = item.whatsapp_phone ? `https://wa.me/90${item.whatsapp_phone.slice(1)}` : null;
   const directionsHref = item.map_url || (item.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}` : null);
   const socialLinks = [
-    { key: "instagram", label: "Instagram", href: item.social_links.instagram, icon: Instagram },
-    { key: "tiktok", label: "TikTok", href: item.social_links.tiktok, icon: Music2 },
-    { key: "facebook", label: "Facebook", href: item.social_links.facebook, icon: Facebook },
+    { key: "instagram", label: "Instagram", href: item.social_links.instagram, icon: RiInstagramFill },
+    { key: "tiktok", label: "TikTok", href: item.social_links.tiktok, icon: AiFillTikTok },
+    { key: "facebook", label: "Facebook", href: item.social_links.facebook, icon: FaFacebook },
+    { key: "website", label: "Web Sitesi", href: item.social_links.website, icon: CgWebsite },
   ].filter((social) => Boolean(social.href));
 
   return (

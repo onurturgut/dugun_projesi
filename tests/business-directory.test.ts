@@ -83,6 +83,7 @@ test("published storefront exposes only saved HTTPS social profile links", () =>
   };
   const result = publicBusiness({ ...partner, settings });
   assert.deepEqual(result?.social_links, {
+    website: null,
     instagram: "https://instagram.com/example",
     tiktok: "https://tiktok.com/@example",
     facebook: "https://facebook.com/example",

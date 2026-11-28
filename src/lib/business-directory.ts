@@ -81,6 +81,7 @@ export type PublicBusiness = {
   map_url: string | null;
   working_hours: string | null;
   social_links: {
+    website: string | null;
     instagram: string | null;
     tiktok: string | null;
     facebook: string | null;
@@ -117,6 +118,7 @@ export function publicBusiness(partner: Partner): PublicBusiness | null {
     map_url: storefront?.show_address ? storefront.map_url || null : null,
     working_hours: partner.settings?.profile.working_hours || null,
     social_links: {
+      website: partner.settings?.profile.website_url || null,
       instagram: partner.settings?.profile.instagram_url || null,
       tiktok: partner.settings?.profile.tiktok_url || null,
       facebook: partner.settings?.profile.facebook_url || null,
