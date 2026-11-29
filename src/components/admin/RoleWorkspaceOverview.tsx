@@ -1,23 +1,39 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowUpRight, Building2, CircleDollarSign, Store, Workflow } from "lucide-react";
 import type { Account } from "@/lib/api";
 import { workspaceForAccount } from "@/lib/role-workspace";
 
 const icons = [Workflow, CircleDollarSign, Store, Building2];
 
-export function RoleWorkspaceOverview({ account }: { account: Account }) {
+type RoleWorkspaceOverviewProps = {
+  account: Account;
+  controls?: ReactNode;
+  creationOpen?: boolean;
+  onCreateOrganization?: () => void;
+};
+
+export function RoleWorkspaceOverview({ account, controls, creationOpen = false, onCreateOrganization }: RoleWorkspaceOverviewProps) {
   const workspace = workspaceForAccount(account);
+  const usesOrganizationCreation = workspace.primaryAction.label === "Yeni organizasyon" && onCreateOrganization;
   return (
     <section className="role-workspace" aria-labelledby="role-workspace-title">
-      <div className="role-workspace-hero">
-        <div>
+      <div className={`role-workspace-hero${controls ? " has-planning-controls" : ""}`}>
+        <div className="role-workspace-copy">
           <p>{workspace.eyebrow}</p>
           <h2 id="role-workspace-title">{workspace.title}</h2>
           <span>{workspace.description}</span>
         </div>
-        <Link className="role-workspace-primary" href={workspace.primaryAction.href}>
-          {workspace.primaryAction.label}<ArrowUpRight size={17} aria-hidden="true" />
-        </Link>
+        {usesOrganizationCreation ? (
+          <button type="button" className="role-workspace-primary" aria-expanded={creationOpen} onClick={onCreateOrganization}>
+            {creationOpen ? "Formu kapat" : workspace.primaryAction.label}<ArrowUpRight size={17} aria-hidden="true" />
+          </button>
+        ) : (
+          <Link className="role-workspace-primary" href={workspace.primaryAction.href}>
+            {workspace.primaryAction.label}<ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        )}
+        {controls ? <div className="role-workspace-planning-controls">{controls}</div> : null}
       </div>
       <div className="role-workspace-grid">
         {workspace.modules.map((module, index) => {

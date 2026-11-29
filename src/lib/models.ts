@@ -87,6 +87,74 @@ export interface BusinessLead {
   updated_at: string;
   updated_by: string | null;
 }
+
+export type BusinessCrmJobStatus =
+  | "draft"
+  | "proposal"
+  | "confirmed"
+  | "scheduled"
+  | "in_progress"
+  | "delivery_pending"
+  | "completed"
+  | "postponed"
+  | "cancelled";
+export interface BusinessCrmPayment {
+  id: string;
+  amount_cents: number;
+  due_at: string;
+  paid_at: string | null;
+  method: "cash" | "bank_transfer" | "card" | "other";
+  note: string;
+  created_at: string;
+  created_by: string;
+}
+export interface BusinessCrmExpense {
+  id: string;
+  name: string;
+  category: string;
+  amount_cents: number;
+  paid_at: string;
+  vendor: string;
+  note: string;
+  created_at: string;
+  created_by: string;
+}
+export interface BusinessCrmDocument {
+  id: string;
+  type: "receipt" | "invoice" | "expense_receipt" | "proposal" | "delivery" | "other";
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_path: string;
+  created_at: string;
+  created_by: string;
+}
+export interface BusinessCrmJob {
+  id: string;
+  partner_id: string;
+  business_type: "photography" | "venue" | "planner" | "bridal";
+  status: BusinessCrmJobStatus;
+  title: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string;
+  event_type: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  venue: string;
+  address: string;
+  gross_total_cents: number;
+  notes: string;
+  details: Record<string, string | number | boolean | null>;
+  payments: BusinessCrmPayment[];
+  expenses: BusinessCrmExpense[];
+  documents: BusinessCrmDocument[];
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+}
 export type CrmActivityType = "note" | "call" | "email" | "meeting" | "system";
 export interface CrmActivity {
   id: string;

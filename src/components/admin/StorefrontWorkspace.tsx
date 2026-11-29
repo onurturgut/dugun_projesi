@@ -11,16 +11,15 @@ import {
   PackagePlus,
   Store,
 } from "lucide-react";
-import { StorefrontCatalogPanel } from "./StorefrontCatalogPanel";
 import { StorefrontSettingsPanel } from "./StorefrontSettingsPanel";
 
 const sections = [
   { href: "#storefront-overview", label: "Genel görünüm", icon: LayoutDashboard },
   { href: "#storefront-settings", label: "İşletme vitrini", icon: Store },
   { href: "#catalog-settings", label: "Ürün ve hizmetler", icon: PackagePlus },
-  { href: "#storefront-settings", label: "Kapak ve galeri", icon: Images },
-  { href: "#storefront-settings", label: "İletişim", icon: MessageCircle },
-  { href: "#storefront-settings", label: "Konum ve bölgeler", icon: MapPin },
+  { href: "#storefront-gallery", label: "Kapak ve galeri", icon: Images },
+  { href: "#storefront-contact", label: "İletişim", icon: MessageCircle },
+  { href: "#storefront-location", label: "Konum ve bölgeler", icon: MapPin },
 ];
 
 export function StorefrontWorkspace() {
@@ -58,10 +57,20 @@ export function StorefrontWorkspace() {
         </article>
       </section>
 
-      <div className="storefront-workspace-layout">
-        <aside className="storefront-section-nav" aria-label="Dijital mağaza bölümleri">
-          <strong>Mağaza bölümleri</strong>
-          <p>Düzenlemek istediğiniz alanı seçin.</p>
+      <section className="storefront-section-nav" aria-labelledby="storefront-sections-title">
+          <div className="storefront-section-nav-heading">
+            <span>
+              <strong id="storefront-sections-title">Mağaza bölümleri</strong>
+              <small>Düzenlemek istediğiniz alana hızlıca geçin.</small>
+            </span>
+            <div className="storefront-nav-note">
+              <Eye size={18} />
+              <span>
+                <strong>Canlı önizleme açık</strong>
+                <small>Değişiklikler kaydetmeden önce sağ panelde görünür.</small>
+              </span>
+            </div>
+          </div>
           <nav>
             {sections.map(({ href, label, icon: Icon }, index) => (
               <a href={href} key={`${href}-${label}`} className={index === 0 ? "is-active" : undefined}>
@@ -70,20 +79,11 @@ export function StorefrontWorkspace() {
               </a>
             ))}
           </nav>
-          <div className="storefront-nav-note">
-            <Eye size={18} />
-            <span>
-              <strong>Canlı önizleme</strong>
-              <small>Yayınlanan mağazanın bağlantısı vitrin bölümünde görünür.</small>
-            </span>
-          </div>
-        </aside>
+      </section>
 
-        <main className="storefront-workspace-content">
-          <StorefrontSettingsPanel />
-          <StorefrontCatalogPanel />
-        </main>
-      </div>
+      <main className="storefront-workspace-content">
+        <StorefrontSettingsPanel />
+      </main>
     </div>
   );
 }

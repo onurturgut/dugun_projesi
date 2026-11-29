@@ -197,7 +197,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 icon: LayoutDashboard,
               },
               ...(!me.data?.staff_role ||
-              ["partner_owner", "partner_sales"].includes(me.data.staff_role)
+              me.data.staff_role === "partner_owner"
                 ? [
                     {
                       href: "/admin/crm",

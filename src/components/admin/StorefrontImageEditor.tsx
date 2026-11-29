@@ -119,7 +119,19 @@ export function StorefrontImageEditor({
             <label><span>Yatay konum</span><input type="range" min="-100" max="100" value={offsetX} onChange={(event) => setOffsetX(Number(event.target.value))} /></label>
             <label><span>Dikey konum</span><input type="range" min="-100" max="100" value={offsetY} onChange={(event) => setOffsetY(Number(event.target.value))} /></label>
           </div>
-          <footer><span>Çıktı: WebP · {preset.width} × {preset.height} px</span><button type="button" className="admin-button primary" disabled={busy} onClick={() => void upload()}>{busy ? <LoaderCircle className="animate-spin" size={16} /> : <Upload size={16} />} Kırp ve yükle</button></footer>
+          <footer className="storefront-crop-actions">
+            <span>Çıktı: WebP · {preset.width} × {preset.height} px</span>
+            <button
+              type="button"
+              className="admin-button primary storefront-crop-upload"
+              disabled={busy}
+              aria-label={`${preset.label} görselini kırp ve yükle`}
+              onClick={() => void upload()}
+            >
+              {busy ? <LoaderCircle className="animate-spin" size={16} /> : <Upload size={16} />}
+              {busy ? "Kırpılıyor ve yükleniyor…" : "Kırp ve yükle"}
+            </button>
+          </footer>
         </div>
       </div> : null}
     </div>

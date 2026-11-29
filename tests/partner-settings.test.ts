@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { canManagePartnerSettings, defaultPartnerSettings, partnerSettingsInput, resolvePartnerSettings } from "../src/lib/partner-settings";
 
@@ -49,4 +50,30 @@ test("only an active partner owner with a tenant can manage partner settings", (
   assert.equal(canManagePartnerSettings({ role: "partner", staff_role: "partner_owner", partner_id: null, disabled: false }), false);
   assert.equal(canManagePartnerSettings({ role: "platform", staff_role: "platform_admin", partner_id: null, disabled: false }), false);
   assert.equal(canManagePartnerSettings({ role: "partner", staff_role: "partner_owner", partner_id: "partner-a", disabled: true }), false);
+});
+
+test("storefront studio exposes horizontal sections and a two-column live editor", () => {
+  const workspace = readFileSync("src/components/admin/StorefrontWorkspace.tsx", "utf8");
+  const settings = readFileSync("src/components/admin/StorefrontSettingsPanel.tsx", "utf8");
+  const css = readFileSync("src/components/admin/admin.css", "utf8");
+
+  assert.match(workspace, /storefront-section-nav/);
+  assert.match(workspace, /#storefront-gallery/);
+  assert.match(workspace, /#storefront-contact/);
+  assert.match(workspace, /#storefront-location/);
+  assert.match(settings, /<StorefrontLivePreview/);
+  assert.match(settings, /<StorefrontCatalogPanel/);
+  const preview = readFileSync("src/components/admin/StorefrontLivePreview.tsx", "utf8");
+  assert.match(preview, /businessStyles from "\.\.\/business\/business\.module\.css"/);
+  assert.match(preview, /businessStyles\.storefrontDetail/);
+  assert.match(preview, /businessStyles\.profileHero/);
+  assert.match(preview, /businessStyles\.storefrontColumns/);
+  const imageEditor = readFileSync("src/components/admin/StorefrontImageEditor.tsx", "utf8");
+  assert.match(imageEditor, /storefront-crop-actions/);
+  assert.match(imageEditor, /Kırp ve yükle/);
+  assert.match(css, /\.storefront-crop-actions\s*\{[\s\S]*?position:\s*sticky/);
+  assert.match(css, /\.storefront-section-nav nav\s*\{[\s\S]*?grid-template-columns:\s*repeat\(6,/);
+  assert.match(css, /\.storefront-settings\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0, 1\.08fr\) minmax\(360px, \.92fr\)/);
+  assert.match(css, /\.storefront-settings > \.storefront-live-preview\s*\{[\s\S]*?position:\s*sticky/);
+  assert.match(css, /\.storefront-settings \.partner-settings-grid > \*/);
 });

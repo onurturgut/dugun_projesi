@@ -568,19 +568,34 @@
   }
 }
 
-/* Public business storefront — matched to the approved white/blue reference. */
-.storefrontSite { min-height: 100vh; background: #fff; color: #111322; font-family: var(--font-sans); }
+/* Shared public business palette used by discovery and detail surfaces. */
+.storefrontSite {
+  --business-bg: #fbf7f0;
+  --business-surface: #fff;
+  --business-surface-soft: #fffaf4;
+  --business-primary: #7b1027;
+  --business-primary-soft: #f7e9ec;
+  --business-accent: #bd873e;
+  --business-text: #171723;
+  --business-muted: #686873;
+  --business-border: #eadfd4;
+  --business-focus: rgb(123 16 39 / .2);
+  min-height: 100vh;
+  background: var(--business-bg);
+  color: var(--business-text);
+  font-family: var(--font-sans);
+}
 .storefrontSite * { box-sizing: border-box; }
 .storefrontSite a { color: inherit; text-decoration: none; }
 .storefrontSite h1, .storefrontSite h2, .storefrontSite h3 { font-family: var(--font-sans); font-weight: 800; letter-spacing: -.035em; }
-.storefrontHeader { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: auto 1fr minmax(240px, 330px); align-items: center; gap: 42px; height: 64px; padding: 0 max(36px, calc((100vw - 1240px)/2)); border-bottom: 1px solid #e7e9f2; background: rgb(255 255 255 / .94); backdrop-filter: blur(14px); }
+.storefrontHeader { position: sticky; top: 0; z-index: 40; display: grid; grid-template-columns: auto 1fr minmax(240px, 330px); align-items: center; gap: 42px; height: 64px; padding: 0 max(36px, calc((100vw - 1240px)/2)); border-bottom: 1px solid var(--business-border); background: rgb(255 252 247 / .96); backdrop-filter: blur(14px); }
 .storefrontDetailHeader { grid-template-columns: auto minmax(240px, 330px); justify-content: space-between; }
 .storefrontBrand { display: flex; align-items: center; }
 .storefrontBrand img { width: 132px; height: auto; }
 .storefrontHeader nav { display: flex; justify-content: center; gap: 42px; font-size: 14px; font-weight: 700; }
 .storefrontHeader nav a { display: grid; height: 64px; place-items: center; border-bottom: 2px solid transparent; }
 .storefrontHeader nav .currentNav { border-bottom-color: #2864ff; color: #245cff; }
-.headerSearch { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-radius: 12px; background: #f3f5fc; color: #71809f; }
+.headerSearch { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border: 1px solid var(--business-border); border-radius: 999px; background: var(--business-surface-soft); color: var(--business-muted); }
 .headerSearch input { width: 100%; border: 0; outline: 0; background: transparent; font: inherit; color: #181c2d; }
 .storefrontMenu { display: none; position: relative; }
 .storefrontMenu summary { display: grid; width: 44px; height: 44px; place-items: center; list-style: none; border: 1px solid #e2e5ef; border-radius: 11px; }
@@ -1077,3 +1092,76 @@
 @media(max-width:1180px){.discoveryGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:900px){.discoveryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.discoveryGrid{grid-template-columns:1fr}.discoveryMedia{height:190px}.discoveryCardBody{min-height:218px}}
 
 .discoveryCategories button>.categoryIcon{display:grid;height:130px;place-items:center;background:linear-gradient(145deg,#fffaf4,#f1e6d8)}.discoveryCategories button>.categoryIcon svg{width:48px;height:48px;color:#8f102b;stroke-width:1.35;transition:transform .2s ease,color .2s ease}.discoveryCategories button:hover>.categoryIcon svg,.discoveryCategories button[aria-pressed=true]>.categoryIcon svg{transform:scale(1.08);color:#bd873e}.discoveryCategories button>strong{justify-content:center;text-align:center}
+
+/* Keep the public detail page on the exact discovery-area palette. */
+.storefrontSite:has(.storefrontDetail) .topContact,
+.storefrontSite:has(.storefrontDetail) .productFilters .activeProductFilter,
+.storefrontSite:has(.storefrontDetail) .productCopy a,
+.storefrontSite:has(.storefrontDetail) .productCopy button,
+.storefrontSite:has(.storefrontDetail) .sidebarBlock .directions,
+.storefrontSite:has(.storefrontDetail) .dialogCopy > a,
+.storefrontDetail .leadForm button.primaryAction {
+  background: var(--business-primary);
+  box-shadow: 0 8px 18px rgb(123 16 39 / .2);
+}
+.storefrontSite:has(.storefrontDetail) .verified {
+  background: var(--business-primary-soft);
+  color: var(--business-primary);
+}
+.storefrontSite:has(.storefrontDetail) .demoBadge,
+.storefrontSite:has(.storefrontDetail) .quickActions a,
+.storefrontSite:has(.storefrontDetail) .contactSidebar,
+.storefrontSite:has(.storefrontDetail) .storefrontDetail .leadSection,
+.storefrontDetail .leadForm input,
+.storefrontDetail .leadForm select,
+.storefrontDetail .leadForm textarea {
+  background: var(--business-surface-soft);
+}
+.storefrontSite:has(.storefrontDetail) .profileLogo,
+.storefrontSite:has(.storefrontDetail) .sidebarLogo,
+.storefrontSite:has(.storefrontDetail) .quickActions a,
+.storefrontSite:has(.storefrontDetail) .productCard,
+.storefrontSite:has(.storefrontDetail) .contactSidebar,
+.storefrontSite:has(.storefrontDetail) .sidebarBlock,
+.storefrontSite:has(.storefrontDetail) .sidebarBlock > a,
+.storefrontSite:has(.storefrontDetail) .socialLinks a,
+.storefrontSite:has(.storefrontDetail) .storefrontDetail .leadSection,
+.storefrontDetail .leadForm,
+.storefrontDetail .leadForm input,
+.storefrontDetail .leadForm select,
+.storefrontDetail .leadForm textarea,
+.storefrontSite:has(.storefrontDetail) .dialogCopy dl {
+  border-color: var(--business-border);
+}
+.storefrontSite:has(.storefrontDetail) .verified,
+.storefrontSite:has(.storefrontDetail) .quickActions a,
+.storefrontSite:has(.storefrontDetail) .photoGallery > div:first-child a,
+.storefrontSite:has(.storefrontDetail) .sidebarBusiness p svg,
+.storefrontSite:has(.storefrontDetail) .sidebarBlock > a,
+.storefrontSite:has(.storefrontDetail) .socialLinks a,
+.storefrontSite:has(.storefrontDetail) .photoGallery > div:first-child > button,
+.storefrontSite:has(.storefrontDetail) .dialogCopy > span,
+.storefrontDetail .leadSection .eyebrow,
+.storefrontDetail .consent a {
+  color: var(--business-primary);
+}
+.storefrontSite:has(.storefrontDetail) .productFilters .activeProductFilter {
+  border-color: var(--business-primary);
+  color: #fff;
+}
+.storefrontDetail .leadForm input:focus,
+.storefrontDetail .leadForm select:focus,
+.storefrontDetail .leadForm textarea:focus {
+  border-color: var(--business-primary);
+  outline-color: var(--business-focus);
+}
+.storefrontDetail .consent input { accent-color: var(--business-primary); }
+.storefrontSite:has(.storefrontDetail) .socialLinks a:hover {
+  border-color: var(--business-primary);
+  background: var(--business-primary-soft);
+}
+.storefrontSite:has(.storefrontDetail) .productImage:focus-visible,
+.storefrontSite:has(.storefrontDetail) .photoGallery button:focus-visible,
+.storefrontSite:has(.storefrontDetail) .socialLinks a:focus-visible {
+  outline-color: var(--business-focus);
+}

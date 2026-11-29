@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { workspaceForAccount } from "../src/lib/role-workspace";
 
 test("every approved business type receives a dedicated V4 workspace", () => {
@@ -12,6 +13,17 @@ test("every approved business type receives a dedicated V4 workspace", () => {
     assert.match(workspace.eyebrow, new RegExp(expected));
     assert.ok(workspace.modules.length >= 4);
   }
+});
+
+test("organization planning controls live inside the workspace and creation is not duplicated", () => {
+  const page = readFileSync("src/app/admin/page.tsx", "utf8");
+  const overview = readFileSync("src/components/admin/RoleWorkspaceOverview.tsx", "utf8");
+
+  assert.match(page, /controls=\{/);
+  assert.match(page, /organization-planning-filter-grid/);
+  assert.doesNotMatch(page, /admin-new-event-button/);
+  assert.match(overview, /role-workspace-planning-controls/);
+  assert.match(overview, /aria-expanded=\{creationOpen\}/);
 });
 
 test("guest owner and platform never inherit partner workspaces", () => {

@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   businessStorefrontInput,
@@ -133,5 +134,19 @@ test("publishing requires a meaningful description, category and service city", 
       service_cities: ["Elazığ"],
     }),
     [],
+  );
+});
+
+test("business detail and directory consume the same public color palette", () => {
+  const css = readFileSync("src/components/business/business.module.css", "utf8");
+
+  assert.match(css, /--business-bg:\s*#fbf7f0/);
+  assert.match(css, /--business-primary:\s*#7b1027/);
+  assert.match(css, /--business-accent:\s*#bd873e/);
+  assert.match(css, /--business-border:\s*#eadfd4/);
+  assert.match(css, /\.storefrontSite:has\(\.storefrontDetail\)/);
+  assert.match(
+    css,
+    /\.storefrontSite:has\(\.storefrontDetail\) \.productFilters \.activeProductFilter[\s\S]*?background:\s*var\(--business-primary\)/,
   );
 });

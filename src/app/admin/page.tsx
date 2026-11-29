@@ -7,7 +7,6 @@ import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Plus,
   Search,
   ArrowUpRight,
   ShieldCheck,
@@ -199,7 +198,101 @@ export default function Events() {
           </p>
         </div>
       </div>
-      {me.data ? <RoleWorkspaceOverview account={me.data} /> : null}
+      {me.data ? (
+        <RoleWorkspaceOverview
+          account={me.data}
+          creationOpen={open}
+          onCreateOrganization={() => {
+            setSelectedDraft(undefined);
+            setOpen((current) => !current);
+          }}
+          controls={(
+            <div className="organization-planning-controls" aria-label="Organizasyon planlama araçları">
+              <div className="organization-planning-heading">
+                <div>
+                  <span>PLANLAMA GÖRÜNÜMÜ</span>
+                  <strong>Organizasyon akışını düzenleyin</strong>
+                </div>
+                <small aria-live="polite">{events.data?.total || 0} organizasyon</small>
+              </div>
+              <div className="organization-planning-filter-grid">
+                <label className="admin-search">
+                  <Search size={16} />
+                  <input
+                    aria-label="Organizasyon ara"
+                    placeholder="Organizasyon ara…"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </label>
+                <SelectField
+                  aria-label="Organizasyon durumu"
+                  className="admin-field"
+                  value={statusFilter}
+                  onValueChange={(value) => {
+                    setStatusFilter(value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="all">Tüm durumlar</option>
+                  <option value="draft">Taslaklar</option>
+                  <option value="upcoming">Yaklaşan</option>
+                  <option value="open">Yükleme açık</option>
+                  <option value="closed">Yükleme kapalı</option>
+                  <option value="expired">Süresi doldu</option>
+                  <option value="archived">Arşivlenenler</option>
+                </SelectField>
+                <DateField
+                  label="Organizasyon tarihi"
+                  value={date}
+                  onValueChange={(value) => {
+                    setDate(value);
+                    setPage(1);
+                  }}
+                />
+                <div className="organization-planning-actions">
+                  {(search || date || statusFilter !== "all") && (
+                    <button
+                      className="admin-button"
+                      onClick={() => {
+                        setSearch("");
+                        setDate("");
+                        setStatusFilter("all");
+                      }}
+                    >
+                      Temizle
+                    </button>
+                  )}
+                  <button className="admin-button" onClick={saveView}>
+                    <BookmarkPlus size={15} /> Görünümü kaydet
+                  </button>
+                </div>
+              </div>
+              {savedViews.length ? (
+                <div className="saved-filter-row">
+                  <span>Kayıtlı görünümler</span>
+                  {savedViews.map((view) => (
+                    <button
+                      key={view.name}
+                      onClick={() => {
+                        setSearch(view.search);
+                        setStatusFilter(view.status);
+                        setDate(view.date);
+                        setPage(1);
+                      }}
+                    >
+                      {view.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          )}
+        />
+      ) : null}
       {status.data &&
         (!status.data.r2_ready ||
           !status.data.last_cleanup ||
@@ -234,92 +327,6 @@ export default function Events() {
       {(events.error || me.error) && (
         <Notice>{events.error?.message || me.error?.message}</Notice>
       )}
-      <div className="admin-toolbar">
-        <label className="admin-search">
-          <Search size={16} />
-          <input
-            aria-label="Organizasyon ara"
-            placeholder="Organizasyon ara…"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-        </label>
-        <div className="admin-actions">
-          <SelectField
-            aria-label="Organizasyon durumu"
-            className="admin-field"
-            value={statusFilter}
-            onValueChange={(value) => {
-              setStatusFilter(value);
-              setPage(1);
-            }}
-          >
-            <option value="all">Tüm durumlar</option>
-            <option value="draft">Taslaklar</option>
-            <option value="upcoming">Yaklaşan</option>
-            <option value="open">Yükleme açık</option>
-            <option value="closed">Yükleme kapalı</option>
-            <option value="expired">Süresi doldu</option>
-            <option value="archived">Arşivlenenler</option>
-          </SelectField>
-          <DateField
-            label="Organizasyon tarihi"
-            value={date}
-            onValueChange={(value) => {
-              setDate(value);
-              setPage(1);
-            }}
-          />
-          {(search || date || statusFilter !== "all") && (
-            <button
-              className="admin-button"
-              onClick={() => {
-                setSearch("");
-                setDate("");
-                setStatusFilter("all");
-              }}
-            >
-              Temizle
-            </button>
-          )}
-          <button className="admin-button" onClick={saveView}>
-            <BookmarkPlus size={15} /> Görünümü kaydet
-          </button>
-          {me.data && me.data.role !== "owner" ? (
-            <button
-              className="admin-button primary admin-new-event-button"
-              onClick={() => {
-                setSelectedDraft(undefined);
-                setOpen(!open);
-              }}
-            >
-              <Plus size={15} />
-              {open ? "Formu kapat" : "Yeni organizasyon"}
-            </button>
-          ) : null}
-        </div>
-      </div>
-      {savedViews.length ? (
-        <div className="saved-filter-row">
-          <span>Kayıtlı görünümler</span>
-          {savedViews.map((view) => (
-            <button
-              key={view.name}
-              onClick={() => {
-                setSearch(view.search);
-                setStatusFilter(view.status);
-                setDate(view.date);
-                setPage(1);
-              }}
-            >
-              {view.name}
-            </button>
-          ))}
-        </div>
-      ) : null}
       {selected.length ? (
         <div className="admin-bulk-bar">
           <strong>{selected.length} organizasyon seçildi</strong>

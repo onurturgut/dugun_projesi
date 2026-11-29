@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { BUSINESS_TYPE_LABELS } from "@/lib/business-directory";
 import type { BusinessStorefront, BusinessType, PartnerSettings } from "@/lib/models";
 import { Notice } from "./Fields";
+import { StorefrontCatalogPanel } from "./StorefrontCatalogPanel";
 import { StorefrontImageEditor, storefrontImagePresets } from "./StorefrontImageEditor";
 import { StorefrontLivePreview } from "./StorefrontLivePreview";
 import { WorkingHoursEditor } from "./WorkingHoursEditor";
@@ -136,11 +137,11 @@ export function StorefrontSettingsPanel() {
         ))}
       </div>
 
-      <StorefrontLivePreview storefront={form} partner={storefront.data.partner} profile={profile} />
+      <StorefrontLivePreview storefront={form} partner={storefront.data.partner} profile={profile} businessTypes={categories} />
 
       <section className="storefront-studio-section" id="storefront-brand">
         <div className="storefront-studio-heading"><div><span>01</span><h4>Logo ve marka görünümü</h4><p>Logo işletme detayında kare alana yerleşir.</p></div></div>
-        <StorefrontImageEditor preset={storefrontImagePresets.logo} partnerId={storefront.data.partner.id} value={storefront.data.partner.logo_url} buttonLabel={storefront.data.partner.logo_url ? "Logoyu değiştir" : "Logo yükle"} onUploaded={async (logo_url) => { await api("/admin/storefront-logo", { method: "PATCH", body: JSON.stringify({ logo_url }) }); await storefront.refetch(); }} />
+        <StorefrontImageEditor preset={storefrontImagePresets.logo} partnerId={storefront.data.partner.id} value={storefront.data.partner.logo_url} buttonLabel={storefront.data.partner.logo_url ? "Yeni logo seç ve kırp" : "Logo seç ve kırp"} onUploaded={async (logo_url) => { await api("/admin/storefront-logo", { method: "PATCH", body: JSON.stringify({ logo_url }) }); await storefront.refetch(); }} />
       </section>
 
       <div className="partner-settings-grid">
@@ -178,7 +179,7 @@ export function StorefrontSettingsPanel() {
             }
           />
         </label>
-        <label className="form-field partner-settings-wide">
+        <label className="form-field partner-settings-wide" id="storefront-location">
           <span>Mağazada gösterilecek açık adres</span>
           <input value={form.public_address} maxLength={500} placeholder={storefront.data.partner.address || "İşletme adresini yazın"} onChange={(event) => setForm({ ...form, public_address: event.target.value })} />
           <small>Bu adres yalnızca “Adresi mağazada göster” seçeneği açıksa yayınlanır.</small>
@@ -251,7 +252,7 @@ export function StorefrontSettingsPanel() {
             }
           />
         </label>
-        <label className="form-field">
+        <label className="form-field" id="storefront-contact">
           <span>Instagram profili</span>
           <input type="url" value={profile.instagram_url} placeholder="https://instagram.com/…" onChange={(event) => setProfile({ ...profile, instagram_url: event.target.value })} />
         </label>
@@ -301,6 +302,8 @@ export function StorefrontSettingsPanel() {
         {form.cover_images.length < 12 ? <StorefrontImageEditor preset={storefrontImagePresets.gallery} partnerId={storefront.data.partner.id} onUploaded={(url) => setForm({ ...form, cover_images: [...form.cover_images, url] })} buttonLabel="Galeri görseli ekle" /> : null}
         <div className="storefront-media-note"><UploadCloud size={18} /><p>Görseli yüklemeden önce yakınlaştırabilir ve yatay/dikey konumunu ayarlayabilirsiniz. Çıktı vitrin kartı oranında hazırlanır.</p></div>
       </section>
+
+      <StorefrontCatalogPanel />
 
       <div className="storefront-actions">
         <button

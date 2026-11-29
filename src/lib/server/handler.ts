@@ -99,6 +99,8 @@ import type {
   CustomerAccountRecord,
   IntegrationOutboxEvent,
   PaymentIntentRecord,
+  BusinessCrmJob,
+  BusinessCrmDocument,
 } from "@/lib/models";
 import {
   organizationDepositCents,
@@ -200,6 +202,11 @@ import {
   quoteFinanceSnapshot,
   snapshotQuoteLine,
 } from "@/lib/crm-quotes";
+import {
+  businessCrmExpenseInput,
+  businessCrmJobInput,
+  businessCrmPaymentInput,
+} from "@/lib/business-crm";
 import {
   createTotpSecret,
   decryptTotpSecret,
@@ -2431,6 +2438,93 @@ export async function handle(
         active: updated.active,
       });
       return json(updated);
+    }
+    if (route === "admin/business-crm/jobs" && user) {
+      if (!canManagePartnerSettings(user))
+        throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+      const partnerId = user.partner_id!;
+      const jobs = database.collection<BusinessCrmJob>("business_crm_jobs");
+      if (method === "GET")
+        return json(await jobs.find({ partner_id: partnerId }, { projection: { _id: 0 } }).sort({ event_date: 1, created_at: -1 }).limit(2000).toArray());
+      if (method === "POST") {
+        const input = businessCrmJobInput.parse(await req.json());
+        const partner = await database.collection<Partner>("partners").findOne({ id: partnerId, active: true });
+        if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
+        if (!(partner.business_types || []).includes(input.business_type))
+          throw new HttpError(403, "Bu CRM iş türü işletme hesabınızda etkin değil.");
+        const now = new Date().toISOString();
+        const job: BusinessCrmJob = { id: randomUUID(), partner_id: partnerId, ...input, payments: [], expenses: [], documents: [], created_at: now, created_by: user.id, updated_at: now, updated_by: user.id };
+        await jobs.insertOne(job);
+        await audit(req, "business_crm.job_created", user, { partner_id: partnerId, job_id: job.id, business_type: job.business_type });
+        return json(job, 201);
+      }
+    }
+    if (path.length === 4 && path[0] === "admin" && path[1] === "business-crm" && path[2] === "jobs" && method === "PATCH" && user) {
+      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+      const input = businessCrmJobInput.partial().refine((value) => Object.keys(value).length > 0).parse(await req.json());
+      const updated = await database.collection<BusinessCrmJob>("business_crm_jobs").findOneAndUpdate(
+        { id: path[3], partner_id: user.partner_id! },
+        { $set: { ...input, updated_at: new Date().toISOString(), updated_by: user.id } },
+        { returnDocument: "after", projection: { _id: 0 } },
+      );
+      if (!updated) throw new HttpError(404, "CRM işi bulunamadı.");
+      await audit(req, "business_crm.job_updated", user, { partner_id: user.partner_id, job_id: updated.id, changed_fields: Object.keys(input) });
+      return json(updated);
+    }
+    if (path.length === 5 && path[0] === "admin" && path[1] === "business-crm" && path[2] === "jobs" && ["payments", "expenses"].includes(path[4]) && method === "POST" && user) {
+      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+      const now = new Date().toISOString();
+      const isPayment = path[4] === "payments";
+      const input = isPayment ? businessCrmPaymentInput.parse(await req.json()) : businessCrmExpenseInput.parse(await req.json());
+      const entry = { id: randomUUID(), ...input, created_at: now, created_by: user.id };
+      const field = isPayment ? "payments" : "expenses";
+      const updated = await database.collection<BusinessCrmJob>("business_crm_jobs").findOneAndUpdate(
+        { id: path[3], partner_id: user.partner_id! },
+        { $push: { [field]: entry } as never, $set: { updated_at: now, updated_by: user.id } },
+        { returnDocument: "after", projection: { _id: 0 } },
+      );
+      if (!updated) throw new HttpError(404, "CRM işi bulunamadı.");
+      await audit(req, `business_crm.${isPayment ? "payment" : "expense"}_created`, user, { partner_id: user.partner_id, job_id: updated.id, entry_id: entry.id });
+      return json(updated, 201);
+    }
+    if (path.length === 5 && path[0] === "admin" && path[1] === "business-crm" && path[2] === "jobs" && path[4] === "documents" && method === "POST" && user) {
+      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+      if (Number(req.headers.get("content-length")) > 10 * 1024 * 1024) throw new HttpError(413, "Belge en fazla 10 MB olabilir.");
+      const form = await req.formData();
+      const file = form.get("file");
+      const documentType = z.enum(["receipt", "invoice", "expense_receipt", "proposal", "delivery", "other"]).parse(form.get("type"));
+      if (!(file instanceof File) || !file.size || file.size > 10 * 1024 * 1024) throw new HttpError(400, "Geçerli bir belge seçin.");
+      const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) throw new HttpError(400, "Yalnızca PDF, JPG, PNG veya WebP yüklenebilir.");
+      const jobs = database.collection<BusinessCrmJob>("business_crm_jobs");
+      const job = await jobs.findOne({ id: path[3], partner_id: user.partner_id! });
+      if (!job) throw new HttpError(404, "CRM işi bulunamadı.");
+      const id = randomUUID();
+      const storagePath = `business-crm/${user.partner_id}/${job.id}/${id}`;
+      const body = Buffer.from(await file.arrayBuffer());
+      const detectedType = body.toString("ascii", 0, 4) === "%PDF"
+        ? "application/pdf"
+        : body.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
+          ? "image/jpeg"
+          : body.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+            ? "image/png"
+            : body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP"
+              ? "image/webp"
+              : null;
+      if (detectedType !== file.type) throw new HttpError(400, "Belge içeriği dosya türüyle eşleşmiyor.");
+      const { client, bucket } = storage();
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: storagePath, Body: body, ContentType: file.type }));
+      const document: BusinessCrmDocument = { id, type: documentType, file_name: file.name.slice(0, 240), mime_type: file.type, size_bytes: file.size, storage_path: storagePath, created_at: new Date().toISOString(), created_by: user.id };
+      const updated = await jobs.findOneAndUpdate({ id: job.id, partner_id: user.partner_id! }, { $push: { documents: document }, $set: { updated_at: document.created_at, updated_by: user.id } }, { returnDocument: "after", projection: { _id: 0 } });
+      await audit(req, "business_crm.document_uploaded", user, { partner_id: user.partner_id, job_id: job.id, document_id: id, type: documentType });
+      return json(updated, 201);
+    }
+    if (path.length === 3 && path[0] === "admin" && path[1] === "business-crm-documents" && method === "GET" && user) {
+      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+      const job = await database.collection<BusinessCrmJob>("business_crm_jobs").findOne({ partner_id: user.partner_id!, "documents.id": path[2] });
+      const document = job?.documents.find((item) => item.id === path[2]);
+      if (!document) throw new HttpError(404, "Belge bulunamadı.");
+      return NextResponse.redirect(await signedObjectUrl(document.storage_path, 300));
     }
     if (route === "admin/crm/leads" && method === "GET" && user) {
       requirePermission(user, "crm.view_own");
