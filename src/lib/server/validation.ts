@@ -32,8 +32,6 @@ export const eventInput = z.object({
   description: z.string().trim().max(1200).default(""),
   bride_name: z.string().trim().min(1, "Gelin adı gerekli.").max(100),
   groom_name: z.string().trim().min(1, "Damat adı gerekli.").max(100),
-  bride_email: loginName.or(z.literal("")).optional(),
-  groom_email: loginName.or(z.literal("")).optional(),
   wedding_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   cover_images: z.array(imageUrl).max(20),
   logo_url: imageUrl.default(""),

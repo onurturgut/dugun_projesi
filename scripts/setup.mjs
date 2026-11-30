@@ -289,6 +289,18 @@ try {
     db.collection("audit_logs").createIndex({ at: -1 }),
     db.collection("audit_logs").createIndex({ actor_id: 1, at: -1 }),
     db.collection("audit_logs").createIndex({ partner_id: 1, at: -1 }),
+    db.collection("users").createIndex(
+      { partner_id: 1, staff_role: 1 },
+      {
+        name: "users_partner_active_owner_uq",
+        unique: true,
+        partialFilterExpression: {
+          role: "partner",
+          staff_role: "partner_owner",
+          disabled: false,
+        },
+      },
+    ),
     db.collection("print_jobs").createIndex({ id: 1 }, { unique: true }),
     db.collection("print_jobs").createIndex({ wedding_id: 1, created_at: -1 }),
     db

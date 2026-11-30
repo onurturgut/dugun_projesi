@@ -18,6 +18,7 @@ import {
 } from "@/lib/design";
 import { digitalInvitationThemes } from "@/lib/digital-invitation";
 import { weddingTemplates } from "@/lib/wedding-templates";
+import { weddingPhoneMockups } from "@/lib/wedding-phone-mockups";
 import type { AddOnProduct } from "@/lib/models";
 import { session } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
@@ -186,6 +187,39 @@ export default async function DesignCenterPage() {
                   </>
                 ) : id === "wedding" ? (
                   <>
+                    <div className="design-center__collection-head">
+                      <div>
+                        <span>TELEFON MOCKUP KOLEKSİYONU</span>
+                        <h3>Wedding telefon mockupları</h3>
+                      </div>
+                      <small>{weddingPhoneMockups.length} ayrı mockup</small>
+                    </div>
+                    <div className="design-center__catalog design-center__catalog--wedding-mockups">
+                      {weddingPhoneMockups.map((mockup) => (
+                        <article key={mockup.id}>
+                          <div className="design-center__catalog-media">
+                            <Image
+                              src={mockup.image}
+                              alt={`${mockup.name} Wedding telefon mockupı`}
+                              fill
+                              sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 33vw"
+                            />
+                          </div>
+                          <div className="design-center__catalog-copy">
+                            <header>
+                              <span>{mockup.number}</span>
+                              <div>
+                                <h3>{mockup.name}</h3>
+                                <p>
+                                  Wedding misafir yükleme ekranı telefon
+                                  önizlemesi
+                                </p>
+                              </div>
+                            </header>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
                     <div className="design-center__collection-head">
                       <div>
                         <span>WEDDING COLLECTION</span>

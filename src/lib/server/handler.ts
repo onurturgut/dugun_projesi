@@ -196,6 +196,8 @@ import {
   crmTaskUpdateInput,
   leadAssignmentInput,
   leadStatusInput,
+  manualLeadInput,
+  normalizeCustomerPhone,
   publicLeadInput,
 } from "@/lib/crm";
 import {
@@ -629,6 +631,14 @@ export async function handle(
       ]);
       if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
       if (!account) throw new HttpError(404, "Hesap bulunamadı.");
+      const existingOwner = await database.collection<Account>("users").findOne({
+        partner_id: partner.id,
+        role: "partner",
+        staff_role: "partner_owner",
+        disabled: { $ne: true },
+      });
+      if (existingOwner)
+        throw new HttpError(409, "Bu işletmeye bağlı aktif bir yetkili hesap zaten var.");
       if (!accountCanBeLinkedToPartner(account))
         throw new HttpError(409, "Hesap etkin, işletme rolünde ve başka bir işletmeye bağlı olmamalıdır.");
       const staffRole = initialStaffRoleForBusiness(partner.business_types || ["other"]);
@@ -714,7 +724,7 @@ export async function handle(
               display_name: input.display_name,
               ...(await passwordFields(input.password)),
               role: "partner",
-              staff_role: "photographer",
+              staff_role: "partner_owner",
               partner_id: partnerId,
               assigned_event_ids: [invitation.wedding_id],
               must_change_password: false,
@@ -1935,9 +1945,8 @@ export async function handle(
       return json(result);
     }
     if (route === "admin/accounts" && user) {
-      requireManager(user);
-      const scope =
-        user.role === "platform" ? {} : { partner_id: user.partner_id };
+      requirePlatform(user);
+      const scope = {};
       if (method === "GET") {
         return json(
           await database
@@ -2651,6 +2660,57 @@ export async function handle(
           open_task_count: openTaskCounts.get(lead.id) || 0,
         })),
       );
+    }
+    if (route === "admin/crm/leads" && method === "POST" && user) {
+      requirePermission(user, "crm.manage_own");
+      if (!user.partner_id)
+        throw new HttpError(403, "CRM için işletme bağlantısı gerekli.");
+      const input = manualLeadInput.parse(await req.json());
+      const normalizedPhone = normalizeCustomerPhone(input.customer_phone);
+      if (!/^0[0-9]{10}$/.test(normalizedPhone))
+        throw new HttpError(400, "Telefon numarası 05XXXXXXXXX biçiminde olmalıdır.");
+      const leads = database.collection<BusinessLead>("business_leads");
+      const existing = await leads.findOne({
+        partner_id: user.partner_id,
+        customer_phone: normalizedPhone,
+      });
+      if (existing)
+        throw new HttpError(409, "Bu telefon numarasıyla kayıtlı bir müşteri zaten var.");
+      const now = new Date().toISOString();
+      const lead: BusinessLead = {
+        id: randomUUID(),
+        idempotency_key: randomUUID(),
+        partner_id: user.partner_id,
+        catalog_item_id: null,
+        source: input.source,
+        status: "new",
+        customer_name: input.customer_name,
+        customer_email: input.customer_email,
+        customer_phone: normalizedPhone,
+        event_type: input.event_type,
+        event_date: input.event_date || null,
+        city: input.city,
+        message: input.message,
+        contact_preference:
+          input.source === "manual_whatsapp" ? "whatsapp" : "phone",
+        privacy_notice_accepted_at: now,
+        marketing_consent: false,
+        marketing_consent_at: null,
+        assigned_to: user.id,
+        lost_reason: null,
+        lost_reason_note: "",
+        created_at: now,
+        updated_at: now,
+        updated_by: user.id,
+      };
+      await leads.insertOne(lead);
+      await audit(req, "crm.lead_created_manually", user, {
+        partner_id: user.partner_id,
+        lead_id: lead.id,
+        source: lead.source,
+      });
+      const { idempotency_key: _idempotencyKey, ...response } = lead;
+      return json(response, 201);
     }
     if (route === "admin/crm/team" && method === "GET" && user) {
       requirePermission(user, "crm.view_own");
@@ -3509,6 +3569,9 @@ export async function handle(
         {
           $set: {
             status: input.status,
+            lost_reason: input.status === "lost" ? input.lost_reason : null,
+            lost_reason_note:
+              input.status === "lost" ? input.lost_reason_note : "",
             updated_at: new Date().toISOString(),
             updated_by: user.id,
           },
@@ -3522,6 +3585,7 @@ export async function handle(
         lead_id: current.id,
         from: current.status,
         to: input.status,
+        lost_reason: input.status === "lost" ? input.lost_reason : null,
       });
       return json(updated);
     }
@@ -3902,37 +3966,36 @@ export async function handle(
       return json(matched!);
     }
     if (route === "admin/photographers" && method === "GET" && user) {
-      requireManager(user);
-      const photographers = await database
-        .collection("users")
+      requirePlatform(user);
+      const photographyPartners = await database
+        .collection<Partner>("partners")
         .find(
-          { role: "partner", staff_role: "photographer", disabled: false },
+          { active: true, business_types: "photography" },
+          { projection: { _id: 0, id: 1, name: 1, logo_url: 1 } },
+        )
+        .toArray();
+      const partnerIds = photographyPartners.map((partner) => partner.id);
+      const owners = await database
+        .collection<Account>("users")
+        .find(
+          {
+            partner_id: { $in: partnerIds },
+            role: "partner",
+            staff_role: "partner_owner",
+            disabled: { $ne: true },
+          },
           { projection: { _id: 0, id: 1, display_name: 1, partner_id: 1 } },
         )
         .sort({ display_name: 1 })
         .toArray();
-      const partnerIds = [
-        ...new Set(
-          photographers
-            .map((photographer) => photographer.partner_id)
-            .filter((id): id is string => typeof id === "string"),
-        ),
-      ];
-      const partners = await database
-        .collection("partners")
-        .find(
-          { id: { $in: partnerIds } },
-          { projection: { _id: 0, id: 1, name: 1, logo_url: 1 } },
-        )
-        .toArray();
       const partnerById = new Map(
-        partners.map((partner) => [partner.id, partner]),
+        photographyPartners.map((partner) => [partner.id, partner]),
       );
       return json(
-        photographers.map((photographer) => {
-          const partner = partnerById.get(photographer.partner_id);
+        owners.map((owner) => {
+          const partner = partnerById.get(owner.partner_id!);
           return {
-            ...photographer,
+            ...owner,
             partner_name: partner?.name || "",
             logo_url: partner?.logo_url || "",
           };
@@ -4525,7 +4588,7 @@ export async function handle(
       method === "PATCH" &&
       user
     ) {
-      requireManager(user);
+      requirePlatform(user);
       if (path[2] === user.id)
         throw new HttpError(400, "Kendi hesabınızı buradan değiştiremezsiniz.");
       const target = await database.collection("users").findOne({
@@ -4568,7 +4631,7 @@ export async function handle(
       method === "POST" &&
       user
     ) {
-      requireManager(user);
+      requirePlatform(user);
       if (path[2] === user.id)
         throw new HttpError(
           400,
@@ -9006,6 +9069,22 @@ export async function handle(
               .collection("partners")
               .findOne({ id: partner_id, active: true });
       if (!partner) throw new HttpError(400, "İşletme bulunamadı.");
+      const automaticPhotographer =
+        "business_types" in partner &&
+        partner.business_types?.includes("photography")
+          ? await database.collection<Account>("users").findOne({
+              partner_id,
+              role: "partner",
+              staff_role: "partner_owner",
+              disabled: { $ne: true },
+            })
+          : null;
+      if (
+        "business_types" in partner &&
+        partner.business_types?.includes("photography") &&
+        !automaticPhotographer
+      )
+        throw new HttpError(409, "Fotoğrafçı işletmesinin aktif yetkili hesabı bulunamadı.");
       const sellerPartnerId = organizationSellerPartnerId(
         user,
         data.seller_partner_id,
@@ -9140,6 +9219,37 @@ export async function handle(
       if (draft.cover_images.length)
         await validateCovers(draft.cover_images, partner_id);
       await weddings.insertOne(draft);
+      if (automaticPhotographer) {
+        await database.collection<Account>("users").updateOne(
+          { id: automaticPhotographer.id, partner_id },
+          { $addToSet: { assigned_event_ids: id } },
+        );
+        await database.collection("organization_participants").updateOne(
+          { wedding_id: id, account_id: automaticPhotographer.id },
+          {
+            $set: {
+              active: true,
+              delivery_due_at: null,
+              expected_file_count: null,
+              delivery_status: "assigned",
+              delivered_file_count: 0,
+              completed_at: null,
+              completed_by: null,
+            },
+            $setOnInsert: {
+              id: randomUUID(),
+              wedding_id: id,
+              account_id: automaticPhotographer.id,
+              partner_id,
+              participant_role: "photographer",
+              assigned_at: now,
+              assigned_by: user.id,
+            },
+          },
+          { upsert: true },
+        );
+        invalidateSessionCache();
+      }
       if (
         user.role === "partner" &&
         effectiveStaffRole(user) !== "partner_owner"
@@ -9974,13 +10084,20 @@ export async function handle(
               409,
               "Bir organizasyona yalnızca bir aktif fotoğrafçı atanabilir.",
             );
-          const photographer = await database.collection("users").findOne({
+          const photographer = await database.collection<Account>("users").findOne({
             id: data.account_id,
             role: "partner",
-            staff_role: "photographer",
-            disabled: false,
+            staff_role: "partner_owner",
+            disabled: { $ne: true },
           });
           if (!photographer) throw new HttpError(404, "Fotoğrafçı bulunamadı.");
+          const photographerPartner = await database.collection<Partner>("partners").findOne({
+            id: photographer.partner_id || "__unassigned__",
+            active: true,
+            business_types: "photography",
+          });
+          if (!photographerPartner)
+            throw new HttpError(404, "Aktif fotoğrafçı işletmesi bulunamadı.");
           await database
             .collection("users")
             .updateOne(
@@ -10004,7 +10121,7 @@ export async function handle(
                 id: randomUUID(),
                 wedding_id: id,
                 account_id: photographer.id,
-                partner_id: photographer.partner_id,
+                partner_id: photographerPartner.id,
                 participant_role: "photographer",
                 assigned_at: assignedAt,
                 assigned_by: user.id,
@@ -10014,13 +10131,13 @@ export async function handle(
           );
           await weddings.updateOne(
             { id },
-            { $addToSet: { participant_partner_ids: photographer.partner_id } },
+            { $addToSet: { participant_partner_ids: photographerPartner.id } },
           );
           invalidateSessionCache();
           await audit(req, "wedding.photographer_assigned", user, {
             wedding_id: id,
             user_id: photographer.id,
-            partner_id: photographer.partner_id,
+            partner_id: photographerPartner.id,
           });
           return json({ ok: true });
         }
@@ -10029,7 +10146,7 @@ export async function handle(
           await database
             .collection<Account>("users")
             .updateOne(
-              { id: data.account_id, staff_role: "photographer" },
+              { id: data.account_id, role: "partner" },
               { $pull: { assigned_event_ids: id } },
             );
           await database.collection("organization_participants").updateOne(
@@ -10055,7 +10172,14 @@ export async function handle(
         path[3] === "photographer-delivery" &&
         method === "POST"
       ) {
-        requirePermission(user, "media.upload_professional");
+        if (
+          !accountHasPermission(user, "media.upload_professional") &&
+          !(
+            user.role === "partner" &&
+            user.business_types?.includes("photography")
+          )
+        )
+          throw new HttpError(403, "Profesyonel teslimat için fotoğrafçı işletmesi yetkisi gerekli.");
         const assignment = await database
           .collection("organization_participants")
           .findOne({
@@ -11458,11 +11582,13 @@ export async function handle(
       if (!uploadsOpenForRuntime(event))
         throw new HttpError(410, "Bu organizasyon için yükleme kapalı.");
       const professionalUpload =
-        !!user && effectiveStaffRole(user) === "photographer";
+        !!user &&
+        user.role === "partner" &&
+        (effectiveStaffRole(user) === "photographer" ||
+          !!user.business_types?.includes("photography"));
       if (
         professionalUpload &&
-        (!accountHasPermission(user, "media.upload_professional") ||
-          !canAccess(user, event))
+        !canAccess(user, event)
       )
         throw new HttpError(
           403,
@@ -11470,6 +11596,7 @@ export async function handle(
         );
       if (
         professionalUpload &&
+        event.partner_id !== user.partner_id &&
         !(await database
           .collection<PhotographerSaleRecord>("photographer_sales")
           .findOne({

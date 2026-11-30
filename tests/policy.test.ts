@@ -159,6 +159,18 @@ test("early wizard drafts omit names that are required only in later steps", () 
   assert.equal(eventDraftInput.safeParse({ title: "Onur Turgut", wizard_step: 2 }).success, true);
   assert.equal(eventDraftInput.safeParse({ title: "Onur Turgut", bride_name: "", groom_name: "", wizard_step: 2 }).success, false);
 });
+test("organization draft uses customer access email as the only email source", () => {
+  const parsed = eventDraftInput.parse({
+    title: "Onur Turgut",
+    wizard_step: 1,
+    customer_email: "musteri@example.com",
+    bride_email: "gelin@example.com",
+    groom_email: "damat@example.com",
+  });
+  assert.equal(parsed.customer_email, "musteri@example.com");
+  assert.equal("bride_email" in parsed, false);
+  assert.equal("groom_email" in parsed, false);
+});
 test("publishing requires a strong temporary password", () => {
   assert.equal(eventPublishInput.safeParse({ password: "short" }).success, false);
   assert.equal(eventPublishInput.safeParse({ password: "strong-enough-password" }).success, true);

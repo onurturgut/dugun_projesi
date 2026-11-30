@@ -42,8 +42,6 @@ type DraftState = {
   wedding_date: string;
   bride_name: string;
   groom_name: string;
-  bride_email: string;
-  groom_email: string;
   slug: string;
   logo_url: string;
   customer_name: string;
@@ -90,8 +88,6 @@ function initialState(event?: Wedding): DraftState {
     wedding_date: event?.wedding_date || "",
     bride_name: event?.bride_name === "Gelin" ? "" : event?.bride_name || "",
     groom_name: event?.groom_name === "Damat" ? "" : event?.groom_name || "",
-    bride_email: event?.bride_email || "",
-    groom_email: event?.groom_email || "",
     slug: event?.slug?.startsWith("taslak-") ? "" : event?.slug || "",
     logo_url: event?.logo_url || "",
     customer_name: event?.customer_name || "",
@@ -146,6 +142,8 @@ export function EventWizardV2({
   const [error, setError] = useState("");
   const defaultsApplied = useRef(false);
   const partnerId = initialEvent?.partner_id || user.partner_id || "platform";
+  const isPhotographyBusiness =
+    user.role === "partner" && user.business_types?.includes("photography");
 
   const partnerSettings = useQuery({
     queryKey: ["partner-settings"],
@@ -180,6 +178,15 @@ export function EventWizardV2({
     queryKey: ["photographers"],
     queryFn: () => api<PhotographerOption[]>("/admin/photographers"),
   });
+  useEffect(() => {
+    if (!isPhotographyBusiness || photographerId) return;
+    const ownPhotographer = photographers.data?.find(
+      (item) => item.partner_id === user.partner_id,
+    );
+    if (!ownPhotographer) return;
+    setPhotographerId(ownPhotographer.id);
+    setAssignedPhotographerId(ownPhotographer.id);
+  }, [isPhotographyBusiness, photographerId, photographers.data, user.partner_id]);
   const photographerPackage = useQuery({
     queryKey: ["finance-photographer-package"],
     queryFn: () =>
@@ -535,20 +542,6 @@ export function EventWizardV2({
                       value={data.groom_name}
                       onChange={(e) => set("groom_name", e.target.value)}
                     />
-                    <Field
-                      label="Gelin e-posta"
-                      type="email"
-                      value={data.bride_email}
-                      onChange={(e) => set("bride_email", e.target.value)}
-                      maxLength={254}
-                    />
-                    <Field
-                      label="Damat e-posta"
-                      type="email"
-                      value={data.groom_email}
-                      onChange={(e) => set("groom_email", e.target.value)}
-                      maxLength={254}
-                    />
                     <TextField
                       label="Organizasyon notu"
                       value={data.description}
@@ -826,7 +819,7 @@ export function EventWizardV2({
                     </div>
                   </section>
                 ) : null}
-                {photographerPackage.data?.active ? (
+                {photographerPackage.data?.active && !isPhotographyBusiness ? (
                   <section>
                     <div className="event-wizard-section-title">
                       <span>◎</span>
@@ -850,20 +843,27 @@ export function EventWizardV2({
                           muhasebeleşir.
                         </p>
                       </div>
-                      <label className="form-field">
-                        <span>Fotoğrafçı</span>
-                        <SelectField
-                          value={photographerId}
-                          onValueChange={setPhotographerId}
-                        >
-                          <option value="">Fotoğrafçı seçin</option>
-                          {photographers.data?.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.display_name}
-                            </option>
-                          ))}
-                        </SelectField>
-                      </label>
+                      {isPhotographyBusiness ? (
+                        <div className="form-field">
+                          <span>Fotoğrafçı</span>
+                          <strong>Kendi fotoğrafçı işletmeniz otomatik atanır</strong>
+                        </div>
+                      ) : (
+                        <label className="form-field">
+                          <span>Fotoğrafçı işletmesi</span>
+                          <SelectField
+                            value={photographerId}
+                            onValueChange={setPhotographerId}
+                          >
+                            <option value="">Fotoğrafçı işletmesi seçin</option>
+                            {photographers.data?.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.display_name}
+                              </option>
+                            ))}
+                          </SelectField>
+                        </label>
+                      )}
                       <div className="event-wizard-photo-price">
                         <strong>
                           {money(photographerPackage.data.grossPriceCents)}

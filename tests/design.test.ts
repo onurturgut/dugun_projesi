@@ -50,6 +50,7 @@ import {
   weddingImageBelongsToEvent,
   weddingTemplates,
 } from "../src/lib/wedding-templates";
+import { weddingPhoneMockups } from "../src/lib/wedding-phone-mockups";
 import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, digitalInvitationThemes, invitationGalleryBelongsToWedding, invitationRsvpUrl, invitationTextPresent, priceSnapshotIncludesDigitalInvitation } from "../src/lib/digital-invitation";
 
 test("digital invitation defaults remain backward compatible and Bluebell asset is bundled", () => {
@@ -209,6 +210,19 @@ test("design center catalog metadata includes titles and display properties", ()
     assert.ok(template.name.length > 0);
     assert.ok(template.description.length > 0);
     assert.ok(template.version >= 1);
+  }
+});
+test("design center lists all fifteen Wedding phone mockups separately", () => {
+  assert.equal(weddingPhoneMockups.length, 15);
+  assert.equal(new Set(weddingPhoneMockups.map((mockup) => mockup.id)).size, 15);
+  assert.deepEqual(
+    weddingPhoneMockups.map((mockup) => mockup.number),
+    Array.from({ length: 15 }, (_, index) => String(index + 1).padStart(2, "0")),
+  );
+  for (const mockup of weddingPhoneMockups) {
+    assert.ok(mockup.name.length > 0);
+    assert.match(mockup.image, /^\/design-center\/mockups\/wedding-phone\/vector-set\/.+\.png$/);
+    assert.equal(existsSync(`public${mockup.image}`), true);
   }
 });
 test("design request reuses the published Design Center visuals", () => {

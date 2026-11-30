@@ -37,7 +37,10 @@ export function weddingScope(user: Account) {
   if (user.role === "platform") return {};
   if (user.role === "partner") {
     const base = { partner_id: user.partner_id || "__unassigned__" };
-    if (effectiveStaffRole(user) === "partner_owner") return base;
+    if (effectiveStaffRole(user) === "partner_owner")
+      return {
+        $or: [base, { id: { $in: user.assigned_event_ids || [] } }],
+      };
     // Keep the assignment constraint under $and so callers can safely add an
     // exact `id` filter without one condition overwriting the other via object
     // spread. This is especially important for photographer detail routes.
@@ -49,7 +52,6 @@ export function canAccess(user: Account, event: Wedding) {
   if (user.disabled) return false;
   const assignedPartnerStaff =
     user.role === "partner" &&
-    effectiveStaffRole(user) !== "partner_owner" &&
     (user.assigned_event_ids || []).includes(event.id);
   return (
     user.role === "platform" ||

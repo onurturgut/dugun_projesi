@@ -88,7 +88,7 @@ export async function session() {
   );
   if (!user || !["platform", "partner", "owner"].includes(user.role))
     return null;
-  if (user.role === "partner" && user.staff_role !== "partner_owner") {
+  if (user.role === "partner") {
     user.assigned_event_ids = await database
       .collection("organization_participants")
       .find(

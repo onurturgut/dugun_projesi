@@ -6,6 +6,9 @@ import {
   crmActivityInput,
   crmTaskInput,
   crmTaskUpdateInput,
+  leadStatusInput,
+  manualLeadInput,
+  normalizeCustomerPhone,
   publicLeadInput,
 } from "../src/lib/crm";
 
@@ -42,9 +45,23 @@ test("service contact and marketing consent remain separate", () => {
 test("lead pipeline permits only explicit forward and reopen transitions", () => {
   assert.equal(canTransitionLead("new", "contacted"), true);
   assert.equal(canTransitionLead("new", "won"), false);
+  assert.equal(canTransitionLead("contacted", "meeting"), true);
+  assert.equal(canTransitionLead("meeting", "quote_preparing"), true);
   assert.equal(canTransitionLead("quote_sent", "won"), true);
   assert.equal(canTransitionLead("lost", "contacted"), true);
   assert.equal(canTransitionLead("won", "contacted"), false);
+});
+
+test("lost leads require a reportable reason", () => {
+  assert.equal(leadStatusInput.safeParse({ status: "lost" }).success, false);
+  assert.equal(leadStatusInput.safeParse({ status: "lost", lost_reason: "competitor" }).success, true);
+  assert.equal(leadStatusInput.safeParse({ status: "lost", lost_reason: "other", lost_reason_note: "" }).success, false);
+});
+
+test("manual leads normalize Turkish phone variants for duplicate detection", () => {
+  assert.equal(normalizeCustomerPhone("+90 532 123 45 67"), "05321234567");
+  assert.equal(normalizeCustomerPhone("5321234567"), "05321234567");
+  assert.equal(manualLeadInput.safeParse({ customer_name: "Ayşe Yılmaz", customer_phone: "+90 532 123 45 67", customer_email: "", source: "manual_whatsapp", event_type: "Düğün", event_date: "", city: "", message: "" }).success, true);
 });
 
 test("CRM activity accepts an immutable bounded timeline entry", () => {

@@ -40,3 +40,10 @@ test("partner storefront is a dedicated workspace instead of account settings", 
   const storefront = workspace.modules.find((module) => module.href === "/admin/storefront");
   assert.equal(storefront?.href, "/admin/storefront");
 });
+
+test("partner owner navigation excludes platform-managed photographers and authorized accounts", () => {
+  const shell = readFileSync("src/components/admin/AdminShell.tsx", "utf8");
+  const partnerNavigation = shell.slice(shell.indexOf('label: "CRM ve iş takibi"'));
+  assert.doesNotMatch(partnerNavigation, /label: "Fotoğrafçılar"/);
+  assert.doesNotMatch(partnerNavigation, /label: "Yetkili hesaplar"/);
+});

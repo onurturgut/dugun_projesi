@@ -214,24 +214,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                       icon: Store,
                     },
                     {
-                      href: "/admin/photographers",
-                      label: "Fotoğrafçılar",
-                      icon: Camera,
-                    },
-                    {
                       href: "/admin/finance-center",
                       label: "Komisyon ve kazanç",
                       icon: WalletCards,
-                    },
-                    {
-                      href: "/admin/current-accounts",
-                      label: "Müşteri carileri",
-                      icon: BookOpenText,
-                    },
-                    {
-                      href: "/admin/accounts",
-                      label: "Yetkili hesaplar",
-                      icon: Users,
                     },
                   ]
                 : []),

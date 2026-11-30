@@ -62,14 +62,35 @@ export interface BusinessCatalogItem {
 }
 
 export type BusinessLeadStatus =
-  "new" | "contacted" | "quote_preparing" | "quote_sent" | "won" | "lost";
+  | "new"
+  | "contacted"
+  | "meeting"
+  | "quote_preparing"
+  | "quote_sent"
+  | "won"
+  | "lost";
+
+export type BusinessLeadSource =
+  | "storefront"
+  | "manual_phone"
+  | "manual_whatsapp"
+  | "manual_instagram"
+  | "manual_other";
+
+export type BusinessLeadLostReason =
+  | "price_high"
+  | "date_unavailable"
+  | "competitor"
+  | "customer_cancelled"
+  | "unreachable"
+  | "other";
 
 export interface BusinessLead {
   id: string;
   idempotency_key: string;
   partner_id: string;
   catalog_item_id: string | null;
-  source: "storefront";
+  source: BusinessLeadSource;
   status: BusinessLeadStatus;
   customer_name: string;
   customer_email: string;
@@ -83,6 +104,8 @@ export interface BusinessLead {
   marketing_consent: boolean;
   marketing_consent_at: string | null;
   assigned_to: string | null;
+  lost_reason?: BusinessLeadLostReason | null;
+  lost_reason_note?: string;
   created_at: string;
   updated_at: string;
   updated_by: string | null;

@@ -47,7 +47,7 @@ export const businessCrmPaymentInput = z.object({
 
 export const businessCrmExpenseInput = z.object({
   name: z.string().trim().min(2).max(180),
-  category: z.string().trim().min(2).max(100),
+  category: z.enum(["personnel", "supplier", "transportation", "material", "other"]),
   amount_cents: z.number().int().positive().max(1_000_000_000),
   paid_at: z.string().date(),
   vendor: z.string().trim().max(180).default(""),
