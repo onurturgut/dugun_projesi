@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Botanik Kerem Garden</title>
+  <desc id="desc">Yapraklarla çevrili BKG monogramı</desc>
+  <rect width="512" height="512" rx="96" fill="#173f2a"/>
+  <path d="M256 74c-63 30-105 81-121 154 56-9 99-35 121-78 22 43 65 69 121 78-16-73-58-124-121-154Z" fill="#d9c38d"/>
+  <path d="M119 327c45-24 83-31 114-22-24 19-43 51-56 96-35-14-55-39-58-74Zm274 0c-45-24-83-31-114-22 24 19 43 51 56 96 35-14 55-39 58-74Z" fill="#6e9b74"/>
+  <text x="256" y="305" fill="#fffaf0" font-family="Georgia,serif" font-size="104" font-weight="700" text-anchor="middle">BKG</text>
+</svg>

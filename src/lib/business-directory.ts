@@ -35,6 +35,7 @@ const publicImage = z
   .refine(
     (value) =>
       /^\/covers\/[a-zA-Z0-9._-]+$/.test(value) ||
+      /^\/businesses\/[a-z0-9-]+\/[a-zA-Z0-9._-]+$/.test(value) ||
       /^\/api\/covers\/[0-9a-f-]{36}$/.test(value) ||
       /^https:\/\//.test(value),
   );
@@ -58,7 +59,18 @@ export const businessStorefrontInput = z
       .regex(/^0[0-9]{10}$/)
       .or(z.literal("")),
     public_address: z.string().trim().max(500).default(""),
-    map_url: z.string().trim().max(1000).refine((value) => !value || (value.startsWith("https://") && z.string().url().safeParse(value).success), "Harita bağlantısı HTTPS olmalı.").default(""),
+    map_url: z
+      .string()
+      .trim()
+      .max(1000)
+      .refine(
+        (value) =>
+          !value ||
+          (value.startsWith("https://") &&
+            z.string().url().safeParse(value).success),
+        "Harita bağlantısı HTTPS olmalı.",
+      )
+      .default(""),
     show_phone: z.boolean(),
     show_address: z.boolean(),
   })
@@ -88,6 +100,56 @@ export type PublicBusiness = {
   };
 };
 
+export const BUILT_IN_PUBLIC_BUSINESSES: PublicBusiness[] = [
+  {
+    id: "botanik-kerem-garden",
+    slug: "botanik-kerem-garden",
+    name: "Botanik Kerem Garden Kır Düğün Ve Organizasyon Salonu",
+    logo_url: "/businesses/botanik-kerem-garden/logo.svg",
+    business_types: ["venue", "planner"],
+    short_description:
+      "Elazığ'da doğayla iç içe kır düğünü ve özel gün organizasyonları.",
+    about:
+      "Özel günlerinizi özel anılarla süsleyebileceğiniz, kendine özgü dekor, güler yüzlü personel ve ispatlanmış hizmet kalitesi ile düğün ve benzeri organizasyonlarınıza ev sahipliği yapıyoruz. Temiz havada, ağacın, yeşilin ve görselin bol olduğu mekanımızda, siz ve konuklarınızla birlikte en özel gününüzde birlikte olmayı diliyoruz.",
+    cover_images: [
+      "/businesses/botanik-kerem-garden/aerial.webp",
+      "/businesses/botanik-kerem-garden/evening-event.webp",
+      "/businesses/botanik-kerem-garden/pond.webp",
+      "/businesses/botanik-kerem-garden/pond-table.webp",
+      "/businesses/botanik-kerem-garden/garden-tables.jpg",
+    ],
+    service_cities: ["Elazığ"],
+    featured_services: ["Kır düğünü", "Nişan", "Özel gün organizasyonu"],
+    whatsapp_phone: "05388680250",
+    phone: "05388680250",
+    address: "Cumhuriyet, Saray Bosna Cd. no:2, 23270 Abdullahpaşa/Elazığ",
+    map_url:
+      "https://www.google.com/maps/place//data=!4m2!3m1!1s0x4076eb7d612741ff:0x31a8f417514b36c3?sa=X&ved=1t:8290&ictx=111",
+    working_hours: "Pazartesi–Pazar 09:00–20:00",
+    social_links: {
+      website: null,
+      instagram: "https://www.instagram.com/botanikkeremgarden/",
+      tiktok: null,
+      facebook: null,
+    },
+  },
+];
+
+export function mergePublicBusinesses(
+  stored: PublicBusiness[],
+  builtIn = BUILT_IN_PUBLIC_BUSINESSES,
+) {
+  const storedSlugs = new Set(stored.map((business) => business.slug));
+  return [
+    ...stored,
+    ...builtIn.filter((business) => !storedSlugs.has(business.slug)),
+  ].sort((left, right) => left.name.localeCompare(right.name, "tr-TR"));
+}
+
+export function builtInPublicBusiness(slug: string) {
+  return BUILT_IN_PUBLIC_BUSINESSES.find((business) => business.slug === slug);
+}
+
 export function publicBusiness(partner: Partner): PublicBusiness | null {
   if (!partner.active) return null;
   const storefront = partner.storefront;
@@ -114,7 +176,9 @@ export function publicBusiness(partner: Partner): PublicBusiness | null {
     featured_services: storefront?.featured_services || [],
     whatsapp_phone: storefront?.whatsapp_phone || null,
     phone: storefront?.show_phone ? partner.phone || null : null,
-    address: storefront?.show_address ? storefront.public_address || partner.address || null : null,
+    address: storefront?.show_address
+      ? storefront.public_address || partner.address || null
+      : null,
     map_url: storefront?.show_address ? storefront.map_url || null : null,
     working_hours: partner.settings?.profile.working_hours || null,
     social_links: {

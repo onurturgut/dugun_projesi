@@ -7001,6 +7001,9 @@ html[data-admin-theme="dark"] {
   justify-content: flex-end;
   gap: 7px;
 }
+.partner-account-link { display: grid; gap: 16px; }
+.partner-account-link .account-actions { justify-content: flex-start; }
+.partner-account-link .account-actions > *:first-child { width: min(520px, 100%); }
 .account-actions .admin-button {
   display: inline-flex;
   align-items: center;

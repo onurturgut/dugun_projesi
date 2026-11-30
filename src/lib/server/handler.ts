@@ -171,11 +171,19 @@ import {
 } from "@/lib/partner-settings";
 import {
   BUSINESS_TYPES,
+  builtInPublicBusiness,
   businessStorefrontInput,
   defaultStorefront,
+  mergePublicBusinesses,
   publicBusiness,
   storefrontPublicationIssues,
+  type PublicBusiness,
 } from "@/lib/business-directory";
+import {
+  accountCanBeLinkedToPartner,
+  initialStaffRoleForBusiness,
+  partnerAccountLinkInput,
+} from "@/lib/partner-account-link";
 import {
   businessCatalogItemInput,
   publicCatalogItem,
@@ -609,6 +617,44 @@ export async function handle(
     const database = await db(),
       weddings = database.collection<Wedding>("weddings"),
       media = database.collection<Media>("media");
+    if (
+      path.length === 4 && path[0] === "admin" && path[1] === "partners" &&
+      path[3] === "link-account" && method === "POST" && user
+    ) {
+      requirePlatform(user);
+      const input = partnerAccountLinkInput.parse(await req.json());
+      const [partner, account] = await Promise.all([
+        database.collection<Partner>("partners").findOne({ id: path[2], active: { $ne: false } }),
+        database.collection<Account>("users").findOne({ id: input.account_id }),
+      ]);
+      if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
+      if (!account) throw new HttpError(404, "Hesap bulunamadı.");
+      if (!accountCanBeLinkedToPartner(account))
+        throw new HttpError(409, "Hesap etkin, işletme rolünde ve başka bir işletmeye bağlı olmamalıdır.");
+      const staffRole = initialStaffRoleForBusiness(partner.business_types || ["other"]);
+      const changed = await database.collection("users").findOneAndUpdate(
+        {
+          id: input.account_id,
+          role: "partner",
+          disabled: { $ne: true },
+          $or: [
+            { partner_id: { $exists: false } },
+            { partner_id: null },
+            { partner_id: "platform" },
+          ],
+        },
+        { $set: { partner_id: partner.id, staff_role: staffRole } },
+        { returnDocument: "after", projection: { _id: 0, id: 1, email: 1, display_name: 1, role: 1, staff_role: 1, partner_id: 1, disabled: 1 } },
+      );
+      if (!changed)
+        throw new HttpError(409, "Hesap başka bir işlemde bağlandı. Listeyi yenileyip tekrar deneyin.");
+      await audit(req, "partner.account_linked", user, {
+        partner_id: partner.id,
+        account_id: changed.id,
+        staff_role: staffRole,
+      });
+      return json(changed);
+    }
     if (
       path.length === 3 &&
       path[0] === "photographer-invitations" &&
@@ -1221,7 +1267,9 @@ export async function handle(
         .sort({ name: 1 })
         .limit(120)
         .toArray();
-      return json(partners.map(publicBusiness).filter(Boolean));
+      return json(mergePublicBusinesses(
+        partners.map(publicBusiness).filter(Boolean) as PublicBusiness[],
+      ));
     }
     if (
       path.length === 3 &&
@@ -1234,6 +1282,7 @@ export async function handle(
         $or: [{ "storefront.slug": path[1] }, { id: path[1] }],
       });
       const business = partner ? publicBusiness(partner) : null;
+      if (!partner && builtInPublicBusiness(path[1])) return json([]);
       if (!business || business.slug !== path[1])
         throw new HttpError(404, "İşletme mağazası bulunamadı.");
       const items = await database
@@ -1338,9 +1387,10 @@ export async function handle(
         { projection: { _id: 0 } },
       );
       const business = partner ? publicBusiness(partner) : null;
-      if (!business || business.slug !== path[1])
+      const resolved = business || builtInPublicBusiness(path[1]);
+      if (!resolved || resolved.slug !== path[1])
         throw new HttpError(404, "İşletme mağazası bulunamadı.");
-      return json(business);
+      return json(resolved);
     }
     if (
       path.length === 3 &&

@@ -27,6 +27,7 @@
     "integrations:migrate:rollback": "node --env-file=.env.local scripts/migrate-integration-runtime.mjs --rollback",
     "integrations:migrate:check": "node --env-file=.env.local scripts/migrate-integration-runtime.mjs",
     "demo:seed": "node --env-file=.env.local scripts/seed-demo-accounts.mjs",
+    "business:kerem-garden:seed": "node --env-file=.env.local scripts/seed-botanik-kerem-garden.mjs",
     "maintenance": "node --env-file=.env.local scripts/maintenance.mjs",
     "worker": "node --env-file=.env.local scripts/maintenance.mjs --watch",
     "load:seed": "node --env-file=.env.local scripts/load-seed.mjs",

@@ -14,6 +14,7 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Field, Notice, TextField } from "@/components/admin/Fields";
 import { PartnerLogoUpload } from "@/components/admin/PartnerLogoUpload";
+import { SelectField } from "@/components/admin/SelectField";
 import { api, type Account, type Partner } from "@/lib/api";
 import { formatBytes } from "@/lib/config";
 type Photographer = {
@@ -39,6 +40,10 @@ type Detail = {
   accounts: Account[];
   activity: Activity[];
 };
+type ManagedAccount = Pick<
+  Account,
+  "id" | "display_name" | "email" | "role" | "partner_id" | "disabled"
+>;
 const businessTypeLabels = {
   venue: "Düğün salonu",
   planner: "Organizasyon firması",
@@ -175,6 +180,41 @@ export default function PartnerDetailPage() {
     queryKey: ["partner-detail", params.id],
     queryFn: () => api<Detail>(`/admin/partners/${params.id}`),
   });
+  const availableAccounts = useQuery({
+    queryKey: ["managed-accounts"],
+    queryFn: () => api<ManagedAccount[]>("/admin/accounts"),
+  });
+  const [accountId, setAccountId] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const linkableAccounts = (availableAccounts.data || []).filter(
+    (account) =>
+      account.role === "partner" &&
+      !account.disabled &&
+      (!account.partner_id || account.partner_id === "platform"),
+  );
+  async function linkAccount() {
+    if (!accountId) return;
+    setLinkBusy(true);
+    setLinkError("");
+    try {
+      await api(`/admin/partners/${params.id}/link-account`, {
+        method: "POST",
+        body: JSON.stringify({ account_id: accountId }),
+      });
+      setAccountId("");
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["partner-detail", params.id],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["managed-accounts"] }),
+      ]);
+    } catch (cause) {
+      setLinkError((cause as Error).message);
+    } finally {
+      setLinkBusy(false);
+    }
+  }
   if (detail.error)
     return (
       <AdminShell>
@@ -245,6 +285,42 @@ export default function PartnerDetailPage() {
           })
         }
       />
+      <section className="admin-panel partner-account-link">
+        <div>
+          <p className="admin-kicker">HESAP BAĞLANTISI</p>
+          <h2>Mevcut hesabı işletmeye bağla</h2>
+          <p className="admin-hint">
+            Yalnızca etkin ve henüz başka bir işletmeye bağlı olmayan işletme
+            hesapları listelenir.
+          </p>
+        </div>
+        {linkError ? <Notice>{linkError}</Notice> : null}
+        <div className="account-actions">
+          <SelectField
+            value={accountId}
+            onValueChange={setAccountId}
+            aria-label="Bağlanacak hesap"
+          >
+            <option value="">Hesap seçin</option>
+            {linkableAccounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.display_name} · {account.email}
+              </option>
+            ))}
+          </SelectField>
+          <button
+            type="button"
+            className="admin-button primary"
+            disabled={!accountId || linkBusy}
+            onClick={() => void linkAccount()}
+          >
+            {linkBusy ? "Bağlanıyor…" : "İşletmeye bağla"}
+          </button>
+        </div>
+        {!availableAccounts.isLoading && !linkableAccounts.length ? (
+          <p className="admin-hint">Bağlanabilir hesap bulunmuyor.</p>
+        ) : null}
+      </section>
       <div className="partner-detail-grid">
         <section className="admin-panel detail-list partner-event-list">
           <header>

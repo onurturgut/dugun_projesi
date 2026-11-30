@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import {
   businessStorefrontInput,
+  builtInPublicBusiness,
   defaultStorefront,
+  mergePublicBusinesses,
   publicBusiness,
   storefrontPublicationIssues,
 } from "../src/lib/business-directory";
@@ -107,6 +109,16 @@ test("storefront input rejects unknown fields and unsafe links", () => {
   );
 });
 
+test("storefront input accepts versioned local business gallery assets", () => {
+  assert.equal(
+    businessStorefrontInput.safeParse({
+      ...defaultStorefront(partner),
+      cover_images: ["/businesses/botanik-kerem-garden/aerial.webp"],
+    }).success,
+    true,
+  );
+});
+
 test("published storefront can expose an explicit public address and HTTPS map link", () => {
   const storefront = {
     ...defaultStorefront(partner),
@@ -149,4 +161,18 @@ test("business detail and directory consume the same public color palette", () =
     css,
     /\.storefrontSite:has\(\.storefrontDetail\) \.productFilters \.activeProductFilter[\s\S]*?background:\s*var\(--business-primary\)/,
   );
+});
+
+test("built-in businesses appear in the directory and resolve by slug", () => {
+  const business = builtInPublicBusiness("botanik-kerem-garden");
+  assert.equal(business?.name, "Botanik Kerem Garden Kır Düğün Ve Organizasyon Salonu");
+  assert.equal(mergePublicBusinesses([])[0]?.slug, "botanik-kerem-garden");
+});
+
+test("a stored business replaces its built-in fallback without duplication", () => {
+  const builtIn = builtInPublicBusiness("botanik-kerem-garden")!;
+  const stored = { ...builtIn, name: "Veritabanındaki ad" };
+  const result = mergePublicBusinesses([stored]);
+  assert.equal(result.filter((item) => item.slug === stored.slug).length, 1);
+  assert.equal(result.find((item) => item.slug === stored.slug)?.name, stored.name);
 });
