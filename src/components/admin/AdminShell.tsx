@@ -29,7 +29,6 @@ import {
   ClipboardList,
   QrCode,
   Share2,
-  BookOpenText,
   Store,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -111,23 +110,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           { href: "/admin/accounts", label: "Yetkili hesaplar", icon: Users },
           { href: "/admin/operations", label: "Medya merkezi", icon: Activity },
           {
-            href: "/admin/finance-center",
-            label: "Finans ve Fiyatlandırma",
-            icon: WalletCards,
-          },
-          {
             href: "/admin/finance",
-            label: "Satış defteri ve hakediş",
-            icon: WalletCards,
-          },
-          {
-            href: "/admin/current-accounts",
-            label: "Cari hesaplar",
-            icon: BookOpenText,
-          },
-          {
-            href: "/admin/accounting",
-            label: "Muhasebe işlemleri",
+            label: "Finans Merkezi",
             icon: WalletCards,
           },
           { href: "/admin/audit", label: "İşlem kayıtları", icon: FileClock },
@@ -186,6 +170,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 label: "Baskı işlerim",
                 icon: Printer,
               },
+              {
+                href: "/admin/design-center",
+                label: "Tasarım Merkezi",
+                icon: Palette,
+              },
             ]
           : [
               {
@@ -195,6 +184,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     ? "Atanmış işler"
                     : "Organizasyonlarım",
                 icon: LayoutDashboard,
+              },
+              {
+                href: "/admin/design-center",
+                label: "Tasarım Merkezi",
+                icon: Palette,
               },
               ...(!me.data?.staff_role ||
               me.data.staff_role === "partner_owner"
@@ -232,6 +226,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         : !searchParams.get("section"))
     );
   });
+  const accountSettingsActive = pathname.startsWith("/account/");
   const roleLabel =
     me.data?.role === "platform"
       ? "Platform yönetimi"
@@ -307,14 +302,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+      <div className="dashboard-account-section">
+        <div className="dashboard-nav-label">HESAP</div>
+        <nav className="dashboard-sidebar-nav dashboard-account-nav" aria-label="Hesap menüsü">
+          <Link
+            href="/account/settings"
+            aria-current={accountSettingsActive ? "page" : undefined}
+            title={collapsed ? "Hesap ayarları" : undefined}
+          >
+            <Settings size={18} strokeWidth={1.7} />
+            <span>Hesap ayarları</span>
+          </Link>
+        </nav>
+      </div>
       <div className="dashboard-sidebar-foot">
-        <Link
-          href="/account/password"
-          aria-current={pathname.startsWith("/account/") ? "page" : undefined}
-        >
-          <Settings size={18} strokeWidth={1.7} />
-          <span>Hesap ayarları</span>
-        </Link>
         <div className="dashboard-tenant">
           <span className="admin-avatar">
             {avatarUrl ? (
@@ -406,7 +407,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="dashboard-breadcrumb" aria-label="Sayfa yolu">
             <span>{roleLabel}</span>
             <ChevronDown size={13} aria-hidden="true" />
-            <strong>{current?.label || "Organizasyon"}</strong>
+            <strong>{accountSettingsActive ? "Hesap ayarları" : current?.label || "Organizasyon"}</strong>
           </div>
           <div className="dashboard-topbar-actions">
             <AdminUtilities />

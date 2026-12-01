@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -24,7 +23,6 @@ type Theme = "light" | "dark";
 const themeKey = "shineqr-auth-theme";
 
 export default function AuthPage() {
-  const router = useRouter();
   const usernameRef = useRef<HTMLInputElement>(null);
   const totpRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState("");
@@ -81,8 +79,11 @@ export default function AuthPage() {
           }),
         },
       );
-      router.push(result.must_change_password ? "/account/password" : "/admin");
-      router.refresh();
+      // A document navigation avoids a React/Next development-only RSC
+      // performance timing crash when the async AdminLayout auth guard loads.
+      window.location.replace(
+        result.must_change_password ? "/account/password" : "/admin",
+      );
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 428) {
         setView("mfa");

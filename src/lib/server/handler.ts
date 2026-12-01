@@ -101,7 +101,12 @@ import type {
   PaymentIntentRecord,
   BusinessCrmJob,
   BusinessCrmDocument,
+  PaymentPlanTemplate,
 } from "@/lib/models";
+import {
+  freezePaymentPlan,
+  validatePaymentPlanInstallments,
+} from "@/lib/finance-mvp";
 import {
   organizationDepositCents,
   organizationSellerPartnerId,
@@ -4801,6 +4806,110 @@ export async function handle(
       });
       return json(quote, 201);
     }
+    if (route === "admin/finance/payment-plans" && user) {
+      requirePermission(
+        user,
+        user.role === "platform" ? "finance.view_all" : "finance.view_own",
+      );
+      const plans = database.collection<PaymentPlanTemplate>(
+        "payment_plan_templates",
+      );
+      if (method === "GET")
+        return json(
+          await plans
+            .find(
+              user.role === "platform" ? {} : { active: true },
+              { projection: { _id: 0 } },
+            )
+            .sort({ active: -1, name: 1 })
+            .toArray(),
+        );
+      if (method === "POST") {
+        requirePermission(user, "commission.manage");
+        const installmentSchema = z
+          .object({
+            id: z.string().trim().min(1).max(80),
+            label: z.string().trim().min(2).max(120),
+            percentage_bps: z.number().int().min(1).max(10_000),
+            due_rule: z.enum(["on_approval", "days_before_event"]),
+            days_before_event: z.number().int().min(0).max(730).nullable(),
+          })
+          .strict();
+        const input = z
+          .object({
+            name: z.string().trim().min(2).max(120),
+            description: z.string().trim().max(500).default(""),
+            installments: z.array(installmentSchema).min(1).max(24),
+          })
+          .strict()
+          .parse(await req.json());
+        try {
+          validatePaymentPlanInstallments(input.installments);
+        } catch (reason) {
+          throw new HttpError(
+            400,
+            reason instanceof Error ? reason.message : "Ödeme planı geçersiz.",
+          );
+        }
+        const now = new Date().toISOString();
+        const plan: PaymentPlanTemplate = {
+          id: randomUUID(),
+          ...input,
+          version: 1,
+          active: true,
+          created_at: now,
+          created_by: user.id,
+          updated_at: now,
+          updated_by: user.id,
+        };
+        await plans.insertOne(plan);
+        await audit(req, "finance.payment_plan.created", user, {
+          payment_plan_id: plan.id,
+          version: plan.version,
+        });
+        return json(plan, 201);
+      }
+    }
+    if (
+      path.length === 4 &&
+      path[0] === "admin" &&
+      path[1] === "finance" &&
+      path[2] === "payment-plans" &&
+      method === "PATCH" &&
+      user
+    ) {
+      requirePermission(user, "commission.manage");
+      const input = z
+        .object({ active: z.boolean() })
+        .strict()
+        .parse(await req.json());
+      const plans = database.collection<PaymentPlanTemplate>(
+        "payment_plan_templates",
+      );
+      const current = await plans.findOne({ id: path[3] });
+      if (!current) throw new HttpError(404, "Ödeme planı bulunamadı.");
+      const updated = await plans.findOneAndUpdate(
+        { id: current.id, version: current.version },
+        {
+          $set: {
+            active: input.active,
+            updated_at: new Date().toISOString(),
+            updated_by: user.id,
+          },
+          $inc: { version: 1 },
+        },
+        { returnDocument: "after", projection: { _id: 0 } },
+      );
+      if (!updated)
+        throw new HttpError(409, "Ödeme planı başka bir oturumda güncellendi.");
+      await audit(req, "finance.payment_plan.status_changed", user, {
+        payment_plan_id: current.id,
+        from: current.active,
+        to: input.active,
+        version: updated.version,
+      });
+      return json(updated);
+    }
     if (route === "admin/finance/packages" && user && method === "GET") {
       requirePermission(
         user,
@@ -8947,8 +9056,45 @@ export async function handle(
           package_code,
           add_on_selections,
           qr_quantity_selections,
+          payment_plan_template_id,
+          payment_plan_override_reason,
           ...changes
         } = data;
+        let paymentPlanChanges: Partial<Wedding> = {};
+        let paymentPlanWasOverridden = false;
+        if (payment_plan_template_id) {
+          const template = await database
+            .collection<PaymentPlanTemplate>("payment_plan_templates")
+            .findOne({ id: payment_plan_template_id, active: true });
+          if (!template) throw new HttpError(400, "Aktif ödeme planı bulunamadı.");
+          const changesTemplate =
+            existing.payment_plan_snapshot?.template_id &&
+            existing.payment_plan_snapshot.template_id !== template.id;
+          paymentPlanWasOverridden = !!changesTemplate;
+          if (changesTemplate && user.role !== "platform")
+            throw new HttpError(
+              403,
+              "Seçilmiş ödeme planını yalnızca süperadmin değiştirebilir.",
+            );
+          if (
+            changesTemplate &&
+            (!payment_plan_override_reason ||
+              payment_plan_override_reason.trim().length < 3)
+          )
+            throw new HttpError(
+              400,
+              "Ödeme planı istisnası için gerekçe zorunludur.",
+            );
+          paymentPlanChanges = {
+            payment_plan_template_id: template.id,
+            payment_plan_snapshot: freezePaymentPlan(
+              template,
+              user.id,
+              new Date().toISOString(),
+              changesTemplate ? payment_plan_override_reason!.trim() : null,
+            ),
+          };
+        }
         const effectivePackageCode =
           package_code || existing.package_code || "plan-1";
         const effectivePackage = package_code
@@ -9022,6 +9168,7 @@ export async function handle(
             $set: {
               ...changes,
               ...packageChanges,
+              ...paymentPlanChanges,
               participant_partner_ids: [
                 ...new Set(
                   [
@@ -9046,6 +9193,13 @@ export async function handle(
           wedding_id: existing.id,
           wizard_step: changes.wizard_step,
         });
+        if (paymentPlanWasOverridden)
+          await audit(req, "wedding.payment_plan_overridden", user, {
+            wedding_id: existing.id,
+            from: existing.payment_plan_snapshot?.template_id || null,
+            to: payment_plan_template_id,
+            reason: payment_plan_override_reason!.trim(),
+          });
         return json(
           await weddings.findOne(
             { id: existing.id },
@@ -9149,6 +9303,13 @@ export async function handle(
               data.photographer_package_requested,
             )
           : null;
+      const paymentPlanTemplate = data.payment_plan_template_id
+        ? await database
+            .collection<PaymentPlanTemplate>("payment_plan_templates")
+            .findOne({ id: data.payment_plan_template_id, active: true })
+        : null;
+      if (data.payment_plan_template_id && !paymentPlanTemplate)
+        throw new HttpError(400, "Aktif ödeme planı bulunamadı.");
       const draft: Wedding = {
         id,
         slug: data.slug || `taslak-${id}`,
@@ -9196,6 +9357,10 @@ export async function handle(
         price_snapshot: pricing,
         deposit_rate_bps: 2000,
         deposit_expected_cents: depositExpectedCents,
+        payment_plan_template_id: paymentPlanTemplate?.id || null,
+        payment_plan_snapshot: paymentPlanTemplate
+          ? freezePaymentPlan(paymentPlanTemplate, user.id, now)
+          : null,
         upload_days: packageUploadDays(packageCode),
         trash_days: data.trash_days || 7,
         uploads_open_at: now,

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AdminShell } from "./AdminShell";
 import { api, type Account } from "@/lib/api";
-import type { AddOnProduct, ExpenseRecord, PackageConfiguration, PartnerCommissionPolicy, PhotographerPackageConfiguration, TaxConfiguration } from "@/lib/models";
+import type { AddOnProduct, ExpenseRecord, PackageConfiguration, PartnerCommissionPolicy, PhotographerPackageConfiguration, TaxConfiguration, PaymentPlanTemplate } from "@/lib/models";
 import { accountHasPermission } from "@/lib/access-control";
 
 const money = (value = 0) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(value / 100);
@@ -92,9 +92,15 @@ function Labeled({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-export function FinanceCenter() {
+export function FinanceCenter({
+  embedded = false,
+  section,
+}: {
+  embedded?: boolean;
+  section?: "expenses" | "pricing";
+} = {}) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(section === "expenses" ? "expenses" : section === "pricing" ? "packages" : "overview");
   const me = useQuery({
     queryKey: ["me"],
     queryFn: () => api<Account>("/auth/me"),
@@ -146,6 +152,11 @@ export function FinanceCenter() {
   const history = useQuery({
     queryKey: ["finance-history"],
     queryFn: () => api<HistoryRow[]>("/admin/finance/history"),
+    enabled: me.data?.role === "platform",
+  });
+  const paymentPlans = useQuery({
+    queryKey: ["finance-payment-plans"],
+    queryFn: () => api<PaymentPlanTemplate[]>("/admin/finance/payment-plans"),
     enabled: me.data?.role === "platform",
   });
   const canEdit = !!me.data && accountHasPermission(me.data, "commission.manage");
@@ -224,8 +235,30 @@ export function FinanceCenter() {
     ["finance-expenses", "finance-overview", "finance-profitability"],
     "Gider güncellendi.",
   );
-  const tabs = [
+  const createPaymentPlan = useManagedMutation<object>(
+    (body) =>
+      api("/admin/finance/payment-plans", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    ["finance-payment-plans"],
+    "Ödeme planı kaydedildi.",
+  );
+  const setPaymentPlanActive = useManagedMutation<{
+    id: string;
+    active: boolean;
+  }>(
+    ({ id, active }) =>
+      api(`/admin/finance/payment-plans/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active }),
+      }),
+    ["finance-payment-plans"],
+    "Ödeme planı durumu güncellendi.",
+  );
+  const allTabs = [
     ["overview", "Genel Bakış"],
+    ["payment-plans", "Ödeme Planları"],
     ["packages", "Paketler"],
     ["qr", "Ekstra QR ve Tabela"],
     ["products", "Ekstra Ürünler"],
@@ -235,13 +268,18 @@ export function FinanceCenter() {
     ["profit", "Kârlılık Analizi"],
     ["history", "Değişiklik Geçmişi"],
   ];
+  const tabs = section === "expenses"
+    ? allTabs.filter(([id]) => id === "expenses")
+    : section === "pricing"
+      ? allTabs.filter(([id]) => !["overview", "expenses"].includes(id))
+      : allTabs;
 
   if (me.data?.role === "partner")
     return <PartnerEarningsDashboard overview={overview.data} summary={partnerSummary.data?.items[0]} />;
 
-  return (
-    <AdminShell>
-      <div className="admin-heading">
+  const content = (
+    <>
+      {!embedded ? <div className="admin-heading">
         <div>
           <p className="admin-kicker">FİNANS VE FİYATLANDIRMA</p>
           <h1>Finans merkezi</h1>
@@ -250,20 +288,29 @@ export function FinanceCenter() {
         <button className="admin-button" onClick={() => void refresh("finance-overview", "finance-profitability", "finance-history")}>
           Verileri yenile
         </button>
-      </div>
+      </div> : null}
       {packages.data?.source !== "database" || photographerPackage.data?.updated_by === "migration-required" ? (
         <div className="admin-notice">
           <strong>Migration onayı bekleniyor.</strong> Paketler mevcut onaylı katalogdan salt okunur fallback ile gösteriliyor; production migration çalıştırılmadı.
         </div>
       ) : null}
-      <div className="finance-center-tabs" role="tablist">
+      {tabs.length > 1 ? <div className="finance-center-tabs" role="tablist">
         {tabs.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={`admin-button ${tab === id ? "primary" : ""}`} onClick={() => setTab(id)}>
             {label}
           </button>
         ))}
-      </div>
+      </div> : null}
       {tab === "overview" ? <OverviewPanel data={overview.data} /> : null}
+      {tab === "payment-plans" ? (
+        <PaymentPlanPanel
+          items={paymentPlans.data || []}
+          canEdit={canEdit}
+          pending={createPaymentPlan.isPending || setPaymentPlanActive.isPending}
+          onCreate={createPaymentPlan.mutate}
+          onSetActive={(id, active) => setPaymentPlanActive.mutate({ id, active })}
+        />
+      ) : null}
       {tab === "packages" ? (
         <>
           <PackagePanel items={packages.data?.items || []} canEdit={canEdit} pending={updatePackage.isPending} onSave={(code, changes) => updatePackage.mutate({ code, changes })} />
@@ -277,8 +324,9 @@ export function FinanceCenter() {
       {tab === "expenses" ? <ExpensePanel items={expenses.data || []} canEdit={canEdit} onCreate={createExpense.mutate} onUpdate={(id, changes) => updateExpense.mutate({ id, changes })} onArchive={(id) => updateExpense.mutate({ id, archive: true })} /> : null}
       {tab === "profit" ? <ProfitPanel data={profit.data} /> : null}
       {tab === "history" ? <HistoryPanel items={history.data || []} /> : null}
-    </AdminShell>
+    </>
   );
+  return embedded ? content : <AdminShell>{content}</AdminShell>;
 }
 
 function PartnerEarningsDashboard({ overview, summary }: { overview?: Overview; summary?: PartnerSummary["items"][number] }) {
@@ -296,6 +344,203 @@ function PartnerEarningsDashboard({ overview, summary }: { overview?: Overview; 
       <section className="admin-panel"><h2>Aylık komisyon grafiği</h2>{summary?.monthly.length ? <div className="finance-partner-months">{summary.monthly.map((month) => <div key={month.period}><strong>{month.period}</strong><span>{month.paid_sales} satış</span><div className="finance-partner-bar"><i style={{ width: `${Math.max(3, Math.round(month.commission_cents / maxCommission * 100))}%` }} /></div><b>{money(month.gross_cents)}</b><em>{money(month.commission_cents)} komisyon</em></div>)}</div> : <p className="admin-hint">Henüz onaylanmış satış bulunmuyor.</p>}</section>
       <section className="admin-panel"><h2>Organizasyon bazında kazanç</h2>{summary?.organizations.length ? <div className="finance-partner-organizations">{summary.organizations.map((item) => <a href={`/admin/${item.wedding_id}`} key={item.wedding_id}><div><strong>{item.title}</strong><small>{item.customer_name || "Müşteri belirtilmemiş"}{item.wedding_date ? ` · ${item.wedding_date}` : ""}</small></div><span>{item.paid_sales} satış</span><b>{money(item.commission_cents)} komisyon</b></a>)}</div> : <p className="admin-hint">Organizasyon hareketi bulunmuyor.</p>}</section>
     </AdminShell>
+  );
+}
+
+function PaymentPlanPanel({
+  items,
+  canEdit,
+  pending,
+  onCreate,
+  onSetActive,
+}: {
+  items: PaymentPlanTemplate[];
+  canEdit: boolean;
+  pending: boolean;
+  onCreate: (body: object) => void;
+  onSetActive: (id: string, active: boolean) => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [installments, setInstallments] = useState<
+    PaymentPlanTemplate["installments"]
+  >([
+    {
+      id: "full",
+      label: "Tam ödeme",
+      percentage_bps: 10_000,
+      due_rule: "on_approval",
+      days_before_event: null,
+    },
+  ]);
+  const totalBps = installments.reduce(
+    (sum, item) => sum + item.percentage_bps,
+    0,
+  );
+  return (
+    <div className="account-security-stack">
+      <section className="admin-panel">
+        <div className="admin-section-heading">
+          <div>
+            <span>TAHSİLAT POLİTİKASI</span>
+            <h2>Manuel ödeme planı oluştur</h2>
+            <p>
+              İşletmeler organizasyon oluştururken yalnızca burada
+              yayımlanan planlardan seçim yapar. Seçilen plan organizasyonda
+              sürümüyle birlikte dondurulur.
+            </p>
+          </div>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (totalBps !== 10_000) {
+              toast.error("Taksit oranlarının toplamı %100 olmalı.");
+              return;
+            }
+            onCreate({ name, description, installments });
+            setName("");
+            setDescription("");
+          }}
+        >
+          <div className="finance-editor-grid">
+            <Labeled label="Plan adı">
+              <input required value={name} onChange={(event) => setName(event.target.value)} />
+            </Labeled>
+            <Labeled label="Açıklama">
+              <input value={description} onChange={(event) => setDescription(event.target.value)} />
+            </Labeled>
+          </div>
+          <div className="detail-list">
+            {installments.map((installment, index) => (
+              <div className="detail-static-row" key={`${installment.id}:${index}`}>
+                <Labeled label={`Taksit ${index + 1}`}>
+                  <input
+                    required
+                    value={installment.label}
+                    onChange={(event) =>
+                      setInstallments((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, label: event.target.value, id: `installment-${index + 1}` }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                </Labeled>
+                <Labeled label="Oran (%)">
+                  <input
+                    type="number"
+                    min="0.01"
+                    max="100"
+                    step="0.01"
+                    value={installment.percentage_bps / 100}
+                    onChange={(event) =>
+                      setInstallments((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, percentage_bps: Math.round(Number(event.target.value) * 100) }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                </Labeled>
+                <Labeled label="Vade">
+                  <select
+                    value={installment.due_rule}
+                    onChange={(event) => {
+                      const dueRule = event.target.value as PaymentPlanTemplate["installments"][number]["due_rule"];
+                      setInstallments((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, due_rule: dueRule, days_before_event: dueRule === "on_approval" ? null : 7 }
+                            : item,
+                        ),
+                      );
+                    }}
+                  >
+                    <option value="on_approval">Organizasyon onayında</option>
+                    <option value="days_before_event">Etkinlikten önce</option>
+                  </select>
+                </Labeled>
+                {installment.due_rule === "days_before_event" ? (
+                  <Labeled label="Kaç gün önce">
+                    <input
+                      type="number"
+                      min="0"
+                      max="730"
+                      value={installment.days_before_event ?? 0}
+                      onChange={(event) =>
+                        setInstallments((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, days_before_event: Number(event.target.value) }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </Labeled>
+                ) : null}
+                {installments.length > 1 ? (
+                  <button type="button" className="admin-button danger" onClick={() => setInstallments((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+                    Kaldır
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="admin-button"
+              onClick={() =>
+                setInstallments((current) => [
+                  ...current,
+                  {
+                    id: `installment-${current.length + 1}`,
+                    label: `Taksit ${current.length + 1}`,
+                    percentage_bps: 0,
+                    due_rule: "days_before_event",
+                    days_before_event: 7,
+                  },
+                ])
+              }
+            >
+              Taksit ekle
+            </button>
+            <span className={totalBps === 10_000 ? "finance-status finance-status-success" : "finance-status finance-status-warning"}>
+              Toplam {percent(totalBps)}
+            </span>
+            <button className="admin-button primary" disabled={!canEdit || pending || totalBps !== 10_000}>
+              Planı kaydet
+            </button>
+          </div>
+        </form>
+      </section>
+      <section className="admin-panel detail-list">
+        <div className="admin-section-heading">
+          <div><span>YAYINLANAN PLANLAR</span><h2>İşletmelerin kullanabileceği planlar</h2></div>
+        </div>
+        {items.length ? items.map((item) => (
+          <div className="detail-static-row" key={item.id}>
+            <div>
+              <strong>{item.name} · sürüm {item.version}</strong>
+              <small>{item.installments.map((installment) => `${installment.label} ${percent(installment.percentage_bps)}`).join(" · ")}</small>
+            </div>
+            <span className={`finance-status finance-status-${item.active ? "success" : "neutral"}`}>{item.active ? "Yayında" : "Arşivde"}</span>
+            <button type="button" className="admin-button" disabled={!canEdit || pending} onClick={() => onSetActive(item.id, !item.active)}>
+              {item.active ? "Arşivle" : "Yayınla"}
+            </button>
+          </div>
+        )) : <p className="admin-hint">Henüz manuel ödeme planı tanımlanmadı.</p>}
+      </section>
+      <div className="admin-notice">
+        Misafir satış komisyonları işletme borcundan otomatik mahsup edilmez; alacak ve borç ayrı izlenir. Mahsup yalnızca süperadmin onaylı ayrı bir finans hareketiyle yapılabilir.
+      </div>
+    </div>
   );
 }
 

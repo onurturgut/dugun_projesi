@@ -65,6 +65,37 @@ export const partnerSettingsInput = z.object({
     customer_data_contact_email: z.string().trim().email().max(254).or(z.literal("")),
     security_alerts: z.boolean(),
   }).strict(),
+  operations: z.object({
+    photography: z.object({
+      default_delivery_days: z.number().int().min(1).max(365),
+      default_expected_file_count: z.number().int().min(1).max(100000).nullable(),
+      assignment_notifications: z.boolean(),
+      delivery_delay_alerts: z.boolean(),
+    }).strict(),
+    venue: z.object({
+      default_location_id: z.string().uuid().nullable(),
+      default_guest_count: z.number().int().min(1).max(100000).nullable(),
+      simultaneous_event_capacity: z.number().int().min(1).max(100),
+      schedule_conflict_warning: z.boolean(),
+      photographer_assignment_notifications: z.boolean(),
+    }).strict(),
+    bridal: z.object({
+      default_fitting_minutes: z.number().int().min(15).max(480),
+      delivery_reminder_days: z.number().int().min(0).max(365),
+      rental_return_reminders: z.boolean(),
+      deposit_notifications: z.boolean(),
+      photographer_assignment_notifications: z.boolean(),
+    }).strict(),
+    planner: z.object({
+      default_concept: z.string().trim().max(160),
+      default_setup_time: z.string().regex(/^$|^(?:[01]\d|2[0-3]):[0-5]\d$/),
+      default_operation_start_time: z.string().regex(/^$|^(?:[01]\d|2[0-3]):[0-5]\d$/),
+      supplier_reminders: z.boolean(),
+      field_team_reminders: z.boolean(),
+      schedule_conflict_warning: z.boolean(),
+      photographer_assignment_notifications: z.boolean(),
+    }).strict(),
+  }).strict(),
 }).strict();
 
 export function defaultPartnerSettings(partner?: Pick<Partner, "name">): PartnerSettings {
@@ -110,6 +141,37 @@ export function defaultPartnerSettings(partner?: Pick<Partner, "name">): Partner
       customer_data_contact_email: "",
       security_alerts: true,
     },
+    operations: {
+      photography: {
+        default_delivery_days: 14,
+        default_expected_file_count: null,
+        assignment_notifications: true,
+        delivery_delay_alerts: true,
+      },
+      venue: {
+        default_location_id: null,
+        default_guest_count: null,
+        simultaneous_event_capacity: 1,
+        schedule_conflict_warning: true,
+        photographer_assignment_notifications: true,
+      },
+      bridal: {
+        default_fitting_minutes: 60,
+        delivery_reminder_days: 7,
+        rental_return_reminders: true,
+        deposit_notifications: true,
+        photographer_assignment_notifications: true,
+      },
+      planner: {
+        default_concept: "",
+        default_setup_time: "",
+        default_operation_start_time: "",
+        supplier_reminders: true,
+        field_team_reminders: true,
+        schedule_conflict_warning: true,
+        photographer_assignment_notifications: true,
+      },
+    },
   };
 }
 
@@ -126,5 +188,11 @@ export function resolvePartnerSettings(partner: Pick<Partner, "name" | "settings
     organization_defaults: { ...defaults.organization_defaults, ...stored.organization_defaults },
     notifications: { ...defaults.notifications, ...stored.notifications },
     privacy: { ...defaults.privacy, ...stored.privacy },
+    operations: {
+      photography: { ...defaults.operations.photography, ...stored.operations?.photography },
+      venue: { ...defaults.operations.venue, ...stored.operations?.venue },
+      bridal: { ...defaults.operations.bridal, ...stored.operations?.bridal },
+      planner: { ...defaults.operations.planner, ...stored.operations?.planner },
+    },
   };
 }

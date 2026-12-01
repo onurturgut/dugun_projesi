@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { FileText, Plus, Send, Trash2 } from "lucide-react";
+import {
+  Download,
+  FileText,
+  Mail,
+  MessageCircle,
+  Plus,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -188,6 +196,32 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
     }
   }
 
+  async function shareQuote(
+    quote: CrmQuote,
+    channel: "email" | "whatsapp" | "print",
+  ) {
+    const title = `ShineQR Teklif sürüm ${quote.version}`;
+    const details = quote.lines
+      .map(
+        (line) =>
+          `${line.quantity} × ${line.name}: ${money(line.line_gross_cents)}`,
+      )
+      .join("\n");
+    const text = `${title}\n${details}\nToplam: ${money(quote.gross_cents)} (KDV dâhil)`;
+    if (channel === "print") {
+      window.print();
+    } else if (channel === "email") {
+      window.location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+    } else {
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(text)}`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    }
+    if (quote.status === "draft") await updateStatus(quote, "sent");
+  }
+
   async function convertQuote(quote: CrmQuote) {
     setSaving(true);
     try {
@@ -226,7 +260,7 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
   return (
     <section className="crm-quote-panel">
       <h4>
-        <FileText size={15} /> Versiyonlu teklifler
+        <FileText size={15} /> Sürümlü teklifler
       </h4>
       {!accepted ? (
         <form className="crm-compact-form" onSubmit={createQuote}>
@@ -333,7 +367,7 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
         {quotes.data?.map((quote) => (
           <article key={quote.id}>
             <div>
-              <strong>Teklif v{quote.version}</strong>
+              <strong>Teklif sürüm {quote.version}</strong>
               <span>{CRM_QUOTE_STATUS_LABELS[quote.status]}</span>
             </div>
             <b>
@@ -346,9 +380,26 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
                 </li>
               ))}
             </ul>
+            <div
+              className="crm-quote-share"
+              aria-label={`Teklif sürüm ${quote.version} paylaşım seçenekleri`}
+            >
+              <button type="button" onClick={() => shareQuote(quote, "print")}>
+                <Download size={14} /> Yazdır / PDF
+              </button>
+              <button type="button" onClick={() => shareQuote(quote, "email")}>
+                <Mail size={14} /> E-posta
+              </button>
+              <button
+                type="button"
+                onClick={() => shareQuote(quote, "whatsapp")}
+              >
+                <MessageCircle size={14} /> WhatsApp
+              </button>
+            </div>
             {["sent", "viewed"].includes(quote.status) ? (
               <textarea
-                aria-label={`Teklif v${quote.version} müşteri karar kanıtı`}
+                aria-label={`Teklif sürüm ${quote.version} müşteri karar kanıtı`}
                 placeholder="Kabul/red için görüşme, e-posta veya mesaj kanıtı notu"
                 maxLength={1000}
                 value={decisionEvidence}
@@ -359,7 +410,7 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
               canTransitionCrmQuote(quote.status, status),
             ) ? (
               <select
-                aria-label={`Teklif v${quote.version} durumu`}
+                aria-label={`Teklif sürüm ${quote.version} durumu`}
                 value={quote.status}
                 onChange={(event) =>
                   updateStatus(quote, event.target.value as CrmQuoteStatus)
@@ -385,8 +436,8 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
             ) : null}
             {quote.status === "draft" ? (
               <small className="crm-quote-hint">
-                <Send size={13} /> Gönderim entegrasyonu bağlanana kadar durum
-                elle ilerletilir.
+                <Send size={13} /> Paylaşım başlatıldığında teklif gönderildi
+                olarak işaretlenir.
               </small>
             ) : null}
             {quote.status === "accepted" ? (

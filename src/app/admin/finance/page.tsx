@@ -1,23 +1,32 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertTriangle,
   Banknote,
   Building2,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   Clock3,
   Download,
   Landmark,
+  LayoutGrid,
+  List,
+  PackageOpen,
   ReceiptText,
   RotateCcw,
   Search,
   WalletCards,
+  X,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { FinanceCenter } from "@/components/admin/FinanceCenter";
+import { CurrentAccountsWorkspace } from "@/components/admin/CurrentAccountsWorkspace";
+import { AccountingWorkspace } from "@/components/admin/AccountingWorkspace";
 import { Notice } from "@/components/admin/Fields";
 import { api, type Account } from "@/lib/api";
 import type {
@@ -185,12 +194,45 @@ type PartnerSummaryResponse = {
   }>;
 };
 
+const financeSections = [
+  "overview",
+  "receivables",
+  "payments",
+  "accounting",
+  "settings",
+] as const;
+type FinanceSection = (typeof financeSections)[number];
+type ReceivablesView = "organizations" | "accounts" | "due-dates";
+type OrganizationView = "board" | "list" | "due-dates";
+type AccountingView = "operations" | "expenses" | "reconciliation";
+
 export default function FinancePage() {
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedSection = searchParams.get("section");
   const [workspaceTab, setWorkspaceTab] = useState<
-    "overview" | "sales" | "payouts" | "reconciliation"
-  >("overview");
+    FinanceSection
+  >(
+    financeSections.includes(requestedSection as FinanceSection)
+      ? (requestedSection as FinanceSection)
+      : "overview",
+  );
+  useEffect(() => {
+    if (financeSections.includes(requestedSection as FinanceSection))
+      setWorkspaceTab(requestedSection as FinanceSection);
+  }, [requestedSection]);
+  const selectSection = (section: FinanceSection) => {
+    setWorkspaceTab(section);
+    router.replace(`/admin/finance?section=${section}`, { scroll: false });
+  };
   const [proofUploading, setProofUploading] = useState<string | null>(null);
+  const [receivablesView, setReceivablesView] =
+    useState<ReceivablesView>("organizations");
+  const [organizationView, setOrganizationView] =
+    useState<OrganizationView>("board");
+  const [accountingView, setAccountingView] =
+    useState<AccountingView>("operations");
   const [ledgerSearch, setLedgerSearch] = useState("");
   const [ledgerStatus, setLedgerStatus] = useState("");
   const [photographerSaleStatus, setPhotographerSaleStatus] = useState("");
@@ -243,6 +285,45 @@ export default function FinancePage() {
         );
     });
   }, [ledgerSearch, ledgerStatus, sales.data?.items]);
+  const receivableMetrics = useMemo(() => {
+    const items = sales.data?.items || [];
+    const currentPeriod = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Istanbul",
+      year: "numeric",
+      month: "2-digit",
+    })
+      .format(new Date())
+      .replace("-", "-");
+    const collectedThisMonth = items.filter(
+      (sale) => sale.status === "paid" && sale.period === currentPeriod,
+    );
+    const active = items.filter(
+      (sale) => sale.status !== "cancelled" && sale.status !== "refunded",
+    );
+    const openCents = active.reduce(
+      (sum, sale) => sum + saleOutstandingCents(sale),
+      0,
+    );
+    const overdue = active.filter(saleIsOverdue);
+    const overdueCents = overdue.reduce(
+      (sum, sale) => sum + saleOutstandingCents(sale),
+      0,
+    );
+    const variableCosts = items
+      .filter((sale) => sale.status === "paid")
+      .reduce((sum, sale) => sum + (sale.variable_cost_cents || 0), 0);
+    return {
+      openCents,
+      overdueCents,
+      overdueCount: overdue.length,
+      collectedThisMonthCents: collectedThisMonth.reduce(
+        (sum, sale) => sum + salePaidCents(sale),
+        0,
+      ),
+      collectedThisMonthCount: collectedThisMonth.length,
+      netProfitCents: (sales.data?.totals.platform_cents || 0) - variableCosts,
+    };
+  }, [sales.data]);
   const filteredPhotographerSales = useMemo(
     () =>
       (photographerSales.data || []).filter((sale) => {
@@ -441,37 +522,35 @@ export default function FinancePage() {
       <div className="admin-heading finance-ledger-heading">
         <div>
           <p className="admin-kicker">FİNANS OPERASYONLARI</p>
-          <h1>Satış defteri ve hakediş</h1>
+          <h1>Finans Merkezi</h1>
           <p className="admin-subtitle">
-            Tahsilatları, partner dağılımlarını ve fotoğrafçı ödemelerini tek
-            ekrandan izleyin.
+            Tahsilatı, riski ve kârlılığı organizasyonlardan finansal kayıtlara
+            kadar tek çalışma alanından yönetin.
           </p>
         </div>
         <div className="finance-ledger-context">
-          <Clock3 size={16} aria-hidden="true" />
-          <span>Europe/Istanbul</span>
+          <CalendarDays size={16} aria-hidden="true" />
+          <span>Bu ay</span>
+          <small>Europe/Istanbul</small>
         </div>
       </div>
       <nav
         className="finance-workspace-tabs"
-        aria-label="Finans operasyon alanları"
+        aria-label="Finans Merkezi alanları"
       >
         {[
-          ["overview", "Genel Bakış", "Finansal durum"],
-          ["sales", "Satış Defteri", `${sales.data?.items.length || 0} kayıt`],
-          ["payouts", "Hakedişler", `${payoutMetrics.awaitingCount} bekliyor`],
-          [
-            "reconciliation",
-            "Mutabakat",
-            `${reconciliation.data?.anomalies.length || 0} uyarı`,
-          ],
+          ["overview", "Genel Bakış", "Tahsilat, risk ve kârlılık"],
+          ["receivables", "Alacaklar", `${sales.data?.items?.length || 0} organizasyon`],
+          ["payments", "Ödemeler", `${payoutMetrics.awaitingCount} bekliyor`],
+          ["accounting", "Muhasebe", `${reconciliation.data?.anomalies?.length || 0} kontrol`],
+          ["settings", "Finans Ayarları", "Paket ve politikalar"],
         ].map(([id, label, detail]) => (
           <button
             key={id}
             type="button"
             aria-current={workspaceTab === id ? "page" : undefined}
             className={workspaceTab === id ? "is-active" : ""}
-            onClick={() => setWorkspaceTab(id as typeof workspaceTab)}
+            onClick={() => selectSection(id as FinanceSection)}
           >
             <strong>{label}</strong>
             <small>{detail}</small>
@@ -487,31 +566,27 @@ export default function FinancePage() {
           >
             <article>
               <ReceiptText size={20} aria-hidden="true" />
-              <span>Aktif satış</span>
-              <strong>{sales.data?.totals.paid_sales || 0}</strong>
-              <small>Tahsil edilmiş satış adedi</small>
-              <small>
-                {sales.data?.totals.draft_sales || 0} taslak ·{" "}
-                {money(sales.data?.totals.draft_gross_cents || 0)} bekliyor
-              </small>
+              <span>Bu ay tahsil edilen</span>
+              <strong>{money(receivableMetrics.collectedThisMonthCents)}</strong>
+              <small>{receivableMetrics.collectedThisMonthCount} tamamlanan satış</small>
             </article>
             <article>
               <Banknote size={20} aria-hidden="true" />
-              <span>KDV dahil tahsilat</span>
-              <strong>{money(sales.data?.totals.gross_cents || 0)}</strong>
-              <small>Müşteriden alınan toplam</small>
+              <span>Toplam açık alacak</span>
+              <strong>{money(receivableMetrics.openCents)}</strong>
+              <small>{sales.data?.totals.draft_sales || 0} açık organizasyon</small>
+            </article>
+            <article>
+              <AlertTriangle size={20} aria-hidden="true" />
+              <span>Vadesi geçmiş alacak</span>
+              <strong>{money(receivableMetrics.overdueCents)}</strong>
+              <small>{receivableMetrics.overdueCount} öncelikli organizasyon</small>
             </article>
             <article>
               <Landmark size={20} aria-hidden="true" />
-              <span>KDV hariç matrah</span>
-              <strong>{money(sales.data?.totals.net_cents || 0)}</strong>
-              <small>Komisyona esas net tutar</small>
-            </article>
-            <article>
-              <Building2 size={20} aria-hidden="true" />
-              <span>Partner komisyonu</span>
-              <strong>{money(sales.data?.totals.commission_cents || 0)}</strong>
-              <small>İşletmelere ayrılan pay</small>
+              <span>Net kâr</span>
+              <strong>{money(receivableMetrics.netProfitCents)}</strong>
+              <small>ShineQR payı eksi değişken maliyet</small>
             </article>
             <article>
               <WalletCards size={20} aria-hidden="true" />
@@ -552,16 +627,39 @@ export default function FinancePage() {
           />
         </>
       ) : null}
-      {workspaceTab === "sales" ? (
+      {workspaceTab === "receivables" ? (
+        <>
+          <FinanceSubnav
+            label="Alacak görünümü"
+            items={[
+              ["organizations", "Organizasyonlar"],
+              ["accounts", "İşletme carileri"],
+              ["due-dates", "Yaklaşan vadeler"],
+            ]}
+            value={receivablesView}
+            onChange={(value) => setReceivablesView(value as ReceivablesView)}
+          />
+          {receivablesView === "organizations" ? (
         <section className="admin-panel detail-list finance-ledger-section">
           <header>
             <div className="finance-section-title">
               <ReceiptText size={20} aria-hidden="true" />
               <div>
-                <span>HAREKETLER</span>
-                <h2>Satış defteri</h2>
-                <p>{filteredSales.length} kayıt gösteriliyor</p>
+                <span>ORGANİZASYON FİNANSI</span>
+                <h2>Organizasyon alacak takibi</h2>
+                <p>{filteredSales.length} organizasyon gösteriliyor</p>
               </div>
+            </div>
+            <div className="finance-view-switch" aria-label="Organizasyon görünümü">
+              <button type="button" className={organizationView === "board" ? "is-active" : ""} onClick={() => setOrganizationView("board")}>
+                <LayoutGrid size={16} aria-hidden="true" /> Takip panosu
+              </button>
+              <button type="button" className={organizationView === "list" ? "is-active" : ""} onClick={() => setOrganizationView("list")}>
+                <List size={16} aria-hidden="true" /> Liste
+              </button>
+              <button type="button" className={organizationView === "due-dates" ? "is-active" : ""} onClick={() => setOrganizationView("due-dates")}>
+                <CalendarDays size={16} aria-hidden="true" /> Vadeler
+              </button>
             </div>
           </header>
           <div
@@ -603,7 +701,16 @@ export default function FinancePage() {
               </button>
             ) : null}
           </div>
-          <div
+          {sales.isLoading ? (
+            <div className="admin-empty finance-loading-state" role="status">
+              <Clock3 size={26} aria-hidden="true" />
+              <p>Organizasyon finans kayıtları yükleniyor.</p>
+            </div>
+          ) : organizationView === "board" ? (
+            <OrganizationFinanceBoard sales={filteredSales} />
+          ) : organizationView === "due-dates" ? (
+            <OrganizationDueDates sales={filteredSales} />
+          ) : <div
             className="finance-ledger-table"
             role="table"
             aria-label="Satış kayıtları"
@@ -694,7 +801,7 @@ export default function FinancePage() {
                 ) : null}
               </details>
             ))}
-          </div>
+          </div>}
           {sales.data && filteredSales.length === 0 ? (
             <div className="admin-empty">
               <ReceiptText size={26} aria-hidden="true" />
@@ -706,8 +813,12 @@ export default function FinancePage() {
             </div>
           ) : null}
         </section>
+          ) : null}
+          {receivablesView === "accounts" ? <CurrentAccountsWorkspace embedded /> : null}
+          {receivablesView === "due-dates" ? <OrganizationDueDates sales={filteredSales} standalone /> : null}
+        </>
       ) : null}
-      {workspaceTab === "payouts" ? (
+      {workspaceTab === "payments" ? (
         <section className="admin-panel detail-list finance-payout-section">
           <header>
             <div className="finance-section-title">
@@ -1043,7 +1154,21 @@ export default function FinancePage() {
           ) : null}
         </section>
       ) : null}
-      {workspaceTab === "reconciliation" ? (
+      {workspaceTab === "accounting" ? (
+        <>
+          <FinanceSubnav
+            label="Muhasebe görünümü"
+            items={[
+              ["operations", "Finansal hareketler"],
+              ["expenses", "Giderler ve belgeler"],
+              ["reconciliation", "Kontrol ve mutabakat"],
+            ]}
+            value={accountingView}
+            onChange={(value) => setAccountingView(value as AccountingView)}
+          />
+          {accountingView === "operations" ? <AccountingWorkspace embedded /> : null}
+          {accountingView === "expenses" ? <FinanceCenter embedded section="expenses" /> : null}
+          {accountingView === "reconciliation" ? (
         <section className="admin-panel detail-list finance-reconciliation-section">
           <header>
             <div className="finance-section-title">
@@ -1125,9 +1250,204 @@ export default function FinancePage() {
             </div>
           )}
         </section>
+          ) : null}
+        </>
       ) : null}
+      {workspaceTab === "settings" ? <FinanceCenter embedded section="pricing" /> : null}
     </AdminShell>
   );
+}
+
+type OrganizationFinanceSale = SalesResponse["items"][number];
+
+function salePaidCents(sale: OrganizationFinanceSale) {
+  return Math.min(
+    sale.gross_cents,
+    sale.paid_cents ?? (sale.status === "paid" ? sale.gross_cents : 0),
+  );
+}
+
+function saleOutstandingCents(sale: OrganizationFinanceSale) {
+  if (sale.status === "cancelled" || sale.status === "refunded") return 0;
+  return Math.max(0, sale.gross_cents - salePaidCents(sale));
+}
+
+function saleIsOverdue(sale: OrganizationFinanceSale) {
+  return Boolean(
+    sale.due_at &&
+      saleOutstandingCents(sale) > 0 &&
+      new Date(sale.due_at).getTime() < Date.now(),
+  );
+}
+
+function FinanceSubnav({
+  label,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  items: Array<[string, string]>;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <nav className="finance-subnav" aria-label={label}>
+      {items.map(([id, text]) => (
+        <button
+          type="button"
+          key={id}
+          className={value === id ? "is-active" : ""}
+          aria-current={value === id ? "page" : undefined}
+          onClick={() => onChange(id)}
+        >
+          {text}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function OrganizationFinanceBoard({ sales }: { sales: OrganizationFinanceSale[] }) {
+  const [selectedSale, setSelectedSale] = useState<OrganizationFinanceSale | null>(null);
+  const columns = [
+    {
+      id: "new",
+      title: "Yeni borç",
+      hint: "Tahsilat başlamadı",
+      test: (sale: OrganizationFinanceSale) =>
+        sale.status === "draft" && salePaidCents(sale) === 0 && !saleIsOverdue(sale),
+    },
+    {
+      id: "partial",
+      title: "Kısmen ödendi",
+      hint: "Açık bakiye bulunuyor",
+      test: (sale: OrganizationFinanceSale) =>
+        sale.status === "draft" && salePaidCents(sale) > 0 && !saleIsOverdue(sale),
+    },
+    {
+      id: "overdue",
+      title: "Vadesi geçti",
+      hint: "Öncelikli takip",
+      test: saleIsOverdue,
+    },
+    {
+      id: "completed",
+      title: "Tamamlandı",
+      hint: "Tahsilat kapandı",
+      test: (sale: OrganizationFinanceSale) =>
+        sale.status === "paid",
+    },
+    {
+      id: "closed",
+      title: "İptal / iade",
+      hint: "Finansal etkisi kapandı",
+      test: (sale: OrganizationFinanceSale) =>
+        sale.status === "cancelled" || sale.status === "refunded",
+    },
+  ];
+  return (
+    <div className="finance-organization-board" aria-label="Organizasyon finans takip panosu">
+      {columns.map((column) => {
+        const items = sales.filter(column.test);
+        const total = items.reduce((sum, sale) => sum + saleOutstandingCents(sale), 0);
+        return (
+          <section className={`finance-board-column is-${column.id}`} key={column.id}>
+            <header>
+              <div><strong>{column.title}</strong><small>{column.hint}</small></div>
+              <span>{items.length}</span>
+            </header>
+            <p className="finance-board-total">Açık bakiye <strong>{money(total)}</strong></p>
+            <div className="finance-board-cards">
+              {items.map((sale) => (
+                <article className="finance-organization-card" key={sale.id}>
+                  <div className="finance-organization-card-body">
+                    <div className="finance-card-title">
+                      <div><strong>{sale.wedding_title || sale.wedding_id}</strong><small>{sale.partner_name || sale.partner_id}</small></div>
+                      <span className={`finance-status finance-status-${saleIsOverdue(sale) ? "danger" : sale.status === "paid" ? "success" : "warning"}`}>
+                        {saleIsOverdue(sale) ? "Gecikti" : saleStatusText(sale.status)}
+                      </span>
+                    </div>
+                    <div className="finance-card-package"><PackageOpen size={15} aria-hidden="true" /><span>{sale.detail.package_name}</span>{sale.detail.add_ons.length ? <em>+{sale.detail.add_ons.length} ek ürün</em> : null}</div>
+                    <dl>
+                      <div><dt>Toplam</dt><dd>{money(sale.gross_cents)}</dd></div>
+                      <div><dt>Alınan</dt><dd>{money(salePaidCents(sale))}</dd></div>
+                      <div><dt>Kalan</dt><dd>{money(saleOutstandingCents(sale))}</dd></div>
+                    </dl>
+                    <div className="finance-card-due">
+                      <CalendarDays size={15} aria-hidden="true" />
+                      <span>{sale.due_at ? `Vade ${dateTime(sale.due_at)}` : "Vade tarihi belirlenmedi"}</span>
+                    </div>
+                    <button className="finance-card-detail-button" type="button" onClick={() => setSelectedSale(sale)}>
+                      Finans detayını incele <ChevronDown size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+              {!items.length ? <div className="finance-board-empty">Bu aşamada organizasyon yok.</div> : null}
+            </div>
+          </section>
+        );
+      })}
+      {selectedSale ? (
+        <div className="admin-drawer-layer finance-detail-drawer-layer" role="presentation">
+          <button className="admin-drawer-backdrop" type="button" aria-label="Organizasyon finans detayını kapat" onClick={() => setSelectedSale(null)} />
+          <aside className="admin-drawer finance-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="finance-detail-title">
+            <header>
+              <div><span>ORGANİZASYON FİNANSI</span><h2 id="finance-detail-title">{selectedSale.wedding_title || selectedSale.wedding_id}</h2></div>
+              <button type="button" aria-label="Kapat" onClick={() => setSelectedSale(null)}><X size={18} aria-hidden="true" /></button>
+            </header>
+            <div className="finance-detail-drawer-summary">
+              <div><span>Toplam satış</span><strong>{money(selectedSale.gross_cents)}</strong></div>
+              <div><span>Tahsil edilen</span><strong>{money(salePaidCents(selectedSale))}</strong></div>
+              <div><span>Açık bakiye</span><strong>{money(saleOutstandingCents(selectedSale))}</strong></div>
+            </div>
+            <SaleDetailPanel sale={selectedSale} />
+          </aside>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function OrganizationDueDates({
+  sales,
+  standalone = false,
+}: {
+  sales: OrganizationFinanceSale[];
+  standalone?: boolean;
+}) {
+  const dueSales = sales
+    .filter((sale) => sale.due_at && saleOutstandingCents(sale) > 0)
+    .sort((left, right) => new Date(left.due_at!).getTime() - new Date(right.due_at!).getTime());
+  const content = (
+    <div className="finance-due-table" role="table" aria-label="Organizasyon vadeleri">
+      <div className="finance-due-row finance-due-head" role="row">
+        <span>Vade</span><span>Organizasyon</span><span>İşletme</span><span>Paket</span><span>Kalan</span><span>Durum</span>
+      </div>
+      {dueSales.map((sale) => {
+        const overdue = saleIsOverdue(sale);
+        const days = Math.ceil((new Date(sale.due_at!).getTime() - Date.now()) / 86_400_000);
+        return (
+          <div className="finance-due-row" role="row" key={sale.id}>
+            <time dateTime={sale.due_at!}>{dateTime(sale.due_at!)}</time>
+            <strong>{sale.wedding_title || sale.wedding_id}</strong>
+            <span>{sale.partner_name || sale.partner_id}</span>
+            <span>{sale.detail.package_name}{sale.detail.add_ons.length ? ` · ${sale.detail.add_ons.length} ek ürün` : ""}</span>
+            <strong>{money(saleOutstandingCents(sale))}</strong>
+            <span className={`finance-status finance-status-${overdue ? "danger" : days <= 7 ? "warning" : "neutral"}`}>{overdue ? `${Math.abs(days)} gün gecikti` : days === 0 ? "Bugün" : `${days} gün kaldı`}</span>
+          </div>
+        );
+      })}
+      {!dueSales.length ? <div className="admin-empty"><CalendarDays size={26} aria-hidden="true" /><p>Açık bakiyesi bulunan yaklaşan vade yok.</p></div> : null}
+    </div>
+  );
+  return standalone ? (
+    <section className="admin-panel detail-list finance-due-section">
+      <header><div className="finance-section-title"><CalendarDays size={20} aria-hidden="true" /><div><span>VADE TAKİBİ</span><h2>Yaklaşan ve geciken ödemeler</h2><p>Varsayılan dönem bu ay; açık bakiyeli organizasyonlar vade sırasıyla gösterilir.</p></div></div></header>
+      {content}
+    </section>
+  ) : content;
 }
 
 function PartnerPerformance({
@@ -1165,7 +1485,7 @@ function PartnerPerformance({
         </div>
       ) : null}
       {error ? <Notice>{error.message}</Notice> : null}
-      {data?.items.length ? (
+      {data?.items?.length ? (
         <div className="finance-partner-list">
           {data.items.map((partner) => {
             const highestMonthlyCommission = Math.max(

@@ -102,21 +102,36 @@ const money = (value: number) =>
 
 export default async function DesignCenterPage() {
   const user = await session();
-  if (!user || (user.role !== "platform" && user.role !== "owner"))
-    redirect("/admin");
+  if (!user) redirect("/auth");
   const isPlatform = user.role === "platform";
-  const addOns = isPlatform
-    ? await (
-        await db()
-      )
-        .collection<AddOnProduct>("add_on_products")
-        .find({ active: true }, { projection: { _id: 0 } })
-        .sort({ category: 1, name: 1 })
-        .toArray()
-    : [];
-  const visibleModules = isPlatform
-    ? modules
-    : modules.filter((module) => module.id !== "addons");
+  const addOns = await (
+    await db()
+  )
+    .collection<AddOnProduct>("add_on_products")
+    .find(
+      { active: true },
+      {
+        projection: {
+          _id: 0,
+          id: 1,
+          code: 1,
+          name: 1,
+          description: 1,
+          gross_price_cents: 1,
+          quantity: 1,
+          maximum_quantity: 1,
+          eligible_package_codes: 1,
+          category: 1,
+          effect_type: 1,
+          pricing_type: 1,
+          percentage_bps: 1,
+          active: 1,
+        },
+      },
+    )
+    .sort({ category: 1, name: 1 })
+    .toArray();
+  const visibleModules = modules;
 
   return (
     <AdminShell>
@@ -127,12 +142,12 @@ export default async function DesignCenterPage() {
             <h1>
               {isPlatform
                 ? "Her yüzey, tek bir yaratıcı sistem."
-                : "Organizasyonunuzun görsel dünyasını keşfedin."}
+                : "ShineQR ürün ve hizmet kataloğunu keşfedin."}
             </h1>
             <span>
               {isPlatform
                 ? "Yayınlanan şablonları, kontrollü preset’leri, fiziksel ürünleri ve organizasyon eşleştirmelerini yönetin."
-                : "Dijital davetiye, wedding, loading ve fiziksel QR koleksiyonlarını canlı olarak inceleyin."}
+                : "Dijital tasarımları, fiziksel QR ürünlerini, hizmetleri ve aktif ek ürünleri tek katalogda inceleyin."}
             </span>
           </div>
           <div className="design-center__status">

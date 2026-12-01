@@ -74,6 +74,7 @@ export function StorefrontSettingsPanel() {
             organization_defaults: settings.data.organization_defaults,
             notifications: settings.data.notifications,
             privacy: settings.data.privacy,
+            operations: settings.data.operations,
           }),
         });
       }

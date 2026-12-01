@@ -416,6 +416,37 @@ export interface PartnerSettings {
     customer_data_contact_email: string;
     security_alerts: boolean;
   };
+  operations: {
+    photography: {
+      default_delivery_days: number;
+      default_expected_file_count: number | null;
+      assignment_notifications: boolean;
+      delivery_delay_alerts: boolean;
+    };
+    venue: {
+      default_location_id: string | null;
+      default_guest_count: number | null;
+      simultaneous_event_capacity: number;
+      schedule_conflict_warning: boolean;
+      photographer_assignment_notifications: boolean;
+    };
+    bridal: {
+      default_fitting_minutes: number;
+      delivery_reminder_days: number;
+      rental_return_reminders: boolean;
+      deposit_notifications: boolean;
+      photographer_assignment_notifications: boolean;
+    };
+    planner: {
+      default_concept: string;
+      default_setup_time: string;
+      default_operation_start_time: string;
+      supplier_reminders: boolean;
+      field_team_reminders: boolean;
+      schedule_conflict_warning: boolean;
+      photographer_assignment_notifications: boolean;
+    };
+  };
   updated_at?: string;
   updated_by?: string;
 }
@@ -542,6 +573,33 @@ export interface PaymentRecord {
   bank_transaction_id?: string | null;
   reconciled_at?: string | null;
   reconciled_by?: string | null;
+}
+export interface PaymentPlanTemplate {
+  id: string;
+  name: string;
+  description: string;
+  version: number;
+  active: boolean;
+  installments: Array<{
+    id: string;
+    label: string;
+    percentage_bps: number;
+    due_rule: "on_approval" | "days_before_event";
+    days_before_event: number | null;
+  }>;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+}
+export interface PaymentPlanSnapshot {
+  template_id: string;
+  template_version: number;
+  name: string;
+  installments: PaymentPlanTemplate["installments"];
+  selected_at: string;
+  selected_by: string;
+  override_reason: string | null;
 }
 export interface PaymentIntentRecord {
   id: string;
@@ -709,6 +767,8 @@ export interface ServicePayoutLedgerEntry {
 export interface Wedding {
   customer_account_id?: string;
   payment_plan?: "full" | "deferred";
+  payment_plan_template_id?: string | null;
+  payment_plan_snapshot?: PaymentPlanSnapshot | null;
   preferred_payment_method?: "card" | "cash" | "bank_transfer";
   deposit_rate_bps?: 2000;
   deposit_expected_cents?: number | null;

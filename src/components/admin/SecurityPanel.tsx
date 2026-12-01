@@ -15,7 +15,16 @@ type SessionRow = {
   current: boolean;
 };
 
-export function SecurityPanel() {
+type SecurityView = "profile" | "appearance" | "security" | "sessions";
+
+const viewHeadings: Record<SecurityView, { eyebrow: string; title: string; description: string }> = {
+  profile: { eyebrow: "KİŞİSEL BİLGİLER", title: "Profiliniz", description: "Hesap kimliğinizi ve iletişim bilgilerinizi güncel tutun." },
+  appearance: { eyebrow: "GÖRÜNÜM", title: "Panel tercihi", description: "ShineQR panelinin hesabınızda nasıl görüneceğini seçin." },
+  security: { eyebrow: "GÜVENLİK", title: "Hesap koruması", description: "İki aşamalı doğrulama ile hesabınıza ek koruma ekleyin." },
+  sessions: { eyebrow: "OTURUMLAR", title: "Aktif oturumlar", description: "Hesabınıza erişen cihazları inceleyin ve tanımadıklarınızı kapatın." },
+};
+
+export function SecurityPanel({ view = "profile" }: { view?: SecurityView }) {
   const qc = useQueryClient();
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
@@ -47,8 +56,8 @@ export function SecurityPanel() {
   };
   return (
     <section className="admin-panel security-settings-card">
-      <div className="admin-section-heading"><div><span>PROFİL VE OTURUMLAR</span><h2>Hesap güvenliği</h2></div></div>
-      {me.data ? (
+      <div className="admin-section-heading"><div><span>{viewHeadings[view].eyebrow}</span><h2>{viewHeadings[view].title}</h2><p>{viewHeadings[view].description}</p></div></div>
+      {view === "profile" && me.data ? (
         <div className="account-profile-card">
           <div className="account-profile-logo">
             {accountAvatarUrl(me.data.role, me.data.partner_logo_url) ? (
@@ -76,7 +85,7 @@ export function SecurityPanel() {
           </div>
         </div>
       ) : null}
-      {me.data ? <form className="account-profile-form" onSubmit={async (event) => {
+      {view === "profile" && me.data ? <form className="account-profile-form" onSubmit={async (event) => {
         event.preventDefault();
         try {
           setProfileBusy(true);
@@ -97,7 +106,7 @@ export function SecurityPanel() {
         <small id="account-email-note">Güvenlik nedeniyle giriş e-postası değişikliği ShineQR desteği tarafından doğrulanır.</small>
         <button className="admin-button primary" disabled={profileBusy || me.data.preview_read_only}>{profileBusy ? "Kaydediliyor…" : "Kişisel bilgileri kaydet"}</button>
       </form> : null}
-      {me.data ? (
+      {view === "appearance" && me.data ? (
         <div className="account-appearance">
           <div>
             <h3>Görünüm</h3>
@@ -133,7 +142,7 @@ export function SecurityPanel() {
           </div>
         </div>
       ) : null}
-      {me.data ? (
+      {view === "security" && me.data ? (
         <div className="mt-4 border-b border-border pb-5">
           <h3>İki aşamalı doğrulama</h3>
           <p className="admin-hint mt-1 text-xs">
@@ -206,8 +215,7 @@ export function SecurityPanel() {
           ) : null}
         </div>
       ) : null}
-      <div className="mt-5">
-        <h3>Aktif oturumlar</h3>
+      {view === "sessions" ? <div className="account-sessions-panel">
         <div className="mt-3 space-y-3">
           {sessions.data?.map((session) => (
             <div
@@ -243,7 +251,7 @@ export function SecurityPanel() {
             </div>
           ))}
         </div>
-      </div>
+      </div> : null}
       {error || me.error || sessions.error ? (
         <div className="mt-4">
           <Notice>

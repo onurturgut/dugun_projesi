@@ -10,6 +10,8 @@ test("partner settings start with safe notification defaults", () => {
   assert.equal(settings.notifications.weekly_summary, false);
   assert.equal(settings.profile.tiktok_url, "");
   assert.equal(settings.profile.facebook_url, "");
+  assert.equal(settings.operations.photography.default_delivery_days, 14);
+  assert.equal(settings.operations.venue.schedule_conflict_warning, true);
 });
 
 test("social profile links require HTTPS", () => {
@@ -21,6 +23,7 @@ test("social profile links require HTTPS", () => {
     organization_defaults: settings.organization_defaults,
     notifications: settings.notifications,
     privacy: settings.privacy,
+    operations: settings.operations,
   };
   assert.equal(partnerSettingsInput.safeParse({ ...input, profile: { ...input.profile, tiktok_url: "http://tiktok.com/example" } }).success, false);
   assert.equal(partnerSettingsInput.safeParse({ ...input, profile: { ...input.profile, facebook_url: "https://facebook.com/example" } }).success, true);
@@ -42,6 +45,35 @@ test("legacy partners receive defaults without mutating stored settings", () => 
   const settings = resolvePartnerSettings({ name: "Salon A" });
   assert.equal(settings.organization_defaults.event_type, "Düğün");
   assert.equal(settings.version, 1);
+  assert.equal(settings.operations.bridal.default_fitting_minutes, 60);
+});
+
+test("business operation defaults are validated and bounded", () => {
+  const settings = defaultPartnerSettings({ name: "Salon A" });
+  const valid = {
+    profile: settings.profile,
+    brand: settings.brand,
+    locations: settings.locations,
+    organization_defaults: settings.organization_defaults,
+    notifications: settings.notifications,
+    privacy: settings.privacy,
+    operations: settings.operations,
+  };
+  assert.equal(partnerSettingsInput.safeParse(valid).success, true);
+  assert.equal(partnerSettingsInput.safeParse({
+    ...valid,
+    operations: {
+      ...valid.operations,
+      photography: { ...valid.operations.photography, default_delivery_days: 0 },
+    },
+  }).success, false);
+  assert.equal(partnerSettingsInput.safeParse({
+    ...valid,
+    operations: {
+      ...valid.operations,
+      planner: { ...valid.operations.planner, default_setup_time: "25:00" },
+    },
+  }).success, false);
 });
 
 test("only an active partner owner with a tenant can manage partner settings", () => {

@@ -56,6 +56,8 @@ export const eventDraftInput = eventInput
   .partial()
   .extend({
     id: z.string().uuid().optional(),
+    payment_plan_template_id: z.string().uuid().nullable().optional(),
+    payment_plan_override_reason: z.string().trim().max(500).optional(),
     wizard_step: z.number().int().min(1).max(7).default(1),
     customer_name: z.string().trim().max(100).default(""),
     customer_email: loginName.or(z.literal("")).default(""),
