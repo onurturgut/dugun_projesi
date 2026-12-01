@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import styles from "./marketing.module.css";
 
-type PublicPartner = { id: string; name: string; logo_url: string };
+type PublicPartner = { id: string; name: string };
 
 export function HomePartnerStrip() {
   const [partners, setPartners] = useState<PublicPartner[] | null>(null);

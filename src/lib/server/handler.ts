@@ -1251,11 +1251,11 @@ export async function handle(
         await database
           .collection("partners")
           .find(
-            { active: true, logo_url: { $type: "string", $ne: "" } },
-            { projection: { _id: 0, id: 1, name: 1, logo_url: 1 } },
+            { active: true, id: { $nin: ["platform", "demo-partner"] } },
+            { projection: { _id: 0, id: 1, name: 1 } },
           )
           .sort({ name: 1 })
-          .limit(24)
+          .limit(120)
           .toArray(),
       );
     if (route === "businesses" && method === "GET") {

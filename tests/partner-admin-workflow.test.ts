@@ -30,3 +30,17 @@ test("central password policy accepts 8 to 64 characters", () => {
   assert.equal(passwordSchema.safeParse("x".repeat(64)).success, true);
   assert.equal(passwordSchema.safeParse("x".repeat(65)).success, false);
 });
+
+test("homepage partner strip includes active businesses without requiring a logo", () => {
+  const handler = readFileSync("src/lib/server/handler.ts", "utf8");
+  const strip = readFileSync("src/components/marketing/HomePartnerStrip.tsx", "utf8");
+  const publicRoute = handler.slice(
+    handler.indexOf('if (route === "partners" && method === "GET")'),
+    handler.indexOf('if (route === "businesses" && method === "GET")'),
+  );
+
+  assert.match(publicRoute, /active: true, id: \{ \$nin: \["platform", "demo-partner"\] \}/);
+  assert.doesNotMatch(publicRoute, /logo_url/);
+  assert.match(publicRoute, /projection: \{ _id: 0, id: 1, name: 1 \}/);
+  assert.match(strip, /partner\.name/);
+});
