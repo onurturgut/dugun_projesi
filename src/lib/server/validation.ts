@@ -9,7 +9,7 @@ export const loginName = z
     /^[a-z0-9@._+-]+$/,
     "Kullanıcı adında yalnızca Latin harfleri, rakam ve @._+- kullanın.",
   );
-export const passwordSchema = z.string().min(12).max(256);
+export const passwordSchema = z.string().min(8).max(64);
 const imageUrl = z
   .string()
   .max(2048)

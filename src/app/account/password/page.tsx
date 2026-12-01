@@ -80,11 +80,11 @@ export default function AccountSettingsPage() {
           {activeView === "sessions" ? <SecurityPanel view="sessions" /> : null}
           {activeView === "security" ? <div className="account-security-stack">
             <form id="password-settings" onSubmit={submit} className="admin-panel account-password-card">
-              <div className="admin-section-heading"><div><span>PAROLA</span><h2>Parola değiştir</h2><p>Başka bir yerde kullanmadığınız, en az 12 karakterli bir parola belirleyin.</p></div></div>
+              <div className="admin-section-heading"><div><span>PAROLA</span><h2>Parola değiştir</h2><p>Başka bir yerde kullanmadığınız, 8–64 karakterlik bir parola belirleyin.</p></div></div>
               <div className="account-password-fields">
                 <PasswordField label="Mevcut / geçici şifre" name="current_password" autoComplete="current-password" required />
-                <PasswordField label="Yeni şifre" name="password" autoComplete="new-password" minLength={12} maxLength={256} required />
-                <PasswordField label="Yeni şifre tekrar" name="confirm" autoComplete="new-password" minLength={12} maxLength={256} required />
+                <PasswordField label="Yeni şifre" name="password" autoComplete="new-password" minLength={8} maxLength={64} required />
+                <PasswordField label="Yeni şifre tekrar" name="confirm" autoComplete="new-password" minLength={8} maxLength={64} required />
               </div>
               {error && <Notice>{error}</Notice>}
               <button disabled={busy} className="admin-button primary account-save-button">{busy ? "Kaydediliyor…" : "Parolayı güncelle"}</button>

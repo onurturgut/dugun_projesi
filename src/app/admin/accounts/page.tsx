@@ -230,7 +230,8 @@ export default function AccountsPage() {
                   label="Geçici parola"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  minLength={12}
+                  minLength={8}
+                  maxLength={64}
                   required
                 />
                 <p className="admin-hint">
@@ -256,7 +257,8 @@ export default function AccountsPage() {
                   label="Yeni geçici parola"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  minLength={12}
+                  minLength={8}
+                  maxLength={64}
                   required
                 />
                 <footer>

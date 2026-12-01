@@ -1611,17 +1611,9 @@ export async function handle(
             .optional(),
           address: z.string().trim().min(1).max(500).optional(),
           business_types: z
-            .array(
-              z.enum([
-                "venue",
-                "planner",
-                "photography",
-                "print_vendor",
-                "other",
-              ]),
-            )
+            .array(z.enum(BUSINESS_TYPES))
             .min(1)
-            .max(5)
+            .max(BUSINESS_TYPES.length)
             .optional(),
         })
         .refine((value) => Object.keys(value).length > 0)

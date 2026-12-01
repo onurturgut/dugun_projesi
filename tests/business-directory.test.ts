@@ -152,15 +152,31 @@ test("publishing requires a meaningful description, category and service city", 
 test("business detail and directory consume the same public color palette", () => {
   const css = readFileSync("src/components/business/business.module.css", "utf8");
 
-  assert.match(css, /--business-bg:\s*#fbf7f0/);
-  assert.match(css, /--business-primary:\s*#7b1027/);
+  assert.match(css, /--business-bg:\s*#fff/);
+  assert.match(css, /--business-primary:\s*#1d2529/);
   assert.match(css, /--business-accent:\s*#bd873e/);
-  assert.match(css, /--business-border:\s*#eadfd4/);
+  assert.match(css, /--business-border:\s*#e7e3db/);
   assert.match(css, /\.storefrontSite:has\(\.storefrontDetail\)/);
   assert.match(
     css,
     /\.storefrontSite:has\(\.storefrontDetail\) \.productFilters \.activeProductFilter[\s\S]*?background:\s*var\(--business-primary\)/,
   );
+});
+
+test("business detail keeps its header and location action responsive", () => {
+  const css = readFileSync("src/components/business/business.module.css", "utf8");
+
+  assert.match(css, /\.storefrontBrand\s*\{[\s\S]*?height:\s*100%[\s\S]*?overflow:\s*hidden/);
+  assert.match(css, /\.storefrontBrand img\s*\{[\s\S]*?height:\s*min\(52px, calc\(100% - 10px\)\)/);
+  assert.match(
+    css,
+    /@media \(max-width: 980px\)[\s\S]*?\.storefrontColumns\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/,
+  );
+  assert.match(
+    css,
+    /\.storefrontSite:has\(\.storefrontDetail\) \.sidebarBlock \.directions\s*\{\s*color:\s*#fff/,
+  );
+  assert.match(css, /\.topContact\s*\{\s*min-height:\s*44px/);
 });
 
 test("built-in businesses appear in the directory and resolve by slug", () => {

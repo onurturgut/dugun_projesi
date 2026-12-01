@@ -50,8 +50,8 @@ export default function PhotographerInvitationPage() {
           label="Parola"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          minLength={12}
-          maxLength={256}
+          minLength={8}
+          maxLength={64}
           required
         />
         <button className="admin-button primary" disabled={busy}>

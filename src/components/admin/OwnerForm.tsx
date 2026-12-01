@@ -58,10 +58,10 @@ export function OwnerForm({ id }: { id: string }) {
             autoComplete="off"
           />
           <Field
-            label="Geçici şifre (en az 12 karakter)"
+            label="Geçici şifre (8–64 karakter)"
             name="password"
-            minLength={12}
-            maxLength={256}
+            minLength={8}
+            maxLength={64}
             required
             autoComplete="new-password"
           />

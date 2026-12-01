@@ -459,7 +459,7 @@ export function EventWizard({
   async function publish() {
     if (!event) return setError("Önce taslağı kaydedin.");
     if (password.length < 12)
-      return setError("Geçici parola en az 12 karakter olmalı.");
+      return setError("Geçici parola en az 8 karakter olmalı.");
     if (password !== confirmPassword) return setError("Parolalar eşleşmiyor.");
     setBusy(true);
     setError("");
@@ -1292,8 +1292,8 @@ export function EventWizard({
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  minLength={12}
-                  maxLength={256}
+                  minLength={8}
+                  maxLength={64}
                   autoComplete="new-password"
                 />
                 <Field
@@ -1301,8 +1301,8 @@ export function EventWizard({
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  minLength={12}
-                  maxLength={256}
+                  minLength={8}
+                  maxLength={64}
                   autoComplete="new-password"
                 />
                 <p className="admin-hint">
