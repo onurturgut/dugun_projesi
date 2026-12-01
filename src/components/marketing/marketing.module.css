@@ -1,14 +1,14 @@
 .site {
-  --ivory: #faf7f1;
-  --champagne: #eee4d6;
-  --burgundy: #650d1c;
-  --deep: #390712;
-  --gold: #b88a48;
-  --ink: #211c1b;
+  --ivory: #ffffff;
+  --champagne: #f8f7f4;
+  --burgundy: #1d2529;
+  --deep: #171d20;
+  --gold: #ab8848;
+  --ink: #202426;
   min-height: 100vh;
   background: var(--ivory);
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
   transition: background-color 240ms ease, color 240ms ease;
 }
 .motionRoot { display: contents; }
@@ -21,8 +21,8 @@
 .site h1,
 .site h2,
 .site h3 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: 500;
 }
 .header {
   height: 82px;
@@ -78,12 +78,12 @@
 }
 
 :global(html[data-marketing-theme="dark"]) .site {
-  --ivory: #151311;
-  --champagne: #211d19;
-  --burgundy: #e1bd7d;
-  --deep: #0d0c0b;
-  --gold: #d0a968;
-  --ink: #f2eadf;
+  --ivory: #ffffff;
+  --champagne: #f8f7f4;
+  --burgundy: #1d2529;
+  --deep: #171d20;
+  --gold: #ab8848;
+  --ink: #202426;
   background: var(--ivory);
   color: var(--ink);
 }
@@ -235,14 +235,15 @@
 }
 .headerCta,
 .primary {
-  background: linear-gradient(120deg, #7d4c1f, #b88a48);
+  background: #1d2529;
   color: white;
-  box-shadow: 0 9px 22px rgb(99 55 24/0.15);
+  box-shadow: 0 9px 22px rgb(29 37 41 / 15%);
 }
 .headerCta:hover,
 .primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgb(99 55 24/0.23);
+  background: #273238;
+  box-shadow: 0 12px 28px rgb(29 37 41 / 23%);
 }
 .ghost {
   border: 1px solid #b99163;
@@ -414,7 +415,7 @@
 .homePartnerLogo { display: grid; place-items: center; width: clamp(170px, 18vw, 230px); min-height: 72px; }
 .homePartnerLogo img { display: block; width: 100%; height: 72px; object-fit: contain; }
 .launchSection {
-  background: #f3eee7;
+  background: #f8f7f4;
 }
 .productScenes {
   display: grid;
@@ -466,7 +467,7 @@
   border-radius: 50%;
   background: rgb(250 248 244/0.9);
   color: var(--burgundy);
-  font: 13px Georgia, serif;
+  font: 600 13px var(--font-display);
   box-shadow: 0 8px 22px rgb(30 20 20/0.1);
   backdrop-filter: blur(10px);
 }
@@ -2048,6 +2049,144 @@
   }
 }
 
+/* The approved brand is light-only; saved dark preferences retain a white canvas. */
+:global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel,
+:global(html[data-marketing-theme="dark"]) .mobileNavPanel nav,
+:global(html[data-marketing-theme="dark"]) .mobileNav > div,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection,
+:global(html[data-marketing-theme="dark"]) .pageHero,
+:global(html[data-marketing-theme="dark"]) .pricingPageGrid .pricingPageCard,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .packageComparisonWrap,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .photographerPackage,
+:global(html[data-marketing-theme="dark"]) .photographerScopeGrid article {
+  border-color: #e7e3db !important;
+  background: #fff !important;
+  color: #202426 !important;
+  box-shadow: 0 12px 34px rgb(29 37 41 / 7%);
+}
+:global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel nav a,
+:global(html[data-marketing-theme="dark"]) .pageHero p,
+:global(html[data-marketing-theme="dark"]) .pricingPageGrid .pricingPageCard h3,
+:global(html[data-marketing-theme="dark"]) .pricingPageGrid .price,
+:global(html[data-marketing-theme="dark"]) .pricingPageGrid .price small,
+:global(html[data-marketing-theme="dark"]) .pricingPageGrid .pricingPageCard li,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .packageComparison caption,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .packageComparison tbody th,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .packageComparison td,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .photographerPackage h3,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .photographerPackagePrice,
+:global(html[data-marketing-theme="dark"]) .pricingPageSection .photographerPackageFeatures li,
+:global(html[data-marketing-theme="dark"]) .photographerScopeGrid h2,
+:global(html[data-marketing-theme="dark"]) .photographerScopeGrid ul {
+  color: #202426 !important;
+}
+
+/* Ciragan-inspired ShineQR brand layer: white canvas, navy actions, gold detail. */
+.site,
+:global(html[data-marketing-theme="dark"]) .site {
+  color-scheme: light;
+  background: #fff;
+  color: #202426;
+}
+.header,
+:global(html[data-marketing-theme="dark"]) .header {
+  background: rgb(255 255 255 / .94);
+  border-color: #e7e3db;
+}
+.nav a,
+:global(html[data-marketing-theme="dark"]) .nav a,
+:global(html[data-marketing-theme="dark"]) .mobileNav a {
+  color: #4f5557;
+}
+.nav a:hover,
+.footerLinks a:hover {
+  color: #80632f;
+}
+.premiumHero,
+.hero,
+.section,
+.soft,
+.themeShowcaseSection,
+.albumShowcase,
+.partnerStrip,
+:global(html[data-marketing-theme="dark"]) .premiumHero,
+:global(html[data-marketing-theme="dark"]) .themeShowcaseSection,
+:global(html[data-marketing-theme="dark"]) .albumShowcase,
+:global(html[data-marketing-theme="dark"]) .launchSection,
+:global(html[data-marketing-theme="dark"]) .soft,
+:global(html[data-marketing-theme="dark"]) .partnerStrip {
+  background-color: #fff;
+}
+.launchSection {
+  background-color: #f8f7f4;
+}
+.premiumHero h1,
+.hero h1,
+.sectionHeading h2,
+.sceneCopy h3,
+.experienceCopy h3,
+.editorialStep h2,
+.pageHero h1,
+.modal h2 {
+  color: #1d2529;
+}
+.eyebrow,
+.experienceCopy span,
+.sceneNumber {
+  color: #80632f;
+}
+.lead,
+.sceneCopy p,
+.experienceCopy p,
+.sectionHeading > p:last-child {
+  color: #666968;
+}
+.ghost,
+:global(html[data-marketing-theme="dark"]) .ghost {
+  border-color: #1d2529;
+  background: #fff;
+  color: #1d2529;
+}
+.ghost:hover {
+  background: #f8f7f4;
+}
+.ctaBand,
+.footer,
+.contactAside {
+  background: #1d2529;
+}
+.ctaBand .primary {
+  background: #fff;
+  color: #1d2529;
+}
+.ctaBand .ghost {
+  border-color: #ab8848;
+  color: #fff;
+}
+.footer,
+.footerLinks a {
+  color: #f6f4ef;
+}
+.productStage,
+.experienceVisual,
+.editorialPhoto,
+.priceCard,
+.bentoCard {
+  border-color: #e7e3db;
+  box-shadow: 0 12px 34px rgb(29 37 41 / 7%);
+}
+.productStage,
+.editorialPhoto {
+  background: #fff;
+}
+.themeToggle:focus-visible,
+.headerCta:focus-visible,
+.primary:focus-visible,
+.ghost:focus-visible {
+  outline: 3px solid color-mix(in srgb, #ab8848 72%, white);
+  outline-offset: 3px;
+}
+
 @media (max-width: 760px) {
   .photographerPackage {
     grid-template-columns: 1fr;
@@ -2811,4 +2950,118 @@
   .perks span:last-child {
     grid-column: 1 / -1;
   }
+}
+
+:global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel,
+:global(html[data-marketing-theme="dark"]) .mobileNavPanel nav,
+:global(html[data-marketing-theme="dark"]) .mobileNav > div {
+  border-color: #e7e3db !important;
+  background: #fff !important;
+  color: #202426 !important;
+}
+:global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel nav a {
+  color: #202426 !important;
+}
+
+/* Homepage 2026: editorial type, verified partner names and Design Center themes. */
+.premiumHero {
+  position: relative;
+  display: grid;
+  min-height: calc(100svh - 82px);
+  grid-template-columns: 1fr;
+  place-items: center;
+  overflow: clip;
+  background:
+    radial-gradient(circle at 50% 46%, rgb(171 136 72 / 10%), transparent 36%),
+    #fff;
+  text-align: center;
+}
+.premiumHero::before,
+.premiumHero::after {
+  position: absolute;
+  width: min(28vw, 360px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ab8848, transparent);
+  content: "";
+}
+.premiumHero::before { top: 12%; left: -4%; transform: rotate(22deg); }
+.premiumHero::after { right: -4%; bottom: 12%; transform: rotate(-22deg); }
+.premiumHero .heroCopy {
+  display: grid;
+  width: min(1160px, 100%);
+  justify-items: center;
+  padding: clamp(72px, 10vh, 128px) clamp(20px, 6vw, 90px);
+}
+.premiumHero h1 {
+  max-width: 1100px;
+  margin: 24px 0 28px;
+  font-size: clamp(74px, 11vw, 168px);
+  line-height: .78;
+  letter-spacing: -.065em;
+  text-wrap: balance;
+}
+.premiumHero .lead { max-width: 720px; font-family: var(--font-sans); }
+.premiumHero .heroActions,
+.premiumHero .perks { justify-content: center; }
+.heroScrollCue {
+  display: grid;
+  min-width: 44px;
+  min-height: 44px;
+  margin-top: clamp(28px, 5vh, 54px);
+  place-items: center;
+  color: #666968;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.heroScrollCue i {
+  display: block;
+  width: 1px;
+  height: 34px;
+  margin-top: 10px;
+  background: linear-gradient(#ab8848, transparent);
+  animation: scrollPulse 1.8s ease-in-out infinite;
+}
+
+.premiumHero + .partnerStrip {
+  display: grid;
+  min-height: 118px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  padding: 24px 0 24px clamp(22px, 5vw, 80px);
+  overflow: hidden;
+  text-align: left;
+}
+.partnerMarquee { min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.partnerMarqueeTrack { display: flex; width: max-content; animation: partnerFlow 28s linear infinite; }
+.partnerMarqueeGroup { display: flex; flex: none; align-items: center; gap: clamp(46px, 7vw, 110px); padding-right: clamp(46px, 7vw, 110px); }
+.partnerMarqueeGroup span {
+  color: #1d2529;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 38px);
+  font-weight: 500;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.partnerMarquee:hover .partnerMarqueeTrack,
+.partnerMarquee:focus-within .partnerMarqueeTrack { animation-play-state: paused; }
+
+@keyframes partnerFlow { to { transform: translateX(-50%); } }
+@keyframes scrollPulse { 50% { opacity: .25; transform: scaleY(.72); transform-origin: top; } }
+
+@media (max-width: 900px) {
+  .premiumHero { min-height: calc(100svh - 70px); }
+  .premiumHero .heroCopy { padding: 64px 20px; text-align: center; }
+  .premiumHero h1 { font-size: clamp(70px, 20vw, 108px); }
+  .premiumHero .heroActions,
+  .premiumHero .perks { justify-content: center; }
+  .premiumHero + .partnerStrip { grid-template-columns: 1fr; gap: 18px; padding: 24px 0; text-align: center; }
+  .premiumHero + .partnerStrip > p { padding-inline: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partnerMarqueeTrack { animation: none; }
+  .partnerMarqueeGroup[aria-hidden="true"] { display: none; }
+  .heroScrollCue i { animation: none; }
 }

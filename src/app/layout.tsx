@@ -1,9 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import Script from "next/script";
 import { Providers } from "./providers";
 import { ConsentManager } from "@/components/legal/ConsentManager";
 import { PwaRegistrar } from "@/components/system/PwaRegistrar";
 import "../styles.css";
+
+const manrope = Manrope({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-cormorant",
+  display: "swap",
+});
 const authThemeScript = `try { const key = "shineqr-auth-theme"; const saved = localStorage.getItem(key); const theme = saved === "light" || saved === "dark" ? saved : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); document.documentElement.dataset.authTheme = theme; } catch (_) { document.documentElement.dataset.authTheme = "light"; }`;
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -33,14 +47,19 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f1e8" },
-    { media: "(prefers-color-scheme: dark)", color: "#120b08" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#ffffff" },
   ],
-  colorScheme: "light dark",
+  colorScheme: "light",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" data-auth-theme="light" suppressHydrationWarning>
+    <html
+      lang="tr"
+      data-auth-theme="light"
+      className={`${manrope.variable} ${cormorant.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <Script id="shineqr-auth-theme" strategy="beforeInteractive">
           {authThemeScript}

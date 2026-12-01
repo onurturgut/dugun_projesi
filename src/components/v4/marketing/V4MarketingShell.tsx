@@ -1,6 +1,7 @@
 import { V4Footer, V4Navbar, V4Theme } from "@/components/v4/ui";
 
 const navigation = [
+  { href: "/urunlerimiz", label: "Ürünlerimiz" },
   { href: "/", label: "Ana sayfa" },
   { href: "/dijital-davetiyeler", label: "Davetiyeler" },
   { href: "/isletmeler", label: "İşletmeler" },

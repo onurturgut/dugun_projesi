@@ -47,7 +47,6 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className={styles.footerLinks}>
           <Link href="/nasil-calisir">Nasıl çalışır?</Link>
-          <Link href="/temalar">Tema galerisi</Link>
           <Link href="/sss">Sık sorulan sorular</Link>
           <Link href="/iletisim">İletişim</Link>
           <Link href="/hukuki/kvkk-aydinlatma">KVKK</Link>

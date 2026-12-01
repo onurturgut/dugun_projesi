@@ -1,41 +1,41 @@
 .page {
-  --panel: #faf8f4;
+  --panel: #fff;
   --surface: #fff;
-  --text: #191715;
-  --muted: #77716b;
+  --text: #202426;
+  --muted: #666968;
   --faint: #9a938b;
-  --line: #ded8d0;
-  --divider: #e8e1d8;
-  --gold: #c6a36b;
-  --gold-hover: #a8834a;
-  --button: #191715;
+  --line: #e7e3db;
+  --divider: #e7e3db;
+  --gold: #ab8848;
+  --gold-hover: #80632f;
+  --button: #1d2529;
   --button-text: #fff;
   min-height: 100dvh;
   display: grid;
   place-items: center;
   overflow: hidden;
   padding: clamp(18px, 3.3vw, 48px);
-  background: linear-gradient(135deg, #f5f1eb 0%, #ebe5dd 55%, #f8f5f0 100%);
+  background: #fff;
   color: var(--text);
-  font-family: var(--font-inter), Inter, Arial, sans-serif;
+  font-family: var(--font-sans);
   transition:
     background 300ms ease,
     color 300ms ease;
 }
 .page[data-theme="dark"],
 :global(html[data-auth-theme="dark"]) .page {
-  --panel: #141311;
-  --surface: #1c1a18;
-  --text: #f4f0ea;
-  --muted: #a39b91;
-  --faint: #817a72;
-  --line: #38332d;
-  --divider: #302b26;
-  --gold: #d6b77d;
-  --gold-hover: #e6c995;
-  --button: #d6b77d;
-  --button-text: #141311;
-  background: linear-gradient(135deg, #090909 0%, #171411 55%, #0d0c0b 100%);
+  --panel: #fff;
+  --surface: #fff;
+  --text: #202426;
+  --muted: #666968;
+  --faint: #8b8e8d;
+  --line: #e7e3db;
+  --divider: #e7e3db;
+  --gold: #ab8848;
+  --gold-hover: #80632f;
+  --button: #1d2529;
+  --button-text: #fff;
+  background: #fff;
 }
 .shell {
   display: grid;
@@ -171,7 +171,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  background: linear-gradient(145deg, #faf8f4 0%, #f3eee7 100%);
+  background: #fff;
   transition:
     background 300ms ease,
     color 300ms ease;
@@ -658,4 +658,10 @@
 @media (max-width: 767px) and (max-height: 700px) {
   .brand { margin-bottom: 24px; }
   .formBody { padding-top: 68px; }
+}
+
+/* Authentication remains on the approved white ShineQR canvas in every preference. */
+.page[data-theme="dark"] .formPanel,
+:global(html[data-auth-theme="dark"]) .formPanel {
+  background: #fff;
 }

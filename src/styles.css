@@ -63,70 +63,65 @@ select {
   --color-sidebar-accent-foreground: var(--cream);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Manrope", system-ui, sans-serif;
-  --font-script: "Cormorant Garamond", Georgia, serif;
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --font-script: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
 }
 
 :root {
   --radius: 0.75rem;
 
   /* ShineQR V4 brand contract: public site and every role panel consume these tokens. */
-  --brand-canvas: #faf8f4;
+  --brand-canvas: #ffffff;
   --brand-surface: #ffffff;
-  --brand-raised: #f3eee7;
-  --brand-border: #e8e2da;
-  --brand-ink: #211c1b;
-  --brand-muted: #756e69;
-  --brand-accent: #b88a48;
-  --brand-accent-text: #79561f;
-  --brand-strong: #650d1c;
-  --brand-canvas-dark: #111315;
-  --brand-surface-dark: #191c1f;
-  --brand-raised-dark: #23272b;
-  --brand-border-dark: #ffffff1a;
-  --brand-ink-dark: #f2efe9;
-  --brand-muted-dark: #a7adb2;
-  --brand-accent-dark: #c3a46b;
-  --brand-accent-text-dark: #c3a46b;
+  --brand-raised: #f8f7f4;
+  --brand-border: #e7e3db;
+  --brand-ink: #202426;
+  --brand-muted: #666968;
+  --brand-accent: #ab8848;
+  --brand-accent-text: #80632f;
+  --brand-strong: #1d2529;
+  --brand-canvas-dark: #ffffff;
+  --brand-surface-dark: #ffffff;
+  --brand-raised-dark: #f8f7f4;
+  --brand-border-dark: #e7e3db;
+  --brand-ink-dark: #202426;
+  --brand-muted-dark: #666968;
+  --brand-accent-dark: #ab8848;
+  --brand-accent-text-dark: #80632f;
 
-  --background: oklch(0.169 0.004 67);
-  --surface: oklch(0.216 0.006 67);
-  --foreground: oklch(0.968 0.008 88);
+  --background: #ffffff;
+  --surface: #ffffff;
+  --foreground: #202426;
 
-  --card: oklch(0.253 0.007 70);
-  --card-foreground: oklch(0.945 0.017 86);
+  --card: #ffffff;
+  --card-foreground: #202426;
 
-  --popover: oklch(0.216 0.006 67);
-  --popover-foreground: oklch(0.945 0.017 86);
+  --popover: #ffffff;
+  --popover-foreground: #202426;
 
   --gold: oklch(0.735 0.075 79);
   --gold-light: oklch(0.833 0.068 85);
   --cream: oklch(0.945 0.017 86);
   --beige: oklch(0.847 0.024 85);
 
-  --primary: oklch(0.735 0.075 79);
-  --primary-foreground: oklch(0.169 0.004 67);
-  --secondary: oklch(0.253 0.007 70);
-  --secondary-foreground: oklch(0.945 0.017 86);
-  --muted: oklch(0.253 0.007 70);
-  --muted-foreground: oklch(0.664 0.009 72);
-  --accent: oklch(0.29 0.012 75);
-  --accent-foreground: oklch(0.945 0.017 86);
+  --primary: #1d2529;
+  --primary-foreground: #ffffff;
+  --secondary: #f8f7f4;
+  --secondary-foreground: #202426;
+  --muted: #f8f7f4;
+  --muted-foreground: #666968;
+  --accent: #f8f7f4;
+  --accent-foreground: #202426;
   --destructive: oklch(0.577 0.17 25);
   --destructive-foreground: oklch(0.968 0.008 88);
 
-  --border: oklch(0.735 0.075 79 / 18%);
-  --input: oklch(0.735 0.075 79 / 24%);
-  --ring: oklch(0.735 0.075 79 / 55%);
+  --border: #e7e3db;
+  --input: #e7e3db;
+  --ring: #ab8848;
 
-  --gradient-page: radial-gradient(
-      120% 80% at 50% -10%,
-      oklch(0.29 0.02 70 / 55%),
-      transparent 65%
-    ),
-    linear-gradient(180deg, oklch(0.169 0.004 67), oklch(0.19 0.006 62));
-  --gradient-card: linear-gradient(160deg, oklch(0.253 0.007 70), oklch(0.2 0.006 66));
+  --gradient-page: linear-gradient(180deg, #ffffff, #ffffff);
+  --gradient-card: linear-gradient(160deg, #ffffff, #f8f7f4);
   --gradient-gold: linear-gradient(120deg, var(--gold), var(--gold-light));
   --shadow-luxe: 0 24px 60px -24px oklch(0 0 0 / 85%);
   --shadow-gold: 0 0 0 1px oklch(0.735 0.075 79 / 35%), 0 18px 40px -22px oklch(0.735 0.075 79 / 55%);
@@ -143,7 +138,7 @@ select {
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
     overflow-x: clip;
     overflow-y: auto;
   }

@@ -5653,8 +5653,8 @@
   --admin-muted: var(--brand-muted-dark);
   --admin-gold: var(--brand-accent-dark);
   --admin-accent-text: var(--brand-accent-text-dark);
-  --admin-burgundy: #72552d;
-  color-scheme: dark;
+  --admin-burgundy: var(--brand-strong);
+  color-scheme: light;
 }
 .dashboard-sidebar,
 .dashboard-mobile-sidebar {
@@ -5861,11 +5861,11 @@
   min-height: 82px;
   padding: 0 clamp(22px, 3vw, 44px);
   border-bottom: 1px solid var(--admin-border);
-  background: rgb(250 248 244 / 0.92);
+  background: rgb(255 255 255 / 0.94);
   backdrop-filter: blur(16px);
 }
 [data-admin-theme="dark"] .dashboard-topbar {
-  background: rgb(17 19 21 / 0.92);
+  background: rgb(255 255 255 / 0.94);
 }
 .dashboard-menu-button {
   display: none;
@@ -10210,4 +10210,29 @@ html[data-admin-theme="dark"] .admin-calendar-menu .rdp-day_button {
   .working-hours-times,
   .working-hours-state { grid-column: 1 / -1; }
   .working-hours-times input { min-height: 48px; }
+}
+
+/* The approved admin identity is white in every saved theme preference. */
+html[data-admin-theme="dark"] {
+  --admin-floating-bg: rgb(255 255 255 / 0.96);
+  --admin-floating-border: #e7e3db;
+  --admin-floating-shadow: rgb(29 37 41 / 0.12);
+  --admin-floating-text: #202426;
+  --admin-floating-hover: rgb(171 136 72 / 0.12);
+}
+html[data-admin-theme="dark"] .admin-select-menu,
+html[data-admin-theme="dark"] .admin-calendar-menu {
+  border-color: #e7e3db;
+  background: #fff;
+  color: #202426;
+  box-shadow: 0 18px 50px rgb(29 37 41 / 0.12);
+}
+html[data-admin-theme="dark"] .admin-select-item,
+html[data-admin-theme="dark"] .admin-calendar-menu .rdp-day_button {
+  color: #202426;
+}
+html[data-admin-theme="dark"] .admin-select-item[data-state="checked"],
+html[data-admin-theme="dark"] .admin-select-item[data-highlighted] {
+  color: #202426;
+  background: #f8f7f4;
 }

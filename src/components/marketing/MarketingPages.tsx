@@ -24,7 +24,6 @@ import {
 import {
   ContactForm,
   FaqList,
-  ThemeGallery,
 } from "./Interactive";
 import {
   CtaBand,
@@ -157,18 +156,9 @@ export async function HomePage() {
               <CheckCircle2 size={15} /> Tüm anılar tek albümde
             </span>
           </div>
-        </div>
-        <div className={styles.premiumHeroVisual} aria-label="ShineQR tasarım örnekleri">
-          <div className={styles.heroVisualTrack}>
-            {[
-              ["/marketing/qr-scan-wedding-cards.png", "Kişiselleştirilmiş ShineQR mini QR kartı"],
-              ["/marketing/floral-wedding-cards-hero-transparent.png", "Çiçek detaylı ShineQR mini QR kartları"],
-              ["/marketing/seher-muhammed-wedding-composition-v2.png", "ShineQR düğün albümü deneyimi"],
-            ].map(([src, alt], index) => (
-              <Image key={src} src={src} alt={alt} fill priority={index === 0} sizes="(max-width: 760px) 100vw, 58vw" />
-            ))}
-          </div>
-          <span className={styles.heroShadow} aria-hidden="true" />
+          <a className={styles.heroScrollCue} href="#deneyim">
+            <span>Kaydır</span><i aria-hidden="true" />
+          </a>
         </div>
       </section>
       <HomePartnerStrip />
@@ -456,40 +446,6 @@ export function FeaturesPage() {
               sizes="50vw"
             />
           </div>
-        </div>
-      </section>
-      <CtaBand />
-    </MarketingShell>
-  );
-}
-
-export function ThemesPage() {
-  return (
-    <MarketingShell>
-      <PageHero
-        eyebrow="QR KOD VE YÜKLEME SAYFASI"
-        title="Tema galerisi"
-        description="Mini QR kartınız ve misafir yükleme ekranınız aynı tasarım hikâyesini anlatsın."
-        image="/marketing/qr-card-options-editorial.webp"
-      />
-      <section className={styles.section}>
-        <SectionHeading
-          title="Gerçek ShineQR tasarımları"
-          text="Bir temaya dokunarak kart görünümünü ve ürün bağlantısını inceleyin."
-        />
-        <ThemeGallery />
-      </section>
-      <section className={`${styles.section} ${styles.soft}`}>
-        <div className={styles.emptyState}>
-          <Sparkles size={30} />
-          <h2>Kendi temanızı tasarlayalım</h2>
-          <p>
-            Logo, renk ve tipografiyle markanıza ya da etkinliğinize özel bir
-            yön oluşturabiliriz.
-          </p>
-          <Link href="/iletisim" className={styles.primary}>
-            Tema talebi oluştur
-          </Link>
         </div>
       </section>
       <CtaBand />

@@ -5,15 +5,44 @@ import { contrastRatio } from "../src/lib/accessibility";
 import { allowsVisualQaBypass } from "../src/lib/visual-qa";
 
 test("V4 text tokens meet WCAG AA contrast in light and dark themes", () => {
-  assert.ok(contrastRatio("#211c1b", "#faf8f4") >= 4.5);
-  assert.ok(contrastRatio("#756e69", "#ffffff") >= 4.5);
-  assert.ok(contrastRatio("#756e69", "#faf8f4") >= 4.5);
-  assert.ok(contrastRatio("#171713", "#b88a48") >= 4.5);
-  assert.ok(contrastRatio("#79561f", "#ffffff") >= 4.5);
-  assert.ok(contrastRatio("#79561f", "#faf8f4") >= 4.5);
-  assert.ok(contrastRatio("#f2efe9", "#111315") >= 4.5);
-  assert.ok(contrastRatio("#a7adb2", "#191c1f") >= 4.5);
-  assert.ok(contrastRatio("#171713", "#c3a46b") >= 4.5);
+  assert.ok(contrastRatio("#202426", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#666968", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#666968", "#f8f7f4") >= 4.5);
+  assert.ok(contrastRatio("#ffffff", "#1d2529") >= 4.5);
+  assert.ok(contrastRatio("#80632f", "#ffffff") >= 4.5);
+  assert.ok(contrastRatio("#80632f", "#f8f7f4") >= 4.5);
+});
+
+test("ShineQR brand contract keeps the white canvas and navy actions", () => {
+  const globalCss = readFileSync("src/styles.css", "utf8");
+  const marketingCss = readFileSync(
+    "src/components/marketing/marketing.module.css",
+    "utf8",
+  );
+  const home = readFileSync(
+    "src/components/marketing/MarketingPages.tsx",
+    "utf8",
+  );
+
+  assert.match(globalCss, /--brand-canvas:\s*#ffffff/);
+  assert.match(globalCss, /--brand-strong:\s*#1d2529/);
+  assert.match(globalCss, /--brand-accent:\s*#ab8848/);
+  assert.match(marketingCss, /\.headerCta,\s*\n\.primary\s*\{\s*\n\s*background:\s*#1d2529/);
+  assert.match(home, /eyebrow="ÜÇ ADIMDA SHINEQR"/);
+  assert.match(home, /className=\{styles\.productScenes\}/);
+  assert.match(home, /0\{i \+ 1\}/);
+});
+
+test("homepage creative experience keeps the visual-free hero and partner names", () => {
+  const home = readFileSync("src/components/marketing/MarketingPages.tsx", "utf8");
+  const partners = readFileSync("src/components/marketing/HomePartnerStrip.tsx", "utf8");
+  const navigation = readFileSync("src/components/marketing/data.ts", "utf8");
+
+  assert.doesNotMatch(home, /premiumHeroVisual/);
+  assert.doesNotMatch(home, /HomeLoadingShowcase/);
+  assert.doesNotMatch(partners, /<Image/);
+  assert.match(partners, /partner\.name/);
+  assert.doesNotMatch(navigation, /\/temalar/);
 });
 
 test("visual QA auth bypass is closed unless both explicit gates match", () => {

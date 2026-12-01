@@ -81,8 +81,8 @@
 .filters button:focus-visible,
 .activeFilter {
   border-color: #b88a48 !important;
-  background: #eee4d6 !important;
-  color: #650d1c !important;
+  background: #f8f7f4 !important;
+  color: #1d2529 !important;
   outline: none;
 }
 .sectionHeading {
@@ -181,7 +181,7 @@
   min-height: 46px;
   padding: 0 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #650d1c, #873045);
+  background: #1d2529;
   color: #faf7f1;
   text-decoration: none;
   font-weight: 800;
@@ -570,15 +570,15 @@
 
 /* Shared public business palette used by discovery and detail surfaces. */
 .storefrontSite {
-  --business-bg: #fbf7f0;
+  --business-bg: #fff;
   --business-surface: #fff;
-  --business-surface-soft: #fffaf4;
-  --business-primary: #7b1027;
-  --business-primary-soft: #f7e9ec;
+  --business-surface-soft: #f8f7f4;
+  --business-primary: #1d2529;
+  --business-primary-soft: #eef0f1;
   --business-accent: #bd873e;
-  --business-text: #171723;
-  --business-muted: #686873;
-  --business-border: #eadfd4;
+  --business-text: #202426;
+  --business-muted: #666968;
+  --business-border: #e7e3db;
   --business-focus: rgb(123 16 39 / .2);
   min-height: 100vh;
   background: var(--business-bg);
@@ -1164,4 +1164,40 @@
 .storefrontSite:has(.storefrontDetail) .photoGallery button:focus-visible,
 .storefrontSite:has(.storefrontDetail) .socialLinks a:focus-visible {
   outline-color: var(--business-focus);
+}
+
+/* ShineQR white/navy/gold compatibility for discovery and directory surfaces. */
+.storefrontSite:has(.discoveryHero) {
+  background: #fff;
+  color: #202426;
+}
+.storefrontSite:has(.discoveryHero) .storefrontHeader {
+  border-bottom-color: #e7e3db;
+  background: rgb(255 255 255 / .96);
+}
+.storefrontSite:has(.discoveryHero) .storefrontHeader nav .currentNav,
+.discoveryMedia button,
+.discoveryDirectory .state button {
+  border-bottom-color: #1d2529;
+  color: #1d2529;
+}
+.partnerButton,
+.discoverySearch button,
+.discoveryCardBody > a,
+.directoryBack:hover {
+  border-color: #1d2529;
+  background: #1d2529;
+}
+.discoveryCategories button,
+.discoveryCard,
+.storefrontSite:has(.discoveryHero) .headerSearch {
+  border-color: #e7e3db;
+  background: #fff;
+}
+.discoveryCategories button > .categoryIcon {
+  background: #f8f7f4;
+}
+.discoveryCategories button > .categoryIcon svg,
+.discoveryCategories button svg {
+  color: #80632f;
 }
