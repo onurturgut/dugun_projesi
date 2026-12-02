@@ -171,6 +171,7 @@ import { createPaymentQuote } from "./payment-quote";
 import { buildCustomerCurrentAccounts } from "@/lib/current-accounts";
 import {
   canManagePartnerSettings,
+  defaultPartnerSettings,
   partnerSettingsInput,
   resolvePartnerSettings,
 } from "@/lib/partner-settings";
@@ -1431,6 +1432,10 @@ export async function handle(
             .toArray(),
         );
       if (method === "POST") {
+        const creationHttpsUrl = z.string().trim().max(500).refine(
+          (value) => !value || (value.startsWith("https://") && z.string().url().safeParse(value).success),
+          "Bağlantı HTTPS ile başlamalı.",
+        );
         const data = accountInput
           .extend({
             username: z
@@ -1455,15 +1460,73 @@ export async function handle(
               .min(1)
               .max(BUSINESS_TYPES.length)
               .default(["other"]),
+            storefront: businessStorefrontInput.optional(),
+            profile: z.object({
+              public_name: z.string().trim().min(1).max(160),
+              website_url: creationHttpsUrl,
+              instagram_url: creationHttpsUrl,
+              tiktok_url: creationHttpsUrl,
+              facebook_url: creationHttpsUrl,
+              working_hours: z.string().trim().max(240),
+            }).strict().optional(),
+            initial_catalog: z.array(businessCatalogItemInput).max(20).default([]),
           })
           .parse(await req.json());
         const id = data.id || randomUUID();
         if (data.logo_url) await validateCovers([data.logo_url], id);
+        if (data.storefront) {
+          if (data.storefront.cover_images.length < 5)
+            throw new HttpError(400, "En az 5 işletme görseli yükleyin.");
+          await validateCovers(data.storefront.cover_images, id);
+        }
+        for (const item of data.initial_catalog)
+          if (item.image_url.startsWith("/api/covers/"))
+            await validateCovers([item.image_url], id);
         const fields = await passwordFields(data.password);
         const initialStaffRole = initialPartnerStaffRole(data.business_types);
+        const partner = {
+          id,
+          name: data.name,
+          phone: data.phone,
+          address: data.address,
+          logo_url: data.logo_url,
+          business_types: data.business_types,
+          active: true,
+          created_at: new Date().toISOString(),
+        };
+        const now = new Date().toISOString();
+        const storefront = {
+          ...defaultStorefront(partner),
+          ...(data.storefront || {}),
+          ...(data.storefront?.status === "published"
+            ? { published_at: now }
+            : {}),
+          updated_at: now,
+          updated_by: user.id,
+        };
+        const publicationIssues = storefrontPublicationIssues(partner, storefront);
+        if (storefront.status === "published" && publicationIssues.length)
+          throw new HttpError(400, publicationIssues[0]);
+        const settings = defaultPartnerSettings(partner);
+        if (data.profile) {
+          settings.profile = {
+            ...settings.profile,
+            ...data.profile,
+            service_cities: storefront.service_cities,
+          };
+          settings.brand.customer_facing_name = data.profile.public_name;
+          settings.updated_at = now;
+          settings.updated_by = user.id;
+        }
         const transaction = (await mongoClient()).startSession();
         try {
           await transaction.withTransaction(async () => {
+            const duplicateStorefront = await database.collection("partners").findOne(
+              { "storefront.slug": storefront.slug },
+              { projection: { _id: 1 }, session: transaction },
+            );
+            if (duplicateStorefront)
+              throw new HttpError(409, "Bu mağaza adresi başka bir işletmede kullanılıyor.");
             await database.collection("users").insertOne(
               {
                 id: randomUUID(),
@@ -1478,23 +1541,29 @@ export async function handle(
               },
               { session: transaction },
             );
-            const partner = {
-              id,
-              name: data.name,
-              phone: data.phone,
-              address: data.address,
-              logo_url: data.logo_url,
-              business_types: data.business_types,
-              active: true,
-              created_at: new Date().toISOString(),
-            };
             await database.collection("partners").insertOne(
               {
                 ...partner,
-                storefront: defaultStorefront(partner),
+                storefront,
+                settings,
               },
               { session: transaction },
             );
+            if (data.initial_catalog.length) {
+              await database.collection<BusinessCatalogItem>("business_catalog_items").insertMany(
+                data.initial_catalog.map((item) => ({
+                  id: randomUUID(),
+                  partner_id: id,
+                  ...item,
+                  currency: "TRY" as const,
+                  created_at: now,
+                  created_by: user.id,
+                  updated_at: now,
+                  updated_by: user.id,
+                })),
+                { session: transaction },
+              );
+            }
           });
         } finally {
           await transaction.endSession();
@@ -1502,6 +1571,9 @@ export async function handle(
         await audit(req, "partner.created", user, {
           partner_id: id,
           initial_staff_role: initialStaffRole,
+          storefront_status: storefront.status,
+          storefront_slug: storefront.slug,
+          initial_catalog_count: data.initial_catalog.length,
         });
         return json({ id }, 201);
       }

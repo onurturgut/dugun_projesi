@@ -47,12 +47,14 @@ export function StorefrontImageEditor({
   value,
   onUploaded,
   buttonLabel = "Görsel yükle",
+  draft = false,
 }: {
   preset: ImagePreset;
   partnerId: string;
   value?: string;
   onUploaded: (url: string) => Promise<void> | void;
   buttonLabel?: string;
+  draft?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState("");
@@ -88,6 +90,7 @@ export function StorefrontImageEditor({
       const form = new FormData();
       form.append("file", blob, `${preset.label.toLowerCase().replaceAll(" ", "-")}.webp`);
       form.append("partner_id", partnerId);
+      if (draft) form.append("draft_partner", "1");
       const response = await fetch("/api/admin/covers", { method: "POST", body: form });
       const result = (await response.json()) as { url?: string; error?: string };
       if (!response.ok || !result.url) throw new Error(result.error || "Görsel yüklenemedi.");

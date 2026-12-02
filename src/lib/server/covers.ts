@@ -115,7 +115,10 @@ export async function coverResponse(id: string) {
       purged_at: null,
       expires_at: { $gt: now },
     }),
-    database.collection("partners").findOne({ logo_url: url, active: true }),
+    database.collection("partners").findOne({
+      active: true,
+      $or: [{ logo_url: url }, { "storefront.cover_images": url }],
+    }),
   ]);
   const active =
     logoPartner ||
@@ -183,7 +186,15 @@ export async function cleanupCovers(now: Date, errors: string[]) {
           purged_at: null,
           expires_at: { $gt: now.toISOString() },
         }),
-        database.collection("partners").findOne({ logo_url: row.url }),
+        database.collection("partners").findOne({
+          $or: [
+            { logo_url: row.url },
+            { "storefront.cover_images": row.url },
+          ],
+        }),
+        database.collection("business_catalog_items").findOne({
+          image_url: row.url,
+        }),
       ]);
       if (referenced.some(Boolean)) continue;
     }

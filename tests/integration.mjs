@@ -110,6 +110,7 @@ async function activate(email) {
   return cookie;
 }
 try {
+  integration: {
   await mongo.connect();
   const db = mongo.db(dbName);
   await Promise.all([
@@ -253,6 +254,139 @@ try {
   await new Promise((r) => setTimeout(r, 15000));
   const platform = await login("platform-test");
   const finance = await login("finance-test");
+  // Full business onboarding: draft assets, storefront, profile and catalog
+  // must be created together without leaving partial tenant records.
+  const onboardingPartnerId = randomUUID();
+  const onboardingCoverUrls = [];
+  for (let index = 0; index < 5; index++) {
+    const form = new FormData();
+    const pngBytes = Buffer.from([
+      137, 80, 78, 71, 13, 10, 26, 10, index, 0, 0, 0,
+    ]);
+    form.append("file", new Blob([pngBytes], { type: "image/png" }), `business-${index + 1}.png`);
+    form.append("partner_id", onboardingPartnerId);
+    form.append("draft_partner", "1");
+    const upload = await fetch(base + "/api/admin/covers", {
+      method: "POST",
+      headers: { cookie: platform },
+      body: form,
+    });
+    assert.equal(upload.status, 201, `draft storefront image ${index + 1}`);
+    onboardingCoverUrls.push((await upload.json()).url);
+  }
+  const onboardingPayload = {
+    id: onboardingPartnerId,
+    name: "Entegrasyon Organizasyon",
+    display_name: "Entegrasyon Yetkilisi",
+    username: "onboarding-business@example.com",
+    phone: "05320000991",
+    address: "Cumhuriyet Mahallesi, Fethiye, Muğla",
+    password: initial,
+    logo_url: "",
+    business_types: ["planner", "venue"],
+    storefront: {
+      slug: "entegrasyon-organizasyon",
+      status: "published",
+      short_description: "Fethiye ve Muğla genelinde profesyonel organizasyon hizmetleri.",
+      about: "Düğün ve özel etkinlikler için planlama, kurulum ve koordinasyon hizmeti sunuyoruz.",
+      cover_images: onboardingCoverUrls,
+      service_cities: ["Muğla", "Antalya"],
+      featured_services: ["Tam Organizasyon Paketi", "Mekân Kurulumu"],
+      whatsapp_phone: "05320000991",
+      public_address: "Cumhuriyet Mahallesi, Fethiye, Muğla",
+      map_url: "https://maps.google.com/?q=36.6213,29.1164",
+      latitude: 36.6213,
+      longitude: 29.1164,
+      show_phone: true,
+      show_address: true,
+    },
+    profile: {
+      public_name: "Entegrasyon Organizasyon",
+      website_url: "https://example.com",
+      instagram_url: "https://instagram.com/example",
+      tiktok_url: "",
+      facebook_url: "",
+      working_hours: "Pazartesi|open|09:00|18:00;Salı|open|09:00|18:00",
+    },
+    initial_catalog: [
+      {
+        kind: "package",
+        name: "Tam Organizasyon Paketi",
+        description: "Planlama, saha kurulumu ve etkinlik günü koordinasyonu.",
+        category: "Organizasyon Paketleri",
+        image_url: "",
+        price_display: "quote_only",
+        gross_price_cents: null,
+        unit_label: "organizasyon",
+        active: true,
+        display_order: 0,
+      },
+      {
+        kind: "service",
+        name: "Mekân Kurulumu",
+        description: "Masa, sahne ve karşılama alanı için kurulum hizmeti.",
+        category: "Kurulum Hizmetleri",
+        image_url: "",
+        price_display: "fixed",
+        gross_price_cents: 1500000,
+        unit_label: "organizasyon",
+        active: true,
+        display_order: 1,
+      },
+    ],
+  };
+  const createdOnboarding = await call(
+    "/admin/partners",
+    "POST",
+    onboardingPayload,
+    platform,
+    201,
+  );
+  assert.equal(createdOnboarding.data.id, onboardingPartnerId);
+  const [onboardingPartner, onboardingUser, onboardingCatalog] = await Promise.all([
+    db.collection("partners").findOne({ id: onboardingPartnerId }),
+    db.collection("users").findOne({ email: onboardingPayload.username }),
+    db.collection("business_catalog_items").find({ partner_id: onboardingPartnerId }).sort({ display_order: 1 }).toArray(),
+  ]);
+  assert.equal(onboardingPartner.storefront.status, "published");
+  assert.equal(onboardingPartner.storefront.cover_images.length, 5);
+  assert.deepEqual(onboardingPartner.storefront.service_cities, ["Muğla", "Antalya"]);
+  assert.equal(onboardingPartner.storefront.latitude, 36.6213);
+  assert.equal(onboardingPartner.storefront.longitude, 29.1164);
+  assert.equal(onboardingPartner.settings.profile.working_hours, onboardingPayload.profile.working_hours);
+  assert.equal(onboardingUser.partner_id, onboardingPartnerId);
+  assert.equal(onboardingUser.must_change_password, true);
+  assert.deepEqual(onboardingCatalog.map((item) => item.name), ["Tam Organizasyon Paketi", "Mekân Kurulumu"]);
+  assert.equal(onboardingCatalog[1].gross_price_cents, 1500000);
+  assert.equal((await call("/businesses")).data.some((item) => item.slug === "entegrasyon-organizasyon"), true);
+  assert.equal((await fetch(base + onboardingCoverUrls[0])).status, 200);
+
+  const rejectedPartnerId = randomUUID();
+  await call(
+    "/admin/partners",
+    "POST",
+    {
+      ...onboardingPayload,
+      id: rejectedPartnerId,
+      username: "rejected-onboarding@example.com",
+      storefront: { ...onboardingPayload.storefront, slug: "eksik-gorselli-isletme", cover_images: onboardingCoverUrls.slice(0, 4) },
+    },
+    platform,
+    400,
+  );
+  assert.equal(await db.collection("partners").countDocuments({ id: rejectedPartnerId }), 0);
+  assert.equal(await db.collection("users").countDocuments({ email: "rejected-onboarding@example.com" }), 0);
+  assert.equal(await db.collection("business_catalog_items").countDocuments({ partner_id: rejectedPartnerId }), 0);
+
+  await Promise.all([
+    db.collection("business_catalog_items").deleteMany({ partner_id: onboardingPartnerId }),
+    db.collection("users").deleteMany({ partner_id: onboardingPartnerId }),
+    db.collection("partners").deleteOne({ id: onboardingPartnerId }),
+  ]);
+  if (process.argv.includes("--business-onboarding-only")) {
+    console.log("PASS: complete business onboarding, storefront publication, catalog persistence and rollback safety");
+    break integration;
+  }
   const partnerA = (
     await call(
       "/admin/partners",
@@ -280,6 +414,7 @@ try {
         phone: "05320000002",
         address: "Fethiye, Muğla",
         password: initial,
+        business_types: ["photography", "print_vendor"],
       },
       platform,
       201,
@@ -362,7 +497,8 @@ try {
   assert.equal((await fetch(base + logoUrl)).status, 200);
   const publicPartners = (await call("/partners")).data;
   assert.deepEqual(publicPartners, [
-    { id: partnerA, name: "A İşletmesi", logo_url: logoUrl },
+    { id: partnerA, name: "A İşletmesi" },
+    { id: partnerB, name: "B İşletmesi" },
   ]);
   assert.equal("phone" in publicPartners[0], false);
   assert.equal("address" in publicPartners[0], false);
@@ -1064,7 +1200,7 @@ try {
     salt: printerSalt,
     passwordHash: scryptSync(changed, printerSalt, 64).toString("hex"),
     role: "partner",
-    staff_role: "photographer",
+    staff_role: "partner_owner",
     partner_id: partnerB,
     display_name: "İkinci Fotoğrafçı",
     disabled: false,
@@ -2200,6 +2336,7 @@ try {
   console.log(
     "ALL INTEGRATION CHECKS PASSED (MongoDB + local S3 emulator, not live R2).",
   );
+  }
 } catch (error) {
   console.error(error);
   console.error(output);

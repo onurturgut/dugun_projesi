@@ -13,15 +13,45 @@ test("partner list supports type and status filtering", () => {
   assert.doesNotMatch(page, /admin-drawer/);
 });
 
-test("partner creation is a four-step full-page workflow", () => {
+test("partner creation collects storefront data in a six-step workflow", () => {
   const wizard = readFileSync("src/app/admin/partners/new/page.tsx", "utf8");
   assert.match(wizard, /İşletme bilgileri/);
   assert.match(wizard, /Yetkili hesap/);
-  assert.match(wizard, /Marka ve logo/);
+  assert.match(wizard, /Dijital mağaza/);
+  assert.match(wizard, /İşletme görselleri/);
+  assert.match(wizard, /Ürün ve hizmetler/);
   assert.match(wizard, /Kontrol ve oluşturma/);
   assert.match(wizard, /business_types: BusinessType\[\]/);
+  assert.match(wizard, /publish_storefront/);
+  assert.match(wizard, /short_description/);
+  assert.match(wizard, /service_cities/);
+  assert.match(wizard, /CityMultiSelect/);
+  assert.match(wizard, /WorkingHoursEditor/);
+  assert.match(wizard, /cover_images\.length < 5/);
+  assert.match(wizard, /InitialCatalogEditor/);
+  assert.match(wizard, /latitude/);
+  assert.match(wizard, /longitude/);
+  assert.match(wizard, /show_phone/);
+  assert.match(wizard, /show_address/);
   assert.match(wizard, /method: "POST"/);
-  assert.match(wizard, /step === 3/);
+  assert.match(wizard, /step === 5/);
+});
+
+test("partner creation persists storefront and settings in the account transaction", () => {
+  const handler = readFileSync("src/lib/server/handler.ts", "utf8");
+  const route = handler.slice(
+    handler.indexOf('if (route === "admin/partners" && user)'),
+    handler.indexOf('if (route === "admin/photographers"'),
+  );
+  assert.match(route, /storefront: businessStorefrontInput\.optional\(\)/);
+  assert.match(route, /storefrontPublicationIssues\(partner, storefront\)/);
+  assert.match(route, /"storefront\.slug": storefront\.slug/);
+  assert.match(route, /withTransaction/);
+  assert.match(route, /storefront,/);
+  assert.match(route, /settings,/);
+  assert.match(route, /initial_catalog: z\.array\(businessCatalogItemInput\)/);
+  assert.match(route, /business_catalog_items/);
+  assert.match(route, /cover_images\.length < 5/);
 });
 
 test("central password policy accepts 8 to 64 characters", () => {
@@ -29,6 +59,22 @@ test("central password policy accepts 8 to 64 characters", () => {
   assert.equal(passwordSchema.safeParse("12345678").success, true);
   assert.equal(passwordSchema.safeParse("x".repeat(64)).success, true);
   assert.equal(passwordSchema.safeParse("x".repeat(65)).success, false);
+});
+
+test("storefront gallery assets remain public and protected from cleanup", () => {
+  const covers = readFileSync("src/lib/server/covers.ts", "utf8");
+  assert.match(covers, /"storefront\.cover_images": url/);
+  assert.match(covers, /"storefront\.cover_images": row\.url/);
+  assert.match(covers, /business_catalog_items/);
+});
+
+test("initial catalog fields explain the expected input", () => {
+  const editor = readFileSync("src/components/admin/InitialCatalogEditor.tsx", "utf8");
+  assert.match(editor, /Sunduğunuz bir iş için Hizmet/);
+  assert.match(editor, /Benzer kayıtları gruplandıran/);
+  assert.match(editor, /Fiyatın neyin karşılığı olduğunu/);
+  assert.match(editor, /KDV dahil satış fiyatını/);
+  assert.match(editor, /En az 10, en fazla 1\.200 karakter/);
 });
 
 test("homepage partner strip includes active businesses without requiring a logo", () => {

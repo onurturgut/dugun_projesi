@@ -6394,7 +6394,7 @@ html[data-admin-theme="dark"] {
 .partner-wizard-heading h1 { margin: 7px 0; font-size: clamp(32px, 4vw, 48px); }
 .partner-wizard-heading p { margin: 0; color: var(--admin-muted); }
 .partner-wizard-heading > span { flex: none; padding: 9px 12px; border: 1px solid var(--admin-border); border-radius: 999px; color: var(--admin-muted); font-size: 11px; font-weight: 800; }
-.partner-wizard-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.partner-wizard-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .partner-wizard-steps button { display: grid; min-height: 84px; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 10px; padding: 13px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface); color: var(--admin-muted); text-align: left; }
 .partner-wizard-steps button > span { display: grid; width: 34px; height: 34px; grid-row: 1 / 3; place-items: center; border-radius: 10px; background: var(--admin-raised); }
 .partner-wizard-steps button small { font-size: 9px; letter-spacing: .12em; }
@@ -6425,6 +6425,36 @@ html[data-admin-theme="dark"] {
 .partner-password-help { grid-column: 1 / -1; margin: -8px 0 0; color: var(--admin-muted); font-size: 11px; line-height: 1.55; }
 .partner-role-note { display: flex; max-width: 820px; align-items: flex-start; gap: 12px; margin-top: 24px; padding: 15px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-raised); }
 .partner-role-note p { margin: 4px 0 0; color: var(--admin-muted); font-size: 11px; }
+.partner-role-note label { display: flex; align-items: center; gap: 7px; color: var(--admin-text); font-size: 11px; font-weight: 700; }
+.partner-role-note:has(label) { flex-wrap: wrap; gap: 12px 20px; }
+.city-multi-select { max-width: 820px; margin: 28px 0 0; padding: 20px; border: 1px solid var(--admin-border); border-radius: 14px; }
+.city-multi-select legend { padding: 0 8px; font-size: 12px; font-weight: 800; }
+.city-multi-select legend small { margin-left: 8px; color: var(--admin-muted); }
+.city-selected { display: flex; min-height: 34px; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.city-selected button { display: flex; min-height: 32px; align-items: center; gap: 5px; padding: 5px 9px; border: 0; border-radius: 99px; background: var(--admin-accent-soft); color: var(--admin-accent); font-size: 11px; font-weight: 800; }
+.city-selected > span { color: var(--admin-muted); font-size: 11px; }
+.city-search { display: flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-surface); }
+.city-search input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--admin-text); }
+.city-options { display: grid; max-height: 210px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; overflow: auto; }
+.city-options button { min-height: 40px; padding: 7px; border: 1px solid var(--admin-border); border-radius: 8px; background: var(--admin-surface); color: var(--admin-text); font-size: 10px; }
+.city-options button[aria-pressed="true"] { border-color: var(--admin-accent); background: var(--admin-accent-soft); color: var(--admin-accent); font-weight: 800; }
+.onboarding-gallery { max-width: 820px; margin-top: 28px; }
+.onboarding-gallery > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.onboarding-gallery > header span { color: var(--admin-muted); font-size: 11px; }
+.onboarding-gallery > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.onboarding-gallery article { overflow: hidden; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-raised); }
+.onboarding-gallery article img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.onboarding-gallery article button { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: var(--admin-danger); font-size: 10px; font-weight: 800; }
+.initial-catalog-editor { max-width: 900px; margin-top: 28px; }
+.initial-catalog-editor > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.initial-catalog-editor > header > div { display: flex; align-items: center; gap: 10px; }
+.initial-catalog-editor > header span { display: grid; }
+.initial-catalog-editor > header small { color: var(--admin-muted); }
+.initial-catalog-editor > article { margin-top: 14px; padding: 18px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-raised); }
+.initial-catalog-editor .partner-wizard-fields { margin-top: 16px; }
+.catalog-field-help { display: block; color: var(--admin-muted); font-size: 10px; font-weight: 500; line-height: 1.5; }
+.initial-catalog-title { display: flex; align-items: center; justify-content: space-between; }
+.initial-catalog-title button { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-surface); color: var(--admin-danger); }
 .partner-logo-stage { display: grid; max-width: 760px; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 30px; margin-top: 36px; padding: 28px; border: 1px dashed var(--admin-border); border-radius: 16px; background: var(--admin-raised); }
 .partner-logo-stage p { color: var(--admin-muted); font-size: 12px; line-height: 1.6; }
 .partner-review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }
@@ -6445,6 +6475,8 @@ html[data-admin-theme="dark"] {
   .partner-wizard-progress { display: block; }
   .partner-wizard-heading { align-items: flex-start; }
   .partner-wizard-fields, .partner-review-grid { grid-template-columns: 1fr; }
+  .city-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .onboarding-gallery > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .partner-wizard-fields > :last-child:nth-child(odd), .partner-review-grid article:first-child { grid-column: auto; grid-row: auto; }
   .partner-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

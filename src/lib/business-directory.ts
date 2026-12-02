@@ -71,6 +71,8 @@ export const businessStorefrontInput = z
         "Harita bağlantısı HTTPS olmalı.",
       )
       .default(""),
+    latitude: z.number().min(-90).max(90).nullable().default(null),
+    longitude: z.number().min(-180).max(180).nullable().default(null),
     show_phone: z.boolean(),
     show_address: z.boolean(),
   })
@@ -204,6 +206,8 @@ export function defaultStorefront(
     whatsapp_phone: "",
     public_address: "",
     map_url: "",
+    latitude: null,
+    longitude: null,
     show_phone: false,
     show_address: false,
   };

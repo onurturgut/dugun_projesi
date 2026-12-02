@@ -57,6 +57,8 @@ export function StorefrontSettingsPanel() {
         whatsapp_phone: form.whatsapp_phone,
         public_address: form.public_address,
         map_url: form.map_url,
+        latitude: form.latitude,
+        longitude: form.longitude,
         show_phone: form.show_phone,
         show_address: form.show_address,
       };

@@ -34,6 +34,8 @@ export interface BusinessStorefront {
   whatsapp_phone: string;
   public_address: string;
   map_url: string;
+  latitude: number | null;
+  longitude: number | null;
   show_phone: boolean;
   show_address: boolean;
   published_at?: string | null;
