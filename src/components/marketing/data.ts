@@ -1,13 +1,11 @@
 import { cardPresets } from "@/lib/design";
 
 export const navigation = [
-  { href: "/urunlerimiz", label: "Ürünlerimiz" },
+  { href: "/urunlerimiz", label: "Ürünler" },
   { href: "/nasil-calisir", label: "Nasıl çalışır?" },
-  { href: "/ozellikler", label: "Özellikler" },
-  { href: "/isletmeler", label: "İşletmeler" },
+  { href: "/isletmeler", label: "İşletmeleri Keşfet" },
   { href: "/paketler", label: "Paketler" },
-  { href: "/kullanim-alanlari", label: "Kullanım alanları" },
-  { href: "/isletmeler-icin", label: "İşletmeler için" },
+  { href: "/isletmeler-icin", label: "İşletmeler İçin" },
 ] as const;
 
 export const features = [

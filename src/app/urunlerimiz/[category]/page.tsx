@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import {
   ProductsCatalog,
-  type ProductCategory,
 } from "@/components/marketing/ProductsCatalog";
+import type { ProductCategory } from "@/lib/product-collections";
 
 const categories: ProductCategory[] = [
   "tum-urunler",

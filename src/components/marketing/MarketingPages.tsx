@@ -133,16 +133,16 @@ export async function HomePage() {
             Binlerce anı.
           </h1>
           <p className={styles.lead}>
-            En özel gününüzü sevdiklerinizin gözünden yeniden keşfedin. Size özel
-            QR kodlar, etkileyici karşılama ekranları ve tüm anılarınızı bir araya
-            getiren dijital albümler.
+            QR kodla misafir fotoğraf ve videolarını toplayın, dijital
+            davetiyenizi paylaşın ve anılarınızı size özel albümde biriktirin.
+            Dilerseniz doğrulanmış organizasyon işletmelerini de keşfedin.
           </p>
           <div className={styles.heroActions}>
             <Link href="/auth" className={styles.primary}>
-              Hemen Başla <ArrowRight size={17} />
+              Etkinliğim İçin Başla <ArrowRight size={17} />
             </Link>
-            <Link href="#deneyim" className={styles.ghost}>
-              Deneyimi Keşfet
+            <Link href="/isletmeler-icin" className={styles.ghost}>
+              İşletmem İçin İncele
             </Link>
           </div>
           <div className={styles.perks}>
@@ -162,6 +162,29 @@ export async function HomePage() {
         </div>
       </section>
       <HomePartnerStrip />
+      <section className={`${styles.section} ${styles.audienceSection}`}>
+        <SectionHeading
+          eyebrow="SİZE UYGUN SHINEQR"
+          title="Etkinliğiniz veya işletmeniz için doğru yerden başlayın."
+          text="ShineQR, organizasyon sahipleri ile hizmet veren işletmelere farklı ve amaca uygun çalışma alanları sunar."
+        />
+        <div className={styles.audienceGrid}>
+          <article>
+            <span><Heart /></span>
+            <p className={styles.eyebrow}>ETKİNLİK SAHİPLERİ</p>
+            <h3>Anılarınızı tek deneyimde birleştirin.</h3>
+            <p>QR kartları, dijital davetiye, misafir yüklemeleri, özel albüm ve profesyonel çekim seçeneklerini birlikte kullanın.</p>
+            <Link href="/urunlerimiz">Ürünleri keşfet <ArrowRight size={16} /></Link>
+          </article>
+          <article>
+            <span><Building2 /></span>
+            <p className={styles.eyebrow}>İŞLETMELER</p>
+            <h3>Dijital mağazanızdan operasyonunuza kadar yönetin.</h3>
+            <p>Hizmet kataloğunuzu yayınlayın, talepleri CRM’de takip edin; organizasyon, cari hesap ve finans süreçlerinizi tek panelde yönetin.</p>
+            <Link href="/isletmeler-icin">İşletme çözümlerini incele <ArrowRight size={16} /></Link>
+          </article>
+        </div>
+      </section>
       <section id="deneyim" className={`${styles.section} ${styles.launchSection}`}>
         <SectionHeading
           eyebrow="ÜÇ ADIMDA SHINEQR"
@@ -626,8 +649,8 @@ export function BusinessPage() {
     <MarketingShell>
       <PageHero
         eyebrow="İŞLETMELER İÇİN"
-        title="Müşterilerinize yeni bir deneyim sunun"
-        description="Organizasyon firmaları, fotoğrafçılar ve etkinlik ekipleri için markanıza uyum sağlayan dijital anı çözümü."
+        title="Dijital mağazanızdan müşteri yönetimine kadar tek platform"
+        description="Hizmetlerinizi yayınlayın, talepleri takip edin ve organizasyon operasyonlarınızı ShineQR işletme panelinde yönetin."
         hideVisual
       />
       <section className={styles.section}>
@@ -635,29 +658,29 @@ export function BusinessPage() {
           <div>
             <SectionHeading
               eyebrow="PARTNER PANELİ"
-              title="Tüm etkinlikleri tek yerde yönetin."
+              title="İşletmenizi dijitalde görünür ve yönetilebilir hale getirin."
             />
             <div className={styles.checkList}>
               {[
                 [
                   Building2,
-                  "Etkinlik oluşturma",
-                  "Müşteriniz için tarih, erişim ve görünüm ayarlarını yönetin.",
+                  "Dijital mağaza",
+                  "Profilinizi, hizmet şehirlerinizi, galerinizi ve iletişim kanallarınızı yayınlayın.",
                 ],
                 [
                   Users,
-                  "Müşteri hesabı",
-                  "Organizasyon sahibine kontrollü albüm erişimi oluşturun.",
+                  "Ürün ve hizmet kataloğu",
+                  "Hizmetlerinizi, ürünlerinizi ve paketlerinizi açıklamalarıyla sergileyin.",
                 ],
                 [
                   Sparkles,
-                  "Markanıza özel tasarımlar",
-                  "Desteklenen temaları ve QR kartlarını müşterinize göre uyarlayın.",
+                  "CRM ve teklif takibi",
+                  "Müşteri taleplerini, görüşmeleri ve teklif adımlarını işletmenize bağlı takip edin.",
                 ],
                 [
                   LayoutDashboard,
-                  "Merkezi panel",
-                  "Organizasyonları, yüklemeleri ve arşivi tek panelden takip edin.",
+                  "Operasyon ve finans",
+                  "Organizasyonları, ekip akışını, cari hesapları ve finans görünümünü tek panelde izleyin.",
                 ],
               ].map(([Icon, t, d]) => (
                 <div key={String(t)}>
@@ -677,19 +700,18 @@ export function BusinessPage() {
       </section>
       <section className={`${styles.section} ${styles.roleEditorial}`}>
         <div className={styles.roleLead}>
-          <p className={styles.eyebrow}>FOTOĞRAFÇI ÇALIŞMA ALANI</p>
-          <h2>Profesyonel çekimler için ayrı ve anlaşılır bir akış.</h2>
+          <p className={styles.eyebrow}>TALEPTEN ORGANİZASYONA</p>
+          <h2>Müşteri yolculuğunu parçalı araçlar yerine tek akışta yönetin.</h2>
           <p>
-            Fotoğrafçı rolü; organizasyon erişimini, profesyonel çekimlerin
-            düzenlenmesini ve albüm teslim sürecini müşteri alanından ayıracak
-            şekilde planlanır.
+            Dijital mağazanızdan gelen talebi CRM kaydına, onaylanan teklifi
+            organizasyon ve cari hesap sürecine dönüştürün.
           </p>
         </div>
         <div className={styles.roleSteps}>
           {[
-            ["01", "Organizasyona bağlan", "Yetkili olduğunuz organizasyonları tek çalışma alanında görün."],
-            ["02", "Çekimleri düzenle", "Profesyonel içerikleri misafir yüklemelerinden ayrı bir akışta yönetin."],
-            ["03", "Teslimi hazırlayın", "Müşteriye açılacak albüm kapsamını kontrollü biçimde hazırlayın."],
+            ["01", "Mağazanızı yayınlayın", "Profil, galeri, hizmet bölgeleri ve kataloğunuzla dijital vitrininizi oluşturun."],
+            ["02", "Talep ve teklifi yönetin", "Müşteri iletişimini, notları ve teklif adımlarını CRM akışında takip edin."],
+            ["03", "Operasyonu tamamlayın", "Onaylanan işi organizasyona dönüştürün; teslimat ve finans durumunu izleyin."],
           ].map(([number, title, text]) => (
             <article className={styles.roleStep} key={number}>
               <span>{number}</span>

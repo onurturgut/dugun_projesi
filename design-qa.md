@@ -1,4 +1,4 @@
-# Botanical 3D Presentation QA
+﻿# Botanical 3D Presentation QA
 
 ## Evidence
 
@@ -294,6 +294,41 @@ final result: blocked
 
 ---
 
+# Ürün Kataloğu ve Standart Detay Sayfası QA — 2026-12-02
+
+**Evidence**
+
+- Source card reference: `C:\Users\onurt\Downloads\Zarif Düğün Davetiyesi Koleksiyonu (1).png`.
+- Source detail reference: `C:\Users\onurt\Downloads\Bordo Zarafet_ Velvet Flow Davetiyesi.png`.
+- Implementation: `/urunlerimiz`, category routes, and `/urunlerimiz/[category]/[product]`.
+- Intended states: desktop and mobile product grids; product detail default, favorite, and color-selection states.
+- Implementation screenshot: unavailable because the in-app browser returned `The browser access host is unavailable`.
+
+**Required fidelity surfaces**
+
+- Fonts and typography: existing ShineQR display and sans tokens are used; rendered wrapping remains unverified.
+- Spacing and layout rhythm: premium four-column cards, detail gallery/summary, standard content cards, and responsive breakpoints are implemented; same-viewport comparison is blocked.
+- Colors and visual tokens: site-compatible wine, ivory, paper, and ink palette replaces reference-only colors.
+- Image quality and asset fidelity: existing approved product imagery is used; no placeholder product images were introduced.
+- Copy and content: catalog-owned names/descriptions are preserved; invented ratings, prices, discounts, testimonials, and usage counts were intentionally omitted.
+
+**Findings**
+
+- [P1] Browser-rendered source comparison and interaction inspection are unavailable.
+  Fix: capture the digital invitation grid, loading grid, and a representative detail page at desktop and 390 px mobile widths; inspect favorite and color-selection states and the console.
+- [P3] Repeated thumbnails use the available primary product image until distinct gallery assets are approved for each catalog item.
+
+**Verification**
+
+- `yarn typecheck`: passed.
+- `yarn lint`: passed.
+- `yarn build`: passed; `/urunlerimiz/[category]/[product]` compiled as a dynamic route.
+- Console and browser interaction checks: blocked by unavailable browser access host.
+
+final result: blocked
+
+---
+
 # İşletme vitrini referans eşleştirmesi — 2026-11-28
 
 ## Evidence
@@ -397,3 +432,57 @@ final result: blocked
 - Browser capture remains blocked because no browser or app surface is available to the computer-use runtime in this session.
 
 final result: blocked
+
+---
+
+# Anasayfa İş Ortakları Bölümü QA — 2026-12-02
+
+**Comparison target**
+
+- Source visual truth: `C:\Users\onurt\Downloads\ShineQR Ä°ÅŸ OrtaklarÄ± Galerisi.png`
+- Supporting asset: `C:\Users\onurt\Downloads\1.png`
+- Implementation: homepage `/`, `HomePartnerStrip`
+- Intended viewport/state: desktop, loaded partner API response
+- Source pixels: 2176 Ã— 720; implementation pixels/CSS size/density: unavailable because the in-app browser host could not be opened
+
+**Findings**
+
+- [P1] Browser-rendered comparison is unavailable.
+  Location: homepage partner section.
+  Evidence: the local Next.js server is running at port 3000, but the browser tool returned `The browser access host is unavailable` before a screenshot could be captured.
+  Impact: typography, final spacing, animation crop, mobile wrapping, and asset treatment could not be visually compared against the reference.
+  Fix: open the existing local server in an available browser surface, capture the loaded section at desktop and mobile widths, then compare those captures with the source image.
+
+**Required fidelity surfaces**
+
+- Fonts and typography: implemented with the existing display and sans tokens; browser comparison blocked.
+- Spacing and layout rhythm: responsive CSS implemented for desktop and mobile; browser comparison blocked.
+- Colors and visual tokens: dark navy, warm gold, and ivory treatment implemented; browser comparison blocked.
+- Image quality and asset fidelity: supplied couple silhouette is used as a real image asset; final rendered filtering and crop could not be inspected.
+- Copy/content: section heading and subtitle match the supplied reference; partner names continue to come from `/api/partners` rather than invented content.
+
+**Comparison history**
+
+- Initial pass: blocked before capture because no browser surface was available. No visual iteration was possible.
+
+**Verification evidence**
+
+- `yarn typecheck`: passed.
+- `yarn lint`: passed.
+- `yarn build`: passed; homepage compiled as a dynamic route.
+- Primary interactions tested: not browser-tested; marquee pause and reduced-motion behavior are implemented in CSS.
+- Console errors checked: blocked with browser access.
+
+**Implementation checklist**
+
+- Capture the partner section at the reference desktop aspect ratio.
+- Check a mobile viewport at 390 px width.
+- Confirm partner loading, populated, and empty states.
+- Inspect console output and animation/reduced-motion behavior.
+
+**Follow-up polish**
+
+- Rebalance the decorative silhouette opacity or marquee speed only if the rendered comparison shows drift.
+
+final result: blocked
+

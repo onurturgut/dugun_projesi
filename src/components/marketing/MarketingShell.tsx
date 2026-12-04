@@ -46,7 +46,12 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
           <p>Birlikte yaşanan anların dijital hatırası.</p>
         </div>
         <div className={styles.footerLinks}>
+          <Link href="/urunlerimiz">Ürünler</Link>
           <Link href="/nasil-calisir">Nasıl çalışır?</Link>
+          <Link href="/ozellikler">Özellikler</Link>
+          <Link href="/kullanim-alanlari">Kullanım alanları</Link>
+          <Link href="/isletmeler">İşletmeleri keşfet</Link>
+          <Link href="/isletmeler-icin">İşletmeler için</Link>
           <Link href="/sss">Sık sorulan sorular</Link>
           <Link href="/iletisim">İletişim</Link>
           <Link href="/hukuki/kvkk-aydinlatma">KVKK</Link>

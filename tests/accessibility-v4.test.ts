@@ -45,6 +45,20 @@ test("homepage creative experience keeps the visual-free hero and partner names"
   assert.doesNotMatch(navigation, /\/temalar/);
 });
 
+test("public marketing content exposes both customer journeys without unsupported social proof", () => {
+  const home = readFileSync("src/components/marketing/MarketingPages.tsx", "utf8");
+  const navigation = readFileSync("src/components/marketing/data.ts", "utf8");
+  const businesses = readFileSync("src/components/business/BusinessDirectory.tsx", "utf8");
+  const catalog = readFileSync("src/components/marketing/ProductsCatalog.tsx", "utf8");
+
+  assert.match(home, /ETKİNLİK SAHİPLERİ/);
+  assert.match(home, /İŞLETMELER/);
+  assert.match(home, /CRM ve teklif takibi/);
+  assert.match(navigation, /İşletmeleri Keşfet/);
+  assert.doesNotMatch(businesses, /4[,.]9|128 değerlendirme|favori/i);
+  assert.doesNotMatch(catalog, /30 GB|50 GB|100 GB|12 Ay Dijital Saklama/);
+});
+
 test("visual QA auth bypass is closed unless both explicit gates match", () => {
   assert.equal(allowsVisualQaBypass(undefined, null), false);
   assert.equal(allowsVisualQaBypass("1", null), false);
