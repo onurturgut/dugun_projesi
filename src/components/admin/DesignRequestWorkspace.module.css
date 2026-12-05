@@ -47,7 +47,7 @@
   grid-template-columns: repeat(4, 1fr);
   border: 1px solid var(--line);
   border-radius: 18px;
-  background: #fff;
+  background: #ffffff;
   overflow: hidden;
 }
 .steps button {
@@ -62,7 +62,7 @@
 }
 .steps button[aria-current="step"] {
   background: #241e1a;
-  color: #fff;
+  color: #ffffff;
 }
 .steps button span {
   display: grid;
@@ -85,7 +85,7 @@
 .context div {
   display: grid;
   gap: 4px;
-  background: #fff;
+  background: #ffffff;
   padding: 16px;
 }
 .context span {
@@ -95,7 +95,7 @@
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: #fff;
+  background: #ffffff;
 }
 .summaryPanel > header {
   display: flex;
@@ -128,7 +128,7 @@
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 15px;
-  background: #fffdf9;
+  background: #ffffff;
 }
 .summaryCardHead {
   display: flex;
@@ -186,7 +186,7 @@
   padding: 11px 13px;
   border: 1px solid #9b723e;
   border-radius: 10px;
-  background: #fff;
+  background: #ffffff;
   color: inherit;
   font-weight: 750;
 }
@@ -197,7 +197,7 @@
 }
 .panel,
 .aside {
-  background: #fff;
+  background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 20px;
   padding: 24px;
@@ -225,7 +225,7 @@
   border-radius: 9px;
 }
 .segment button[aria-pressed="true"] {
-  background: #fff;
+  background: #ffffff;
   box-shadow: 0 2px 10px #39280f18;
 }
 .segment button:disabled {
@@ -251,7 +251,7 @@
   padding: 9px;
   border: 1px solid var(--line);
   border-radius: 11px;
-  background: #fff;
+  background: #ffffff;
   color: var(--muted);
   font-weight: 700;
 }
@@ -298,7 +298,7 @@
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: #ffffff;
   text-align: left;
 }
 .variantGrid button[aria-pressed="true"] {
@@ -338,7 +338,7 @@
   padding: 17px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: #ffffff;
   text-align: left;
 }
 .productGrid button[aria-pressed="true"] {
@@ -364,7 +364,7 @@
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 9px;
-  background: #fff;
+  background: #ffffff;
 }
 .catalog > button[aria-pressed="true"] {
   border: 2px solid #9b723e;
@@ -429,7 +429,7 @@
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: #faf7f2;
+  background: #f8f7f4;
 }
 .qrFieldMap header > span {
   color: #99703d;
@@ -477,10 +477,10 @@
   width: 20px;
   height: 20px;
   place-items: center;
-  border: 1.5px solid #fff;
+  border: 1.5px solid #ffffff;
   border-radius: 50%;
   background: #8c5e27;
-  color: #fff;
+  color: #ffffff;
   font-size: 9px;
   font-weight: 800;
   box-shadow: 0 2px 6px #0004;
@@ -557,7 +557,7 @@
   font-weight: 750;
 }
 .qrFaceSwitch button[aria-pressed="true"] {
-  background: #fff;
+  background: #ffffff;
   color: var(--ink);
   box-shadow: 0 3px 10px #39280f18;
 }
@@ -581,7 +581,7 @@
   gap: 9px;
   padding: 8px;
   border-radius: 9px;
-  background: #fff;
+  background: #ffffff;
 }
 .qrMapLegend b,
 .fieldGuideLabel > b {
@@ -637,7 +637,7 @@
   border: 1px solid #d9cfc5;
   border-radius: 10px;
   padding: 12px;
-  background: #fff;
+  background: #ffffff;
   color: inherit;
 }
 .customGrid textarea,
@@ -727,7 +727,7 @@
   border: 1px solid #9b723e;
   border-radius: 11px;
   padding: 12px 16px;
-  background: #fff;
+  background: #ffffff;
   color: inherit;
   font-weight: 750;
   text-decoration: none;
@@ -746,7 +746,7 @@
 .approvalMessage textarea { min-height:72px; resize:vertical; border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit; font-weight:500; }
 .actions button:last-child {
   background: #916632;
-  color: #fff;
+  color: #ffffff;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -756,7 +756,7 @@
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 20px;
-  background: #fff;
+  background: #ffffff;
 }
 .printProduction > header {
   display: flex;
@@ -804,7 +804,7 @@
   padding: 11px 12px;
   border: 1px solid #d9cfc5;
   border-radius: 10px;
-  background: #fff;
+  background: #ffffff;
   color: inherit;
 }
 .printForm input[readonly] {
@@ -833,7 +833,7 @@
   border: 1px solid #916632;
   border-radius: 11px;
   background: #916632;
-  color: #fff;
+  color: #ffffff;
   font-weight: 800;
 }
 .printForm > button:disabled {
@@ -858,7 +858,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fffdf9;
+  background: #ffffff;
 }
 .printFiles article > div {
   display: grid;

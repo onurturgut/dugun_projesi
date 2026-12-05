@@ -95,3 +95,35 @@ test("V4 application surfaces consume the central font tokens", () => {
     );
   }
 });
+
+test("business detail reveals the lead form on demand and uses branded local icons", () => {
+  const detail = readFileSync(
+    "src/components/business/BusinessDetail.tsx",
+    "utf8",
+  );
+  const css = readFileSync(
+    "src/components/business/business.module.css",
+    "utf8",
+  );
+
+  assert.match(detail, /const \[showLeadForm, setShowLeadForm\] = useState\(false\)/);
+  assert.match(detail, /aria-expanded=\{showLeadForm\}/);
+  assert.match(detail, /aria-controls="teklif-formu"/);
+  assert.match(detail, /showLeadForm \? <div id="teklif-formu"/);
+  assert.match(detail, /<SiGoogleforms size=\{19\} \/> Talep/);
+  for (const icon of [
+    "whatsapp",
+    "phone",
+    "directions",
+    "instagram",
+    "tiktok",
+    "facebook",
+    "website",
+  ]) {
+    assert.match(detail, new RegExp(`/business-ui/${icon}\\.svg`));
+    assert.ok(readFileSync(`public/business-ui/${icon}.svg`, "utf8").includes("<svg"));
+  }
+  assert.match(css, /\.quickActions \.requestAction/);
+  assert.match(css, /\.socialLinks \.instagram/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+});

@@ -5,26 +5,34 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
+  CalendarDays,
   ChevronDown,
+  Clock3,
+  FileCheck2,
   Grid2X2,
   ImageIcon,
   Layers3,
+  LockKeyhole,
   Mail,
-  Menu,
+  MapPin,
+  MonitorSmartphone,
   Package,
+  Palette,
   Play,
+  Printer,
   QrCode,
-  ShieldCheck,
   Smartphone,
+  Type,
   UploadCloud,
-  UserRound,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import {
   catalogs,
   productSlug,
   type ProductCategory,
 } from "@/lib/product-collections";
 import styles from "./products-catalog.module.css";
+import { UnifiedHeader } from "./UnifiedHeader";
 
 const categories = [
   [Grid2X2, "Tümü", "/urunlerimiz/tum-urunler", "tum-urunler"],
@@ -36,15 +44,27 @@ const categories = [
   [Package, "Paketler", "/urunlerimiz/paketler", "paketler"],
 ] as const;
 
+const heroContent = {
+  "tum-urunler": { eyebrow: "SHINEQR KOLEKSİYONLARI", title: "Tek konsept, bütün bir davet deneyimi.", description: "Wedding ekranından fiziksel davetiyeye kadar tüm parçaları aynı tasarım dili içinde keşfedin.", visualLabel: "Tüm koleksiyon", primary: "Koleksiyonları keşfet", features: [[Palette, "Tek tasarım dili"], [MonitorSmartphone, "Dijital deneyim"], [Printer, "Fiziksel ürünler"], [Package, "Tam koleksiyon"]] },
+  "wedding-ekranlari": { eyebrow: "MİSAFİR ANI DENEYİMİ", title: "Anıları tek bir Wedding ekranında toplayın.", description: "Misafirler fotoğraf, video ve mesajlarını telefondan kolayca yüklesin; düğününüzün tüm anıları size özel alanda biriksin.", visualLabel: "Wedding ekranı", primary: "Wedding tasarımlarını keşfet", features: [[UploadCloud, "Fotoğraf ve video"], [ImageIcon, "Özel galeri"], [LockKeyhole, "Kontrollü erişim"], [Smartphone, "Mobil uyum"]] },
+  "dijital-davetiyeler": { eyebrow: "PAYLAŞILABİLİR DAVET", title: "Davetiniz, herkesin telefonunda.", description: "İsim, tarih, mekan ve davet metnini koleksiyonunuza uygun mobil bir deneyimle sunun.", visualLabel: "Dijital davetiye", primary: "Dijital davetiyeleri keşfet", features: [[CalendarDays, "Tarih ve program"], [MapPin, "Konum bilgisi"], [Clock3, "Geri sayım"], [Mail, "Tek linkle paylaşım"]] },
+  "loading-ekranlari": { eyebrow: "İLK KARŞILAMA", title: "Wedding deneyimi daha açılırken başlasın.", description: "İsim, tarih ve koleksiyon atmosferini taşıyan loading ekranıyla misafirlerinizi ilk saniyeden karşılayın.", visualLabel: "Loading page", primary: "Loading tasarımlarını keşfet", features: [[Layers3, "Akıcı geçiş"], [Type, "İsim ve tarih"], [Palette, "Koleksiyon uyumu"], [Smartphone, "Mobil öncelikli"]] },
+  "qr-kod-tasarimlari": { eyebrow: "FİZİKSEL QR KOLEKSİYONU", title: "Masa kartından karşılama tabelasına.", description: "Wedding ekranınıza yönlendiren yatay ve dikey mini QR kartlarını, karşılama tabelasıyla aynı konseptte sunun.", visualLabel: "QR ürünleri", primary: "QR tasarımlarını keşfet", features: [[QrCode, "Yatay mini QR"], [QrCode, "Dikey mini QR"], [MonitorSmartphone, "Karşılama tabelası"], [Printer, "Baskıya uygun"]] },
+  "fiziksel-davetiyeler": { eyebrow: "BASKILI DAVETİYE", title: "Davetinizin ilk dokunuşu.", description: "Davetiye ve zarf tasarımını, koleksiyonun dijital parçalarıyla aynı görsel kimlik içinde tamamlayın.", visualLabel: "Fiziksel davetiye", primary: "Davetiyeleri keşfet", features: [[Printer, "Baskı seçenekleri"], [FileCheck2, "Onay akışı"], [Type, "Kişisel metin"], [Mail, "Davetiye ve zarf"]] },
+  paketler: { eyebrow: "TAM SHINEQR DENEYİMİ", title: "Koleksiyonun tüm parçaları bir arada.", description: "Wedding, loading, dijital ve fiziksel davetiye ile QR ürünlerini sunum görseli üzerinden birlikte inceleyin.", visualLabel: "Paket sunumu", primary: "Paketleri keşfet", features: [[MonitorSmartphone, "Wedding"], [Mail, "Dijital davetiye"], [QrCode, "QR ürünleri"], [Package, "Fiziksel davetiye"]] },
+} satisfies Record<ProductCategory, { eyebrow: string; title: string; description: string; visualLabel: string; primary: string; features: readonly (readonly [typeof Smartphone, string])[] }>;
+
 export function ProductsCatalog({ category = "wedding-ekranlari" }: { category?: ProductCategory }) {
   const catalog = catalogs[category];
   const styleOptions = useMemo(() => [...new Set(catalog.items.map((item) => item.style))], [catalog.items]);
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const filteredThemes = useMemo(
     () => selectedStyles.length ? catalog.items.filter((item) => selectedStyles.includes(item.style)) : catalog.items,
     [catalog.items, selectedStyles],
   );
+  const hero = heroContent[category];
+  const featured = catalog.items[0];
+  const heroPreviews = catalog.items.slice(1, 3);
 
   function toggleStyle(style: string) {
     setSelectedStyles((current) => current.includes(style) ? current.filter((item) => item !== style) : [...current, style]);
@@ -52,46 +72,32 @@ export function ProductsCatalog({ category = "wedding-ekranlari" }: { category?:
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/" aria-label="ShineQR ana sayfa">
-          <Image src="/brand/shineqr-lockup.png" alt="ShineQR" width={186} height={64} priority />
-        </Link>
-        <nav className={styles.nav} aria-label="Ana menü">
-          <Link className={styles.activeNav} href="/urunlerimiz">Ürünler <ChevronDown size={15} /></Link>
-          <Link href="/nasil-calisir">Nasıl Çalışır?</Link>
-          <Link href="/isletmeler">İşletmeleri Keşfet</Link>
-          <Link href="/paketler">Paketler</Link>
-          <Link href="/isletmeler-icin">İşletmeler İçin</Link>
-        </nav>
-        <div className={styles.headerActions} aria-label="Hızlı işlemler">
-          <Link href="/auth" aria-label="Giriş yap"><UserRound /></Link>
-          <button className={styles.menuButton} type="button" onClick={() => setMobileMenuOpen((open) => !open)} aria-expanded={mobileMenuOpen} aria-label="Menüyü aç"><Menu /></button>
-        </div>
-        {mobileMenuOpen && <nav className={styles.mobileNav} aria-label="Mobil menü">
-          <Link href="/urunlerimiz">Ürünler</Link><Link href="/nasil-calisir">Nasıl Çalışır?</Link><Link href="/isletmeler">İşletmeleri Keşfet</Link><Link href="/paketler">Paketler</Link><Link href="/isletmeler-icin">İşletmeler İçin</Link>
-        </nav>}
-      </header>
+      <UnifiedHeader />
 
       <main>
         <div className={styles.breadcrumb}><Link href="/">Anasayfa</Link><span>/</span><strong>Ürünlerimiz</strong></div>
-        <section className={styles.hero}>
+        <section className={styles.hero} style={{ "--hero-accent": featured?.accent || "#8c6526" } as CSSProperties}>
           <div className={styles.heroCopy}>
-            <p className={styles.eyebrow}>Dijital anı deneyimi</p>
-            <h1>{catalog.label}</h1>
-            <p>{catalog.description}</p>
+            <p className={styles.eyebrow}>{hero.eyebrow}</p>
+            <h1>{hero.title}</h1>
+            <p>{hero.description}</p>
             <div className={styles.benefits}>
-              <span><UploadCloud />Fotoğraf &amp;<br />Video Yükleme</span>
-              <span><ImageIcon />Özel Galeri<br />ve Albüm</span>
-              <span><ShieldCheck />Güvenli ve<br />Kontrollü Erişim</span>
-              <span><Layers3 />Tek Koleksiyon<br />Tutarlı Tasarım</span>
+              {hero.features.map(([Icon, label]) => <span key={label}><Icon />{label}</span>)}
             </div>
             <div className={styles.heroActions}>
-              <a className={styles.primaryButton} href="#tasarimlar">Tüm Tasarımları Keşfet <ArrowRight /></a>
+              <a className={styles.primaryButton} href="#tasarimlar">{hero.primary} <ArrowRight /></a>
               <Link className={styles.secondaryButton} href="/nasil-calisir"><Play />Nasıl Çalışır?</Link>
             </div>
           </div>
           <div className={styles.heroVisual}>
-            <Image src="/marketing/shineqr-products-hero.png" alt="ShineQR QR kod, fotoğraf yükleme, loading ekranı ve dijital davetiye ürünleri" fill priority sizes="(max-width: 850px) 100vw, 58vw" />
+            <div className={styles.heroGlow} />
+            {featured && <Link className={styles.featuredPreview} href={`/urunlerimiz/${category}/${productSlug(featured.name)}`}>
+              <span className={styles.visualLabel}>{hero.visualLabel}</span>
+              <Image src={featured.image} alt={`${featured.name} ${catalog.label} önizlemesi`} fill priority sizes="(max-width: 850px) 72vw, 34vw" />
+              <div><small>ÖNE ÇIKAN KOLEKSİYON</small><strong>{featured.name}</strong><span>Detayları incele <ArrowRight /></span></div>
+            </Link>}
+            <div className={styles.previewStack}>{heroPreviews.map((preview) => <Link href={`/urunlerimiz/${category}/${productSlug(preview.name)}`} key={preview.name}><Image src={preview.image} alt={`${preview.name} önizlemesi`} fill sizes="150px" /><span>{preview.name}</span></Link>)}</div>
+            <p className={styles.collectionCount}><strong>{catalog.items.length}</strong><span>tasarım<br />bu kategoride</span></p>
           </div>
         </section>
 

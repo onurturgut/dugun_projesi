@@ -3,10 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Building2, Camera, ChevronLeft, ChevronRight, Clock3, Expand, Home, MapPin, MessageCircle, Navigation, Phone, X } from "lucide-react";
-import { AiFillTikTok } from "react-icons/ai";
-import { RiInstagramFill } from "react-icons/ri";
-import { FaFacebook } from "react-icons/fa";
-import { CgWebsite } from "react-icons/cg";
+import { SiGoogleforms } from "react-icons/si";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -24,6 +21,7 @@ export function BusinessDetail({ slug }: { slug: string }) {
   const [category, setCategory] = useState("Tümü");
   const [selectedProduct, setSelectedProduct] = useState<PublicCatalogItem | null>(null);
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
+  const [showLeadForm, setShowLeadForm] = useState(false);
   const business = useQuery({ queryKey: ["public-business", slug], queryFn: () => isDemo ? Promise.resolve(demoBusiness) : api<PublicBusiness>(`/businesses/${encodeURIComponent(slug)}`) });
   const catalog = useQuery({ queryKey: ["public-business-catalog", slug], queryFn: () => isDemo ? Promise.resolve(demoCatalog) : api<PublicCatalogItem[]>(`/businesses/${encodeURIComponent(slug)}/catalog`) });
   const categories = useMemo(() => ["Tümü", ...Array.from(new Set((catalog.data || []).map((entry) => entry.category)))], [catalog.data]);
@@ -54,6 +52,18 @@ export function BusinessDetail({ slug }: { slug: string }) {
     };
   }, [gallery.length, galleryIndex, selectedProduct]);
 
+  useEffect(() => {
+    if (!showLeadForm) return;
+    const form = document.getElementById("teklif-formu");
+    form?.scrollIntoView({ behavior: "smooth", block: "start" });
+    form?.focus({ preventScroll: true });
+  }, [showLeadForm]);
+
+  const openLeadForm = () => {
+    setSelectedProduct(null);
+    setShowLeadForm(true);
+  };
+
   if (business.isLoading) return <div className={styles.state}>Mağaza yükleniyor…</div>;
   if (!business.data) return <div className={styles.state} role="alert">Bu işletme mağazası bulunamadı veya yayında değil.</div>;
 
@@ -63,17 +73,17 @@ export function BusinessDetail({ slug }: { slug: string }) {
   const whatsappHref = item.whatsapp_phone ? `https://wa.me/90${item.whatsapp_phone.slice(1)}` : null;
   const directionsHref = item.map_url || (item.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}` : null);
   const socialLinks = [
-    { key: "instagram", label: "Instagram", href: item.social_links.instagram, icon: RiInstagramFill },
-    { key: "tiktok", label: "TikTok", href: item.social_links.tiktok, icon: AiFillTikTok },
-    { key: "facebook", label: "Facebook", href: item.social_links.facebook, icon: FaFacebook },
-    { key: "website", label: "Web Sitesi", href: item.social_links.website, icon: CgWebsite },
+    { key: "instagram", label: "Instagram", href: item.social_links.instagram, icon: "/business-ui/instagram.svg" },
+    { key: "tiktok", label: "TikTok", href: item.social_links.tiktok, icon: "/business-ui/tiktok.svg" },
+    { key: "facebook", label: "Facebook", href: item.social_links.facebook, icon: "/business-ui/facebook.svg" },
+    { key: "website", label: "Web Sitesi", href: item.social_links.website, icon: "/business-ui/website.svg" },
   ].filter((social) => Boolean(social.href));
 
   return (
     <article className={styles.storefrontDetail}>
       <div className={styles.breadcrumbRow}>
         <nav aria-label="Sayfa yolu"><Link href="/"><Home size={15} /><span className="sr-only">Ana sayfa</span></Link><ChevronRight size={14} /><Link href="/isletmeler">İşletmeler</Link><ChevronRight size={14} /><span>{businessType}</span><ChevronRight size={14} /><strong>{item.name}</strong></nav>
-        <a className={styles.topContact} href="#teklif-formu"><MessageCircle size={18} /> İletişime Geç</a>
+        <button className={styles.topContact} type="button" onClick={openLeadForm}><MessageCircle size={18} /> İletişime Geç</button>
       </div>
 
       <section className={styles.profileHero}>
@@ -84,9 +94,10 @@ export function BusinessDetail({ slug }: { slug: string }) {
           </div>
           <div className={styles.aboutCopy}><h2>Hakkımızda</h2><p>{item.about || item.short_description || "İşletme mağaza içeriğini henüz tamamlamadı."}</p></div>
           <div className={styles.quickActions}>
-            {whatsappHref ? <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={styles.whatsapp}><MessageCircle size={18} /> WhatsApp</a> : null}
-            {item.phone ? <a href={`tel:${item.phone}`}><Phone size={18} /> Ara</a> : null}
-            {directionsHref ? <a href={directionsHref} target="_blank" rel="noopener noreferrer"><MapPin size={18} /> Yol Tarifi</a> : null}
+            {whatsappHref ? <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={styles.whatsapp}><Image src="/business-ui/whatsapp.svg" alt="" width={20} height={20} /> WhatsApp</a> : null}
+            {item.phone ? <a href={`tel:${item.phone}`}><Image src="/business-ui/phone.svg" alt="" width={20} height={20} /> Ara</a> : null}
+            {directionsHref ? <a href={directionsHref} target="_blank" rel="noopener noreferrer"><Image src="/business-ui/directions.svg" alt="" width={20} height={20} /> Yol Tarifi</a> : null}
+            <button type="button" className={styles.requestAction} onClick={openLeadForm} aria-expanded={showLeadForm} aria-controls="teklif-formu"><SiGoogleforms size={19} /> Talep</button>
           </div>
         </div>
         <div className={styles.heroGallery}>
@@ -94,6 +105,8 @@ export function BusinessDetail({ slug }: { slug: string }) {
           <div className={styles.heroThumbs}>{(gallery.length ? gallery : [fallbackImage]).slice(0, 4).map((image) => <div key={image}><Image src={image} alt="" fill sizes="130px" /></div>)}</div>
         </div>
       </section>
+
+      {showLeadForm ? <div id="teklif-formu" className={styles.leadFormReveal} tabIndex={-1}><LeadForm slug={slug} catalog={catalog.data || []} /></div> : null}
 
       <div className={styles.storefrontColumns}>
         <div className={styles.storefrontMain}>
@@ -104,19 +117,18 @@ export function BusinessDetail({ slug }: { slug: string }) {
           </section>
 
           {gallery.length ? <section className={styles.photoGallery}><div><h2>Fotoğraf Galerisi</h2><button type="button" onClick={() => setGalleryIndex(0)}>Tüm Galeriyi Gör <ArrowRight size={16} /></button></div><div id="galeri">{gallery.map((image, index) => <button type="button" key={image} onClick={() => setGalleryIndex(index)} aria-label={`${index + 1}. galeri görselini büyüt`}><Image src={image} alt="" fill sizes="(max-width: 700px) 50vw, 16vw" /><span><Expand size={18} /></span></button>)}</div></section> : null}
-          <div id="teklif-formu"><LeadForm slug={slug} catalog={catalog.data || []} /></div>
         </div>
 
         <aside className={styles.contactSidebar}>
           <div className={styles.sidebarBusiness}><span className={styles.sidebarLogo}>{item.logo_url.startsWith("/") ? <Image src={item.logo_url} alt="" width={55} height={55} /> : <Building2 />}</span><div><h2>{item.name}</h2><p><BadgeCheck size={16} /> ShineQR<br />Doğrulanmış İş Ortağı</p></div></div>
           <div className={styles.sidebarBlock}><h3>Bize Ulaşın</h3><p>{item.short_description}</p>{whatsappHref ? <a className={styles.sidebarWhatsapp} href={whatsappHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /><span>WhatsApp ile İletişim</span></a> : null}{item.phone ? <a href={`tel:${item.phone}`}><Phone size={18} /><span>Ara</span></a> : null}</div>
           {item.working_hours ? <div className={styles.sidebarBlock}><h3><Clock3 size={20} /> Çalışma Saatleri</h3>{isDemo ? <dl><div><dt>Pzt – Cuma</dt><dd>09:00 – 19:00</dd></div><div><dt>Cumartesi</dt><dd>09:00 – 18:00</dd></div><div><dt>Pazar</dt><dd>Kapalı</dd></div></dl> : <p>{item.working_hours}</p>}</div> : null}
-          {socialLinks.length ? <div className={styles.sidebarBlock}><h3>Bizi Takip Edin</h3><div className={styles.socialLinks}>{socialLinks.map((social) => { const Icon = social.icon; return <a key={social.key} href={social.href || undefined} target="_blank" rel="noopener noreferrer" aria-label={`${item.name} ${social.label} sayfasını aç`}><Icon size={20} /><span>{social.label}</span><ChevronRight size={17} /></a>; })}</div></div> : null}
+          {socialLinks.length ? <div className={styles.sidebarBlock}><h3>Bizi Takip Edin</h3><div className={styles.socialLinks}>{socialLinks.map((social) => <a key={social.key} className={styles[social.key]} href={social.href || undefined} target="_blank" rel="noopener noreferrer" aria-label={`${item.name} ${social.label} sayfasını aç`}><Image src={social.icon} alt="" width={24} height={24} /><span>{social.label}</span><ChevronRight size={17} /></a>)}</div></div> : null}
           {item.address ? <div className={styles.sidebarBlock}><h3><MapPin size={20} /> Konum</h3><p>{item.address}</p>{directionsHref ? <a className={styles.directions} href={directionsHref} target="_blank" rel="noopener noreferrer"><Navigation size={17} /><span>Yol Tarifi Al</span></a> : null}</div> : null}
         </aside>
       </div>
 
-      {selectedProduct ? <div className={styles.dialogBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedProduct(null); }}><section className={styles.productDialog} role="dialog" aria-modal="true" aria-labelledby="product-dialog-title"><button type="button" className={styles.dialogClose} onClick={() => setSelectedProduct(null)} aria-label="Detay penceresini kapat"><X /></button><div className={styles.dialogMedia}><Image src={selectedProduct.image_url.startsWith("/") ? selectedProduct.image_url : fallbackImage} alt="" fill sizes="(max-width: 760px) 100vw, 50vw" /></div><div className={styles.dialogCopy}><span>{selectedProduct.category}</span><h2 id="product-dialog-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p><dl><div><dt>Tür</dt><dd>{selectedProduct.kind === "product" ? "Ürün" : selectedProduct.kind === "package" ? "Paket" : "Hizmet"}</dd></div><div><dt>Fiyatlandırma</dt><dd>{selectedProduct.price_display === "quote_only" ? "Teklif ile belirlenir" : `${selectedProduct.price_display === "from" ? "Başlangıç " : ""}${money(selectedProduct.gross_price_cents || 0)}`}</dd></div></dl><a href="#teklif-formu" onClick={() => setSelectedProduct(null)}>Bu hizmet için teklif alın <ArrowRight size={17} /></a></div></section></div> : null}
+      {selectedProduct ? <div className={styles.dialogBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedProduct(null); }}><section className={styles.productDialog} role="dialog" aria-modal="true" aria-labelledby="product-dialog-title"><button type="button" className={styles.dialogClose} onClick={() => setSelectedProduct(null)} aria-label="Detay penceresini kapat"><X /></button><div className={styles.dialogMedia}><Image src={selectedProduct.image_url.startsWith("/") ? selectedProduct.image_url : fallbackImage} alt="" fill sizes="(max-width: 760px) 100vw, 50vw" /></div><div className={styles.dialogCopy}><span>{selectedProduct.category}</span><h2 id="product-dialog-title">{selectedProduct.name}</h2><p>{selectedProduct.description}</p><dl><div><dt>Tür</dt><dd>{selectedProduct.kind === "product" ? "Ürün" : selectedProduct.kind === "package" ? "Paket" : "Hizmet"}</dd></div><div><dt>Fiyatlandırma</dt><dd>{selectedProduct.price_display === "quote_only" ? "Teklif ile belirlenir" : `${selectedProduct.price_display === "from" ? "Başlangıç " : ""}${money(selectedProduct.gross_price_cents || 0)}`}</dd></div></dl><button type="button" onClick={openLeadForm}>Bu hizmet için teklif alın <ArrowRight size={17} /></button></div></section></div> : null}
 
       {galleryIndex !== null && gallery[galleryIndex] ? <div className={styles.lightbox} role="dialog" aria-modal="true" aria-label="Fotoğraf galerisi"><button type="button" className={styles.lightboxClose} onClick={() => setGalleryIndex(null)} aria-label="Galeriyi kapat"><X /></button>{gallery.length > 1 ? <button type="button" className={styles.lightboxPrevious} onClick={() => setGalleryIndex((galleryIndex - 1 + gallery.length) % gallery.length)} aria-label="Önceki fotoğraf"><ChevronLeft /></button> : null}<div className={styles.lightboxImage}><Image src={gallery[galleryIndex]} alt={`${item.name} galeri görseli ${galleryIndex + 1}`} fill priority sizes="100vw" /></div>{gallery.length > 1 ? <button type="button" className={styles.lightboxNext} onClick={() => setGalleryIndex((galleryIndex + 1) % gallery.length)} aria-label="Sonraki fotoğraf"><ChevronRight /></button> : null}<p>{galleryIndex + 1} / {gallery.length}</p></div> : null}
     </article>

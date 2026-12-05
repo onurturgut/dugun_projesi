@@ -16,6 +16,16 @@ export type CatalogItem = {
   description: string;
   tags: string[];
   accent: string;
+  surfaces: {
+    wedding: string;
+    invitation: string;
+    loading: string;
+    qrHorizontal?: string;
+    qrVertical?: string;
+    welcome?: string;
+    physical?: string;
+    presentation: string;
+  };
 };
 
 type CollectionDefinition = {
@@ -31,6 +41,19 @@ type CollectionDefinition = {
 };
 
 const asset = (id: string, file: string) => `/design-concepts/${id}/${file}`;
+
+const collectionsWithoutVerticalQr = new Set([
+  "aurora-lavender-v1",
+  "black-editorial-v1",
+  "botanical-sage-v1",
+  "gazete-ozel-sayi-v1",
+  "krem-bordo-v1",
+  "lacivert-sampanya-v1",
+  "shine-magazine-krem-bordo-v1",
+  "velvet-flow-bordo-v1",
+]);
+
+const collectionsWithoutQr = new Set(["velvet-flow-bordo-v1"]);
 
 const collections: CollectionDefinition[] = [
   { id: "altin-damask-v1", name: "Altın Damask", style: "Klasik", description: "Damask desenleri ve sıcak metalik ayrıntılarla hazırlanan görkemli koleksiyon.", accent: "#9b742d", physical: "physical-wedding-invitation-reference.jpg" },
@@ -59,11 +82,22 @@ const collections: CollectionDefinition[] = [
 function filesFor(collection: CollectionDefinition) {
   const wedding = collection.wedding || "wedding-upload-screen-concept.png";
   const presentation = collection.presentation || "collection-presentation-concept.png";
+  const hasQr = !collectionsWithoutQr.has(collection.id) && collection.qr !== null;
+  const specialQr = collection.qr || "qr-horizontal-9x16-concept.png";
+  const specialWelcome = collection.id === "aurora-lavender-v1"
+    ? "existing-welcome-sign-50x70-reference.webp"
+    : collection.id === "botanical-sage-v1"
+      ? "existing-welcome-sign-50x70-reference.webp"
+      : "welcome-board-50x70-concept.png";
   return {
     wedding: asset(collection.id, wedding),
     invitation: asset(collection.id, "digital-invitation-screen-concept.png"),
     loading: asset(collection.id, "loading-screen-concept.png"),
-    qr: collection.qr === null ? undefined : asset(collection.id, collection.qr || "qr-horizontal-9x16-concept.png"),
+    qr: hasQr ? asset(collection.id, specialQr) : undefined,
+    qrVertical: hasQr && !collectionsWithoutVerticalQr.has(collection.id)
+      ? asset(collection.id, "qr-vertical-10x16-concept.png")
+      : undefined,
+    welcome: hasQr ? asset(collection.id, specialWelcome) : undefined,
     physical: collection.physical ? asset(collection.id, collection.physical) : undefined,
     presentation: asset(collection.id, presentation),
   };
@@ -87,10 +121,29 @@ function itemFor(collection: CollectionDefinition, category: Exclude<ProductCate
           : category === "fiziksel-davetiyeler" ? files.physical
             : files.presentation;
   if (!image) return undefined;
-  const gallery = [image, files.presentation, files.wedding, files.invitation, files.loading, files.qr, files.physical]
+  const gallery = [image, files.presentation, files.wedding, files.invitation, files.loading, files.qr, files.qrVertical, files.welcome, files.physical]
     .filter((value): value is string => Boolean(value))
     .filter((value, index, all) => all.indexOf(value) === index);
-  return { name: collection.name, collection: collection.id, image, gallery, style: collection.style, description: collection.description, tags: categoryCopy[category].tags, accent: collection.accent };
+  return {
+    name: collection.name,
+    collection: collection.id,
+    image,
+    gallery,
+    style: collection.style,
+    description: collection.description,
+    tags: categoryCopy[category].tags,
+    accent: collection.accent,
+    surfaces: {
+      wedding: files.wedding,
+      invitation: files.invitation,
+      loading: files.loading,
+      qrHorizontal: files.qr,
+      qrVertical: files.qrVertical,
+      welcome: files.welcome,
+      physical: files.physical,
+      presentation: files.presentation,
+    },
+  };
 }
 
 const categoryItems = (category: Exclude<ProductCategory, "tum-urunler">) =>

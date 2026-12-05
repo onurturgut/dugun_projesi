@@ -154,7 +154,7 @@ test("business detail and directory consume the same public color palette", () =
 
   assert.match(css, /--business-bg:\s*#fff/);
   assert.match(css, /--business-primary:\s*#1d2529/);
-  assert.match(css, /--business-accent:\s*#bd873e/);
+  assert.match(css, /--business-accent:\s*#e7e3db/);
   assert.match(css, /--business-border:\s*#e7e3db/);
   assert.match(css, /\.storefrontSite:has\(\.storefrontDetail\)/);
   assert.match(
@@ -176,7 +176,7 @@ test("business detail keeps its header and location action responsive", () => {
     css,
     /\.storefrontSite:has\(\.storefrontDetail\) \.sidebarBlock \.directions\s*\{\s*color:\s*#fff/,
   );
-  assert.match(css, /\.topContact\s*\{\s*min-height:\s*44px/);
+  assert.match(css, /\.topContact\s*\{[\s\S]*?min-height:\s*44px/);
 });
 
 test("built-in businesses appear in the directory and resolve by slug", () => {

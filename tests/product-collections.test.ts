@@ -41,8 +41,29 @@ test("every visible product image and detail gallery asset exists", () => {
           `${category}/${slug} references missing asset ${image}`,
         );
       }
+
+      for (const [surface, image] of Object.entries(item.surfaces)) {
+        if (!image) continue;
+        assert.equal(
+          existsSync(join(process.cwd(), "public", image)),
+          true,
+          `${category}/${slug} references missing ${surface} asset ${image}`,
+        );
+      }
     }
   }
+});
+
+test("QR products expose physical format choices only when their assets exist", () => {
+  for (const item of catalogs["qr-kod-tasarimlari"].items) {
+    assert.ok(item.surfaces.qrHorizontal);
+    assert.ok(item.surfaces.welcome);
+  }
+
+  const complete = catalogs["qr-kod-tasarimlari"].items.find(
+    (item) => item.collection === "altin-damask-v1",
+  );
+  assert.ok(complete?.surfaces.qrVertical);
 });
 
 test("category cards use their category-specific visual", () => {

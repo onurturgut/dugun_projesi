@@ -34,6 +34,7 @@ import {
 import { features, useCases } from "./data";
 import styles from "./marketing.module.css";
 import { HomePartnerStrip } from "./HomePartnerStrip";
+import { HomeProductLandingGrid } from "./ProductLandingPage";
 import {
   GIB,
   packageStorageLimit,
@@ -185,6 +186,7 @@ export async function HomePage() {
           </article>
         </div>
       </section>
+      <HomeProductLandingGrid />
       <section id="deneyim" className={`${styles.section} ${styles.launchSection}`}>
         <SectionHeading
           eyebrow="ÜÇ ADIMDA SHINEQR"

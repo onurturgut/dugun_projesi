@@ -1,39 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Instagram, Mail } from "lucide-react";
-import { navigation } from "./data";
 import styles from "./marketing.module.css";
-import { ThemeToggle } from "./ThemeToggle";
-import { MobileNavigation } from "./MobileNavigation";
 import type { StaticImageData } from "next/image";
 import { MarketingMotion } from "./MarketingMotion";
+import { UnifiedHeader } from "./UnifiedHeader";
 
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={styles.site}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.logo} aria-label="ShineQR ana sayfa">
-          <Image
-            src="/brand/shineqr-lockup.png"
-            alt="ShineQR"
-            width={210}
-            height={72}
-            priority
-          />
-        </Link>
-        <nav className={styles.nav} aria-label="Ana menü">
-          {navigation.map((item) => (
-            <Link key={item.href} href={item.href}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <MobileNavigation />
-        <ThemeToggle />
-        <Link href="/auth" className={styles.headerCta}>
-          Hemen başla <ArrowRight size={15} />
-        </Link>
-      </header>
+      <UnifiedHeader />
       <MarketingMotion>{children}</MarketingMotion>
       <footer className={styles.footer}>
         <div>

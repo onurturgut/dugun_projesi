@@ -1,21 +1,21 @@
 .page {
-  --panel: #fff;
-  --surface: #fff;
-  --text: #202426;
+  --panel: #ffffff;
+  --surface: #ffffff;
+  --text: #1d2529;
   --muted: #666968;
   --faint: #9a938b;
   --line: #e7e3db;
   --divider: #e7e3db;
-  --gold: #ab8848;
-  --gold-hover: #80632f;
+  --gold: #666968;
+  --gold-hover: #1d2529;
   --button: #1d2529;
-  --button-text: #fff;
+  --button-text: #ffffff;
   min-height: 100dvh;
   display: grid;
   place-items: center;
   overflow: hidden;
   padding: clamp(18px, 3.3vw, 48px);
-  background: #fff;
+  background: #ffffff;
   color: var(--text);
   font-family: var(--font-sans);
   transition:
@@ -24,18 +24,18 @@
 }
 .page[data-theme="dark"],
 :global(html[data-auth-theme="dark"]) .page {
-  --panel: #fff;
-  --surface: #fff;
-  --text: #202426;
+  --panel: #ffffff;
+  --surface: #ffffff;
+  --text: #1d2529;
   --muted: #666968;
   --faint: #8b8e8d;
   --line: #e7e3db;
   --divider: #e7e3db;
-  --gold: #ab8848;
-  --gold-hover: #80632f;
+  --gold: #666968;
+  --gold-hover: #1d2529;
   --button: #1d2529;
-  --button-text: #fff;
-  background: #fff;
+  --button-text: #ffffff;
+  background: #ffffff;
 }
 .shell {
   display: grid;
@@ -171,7 +171,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  background: #fff;
+  background: #ffffff;
   transition:
     background 300ms ease,
     color 300ms ease;
@@ -660,8 +660,8 @@
   .formBody { padding-top: 68px; }
 }
 
-/* Authentication remains on the approved white ShineQR canvas in every preference. */
+/* Authentication remains on the approved var(--brand-cloud-200) ShineQR canvas in every preference. */
 .page[data-theme="dark"] .formPanel,
 :global(html[data-auth-theme="dark"]) .formPanel {
-  background: #fff;
+  background: #ffffff;
 }

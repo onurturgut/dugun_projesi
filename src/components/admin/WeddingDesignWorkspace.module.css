@@ -17,7 +17,7 @@
 .stepRail button small { align-self: start; color: #98938b; font-size: 8px; }
 .stepRail button[data-active="true"] { background: #f6efed; }
 .stepRail button[data-active="true"]::before { background: var(--wedding-editor-accent); }
-.stepRail button[data-active="true"] > span, .stepRail button[data-complete="true"] > span { border-color: var(--wedding-editor-accent); color: white; background: var(--wedding-editor-accent); }
+.stepRail button[data-active="true"] > span, .stepRail button[data-complete="true"] > span { border-color: var(--wedding-editor-accent); color: var(--brand-cloud-200); background: var(--wedding-editor-accent); }
 .stepRail button[data-active="true"] > svg, .stepRail button[data-active="true"] strong { color: var(--wedding-editor-accent); }
 .stepRail button:disabled { opacity: .48; cursor: not-allowed; }
 
@@ -45,7 +45,7 @@
 .inspectorHeading h2 { margin: 6px 0 7px; font: 600 23px/1.2 var(--font-display), Georgia, serif; }
 .inspectorHeading p { color: #77726b; font-size: 11px; line-height: 1.55; }
 .templateGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.templateGrid > button { position: relative; min-width: 0; overflow: hidden; border: 1px solid #dfdad2; border-radius: 10px; color: #393530; background: #fff; text-align: left; }
+.templateGrid > button { position: relative; min-width: 0; overflow: hidden; border: 1px solid #dfdad2; border-radius: 10px; color: #393530; background: #ffffff; text-align: left; }
 .templateGrid > button:hover { border-color: #ad8460; }
 .templateGrid > button[aria-pressed="true"] { border-color: var(--wedding-editor-accent); box-shadow: 0 0 0 1px rgb(134 22 42 / 13%); }
 .templateImage { position: relative; display: block; width: 100%; aspect-ratio: 247 / 180; overflow: hidden; background: #eee8dd; }
@@ -55,17 +55,17 @@
 .templateGrid b { color: #9b7548; font-size: 8px; }
 .templateGrid strong { margin-top: 2px; font: 600 10px/1.25 var(--font-display), Georgia, serif; }
 .templateGrid small { margin-top: 3px; color: #8c857c; font-size: 8px; line-height: 1.3; }
-.templateGrid i { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: white; background: var(--wedding-editor-accent); }
+.templateGrid i { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--brand-cloud-200); background: var(--wedding-editor-accent); }
 
 .photoGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .photoGrid button { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border: 2px solid transparent; border-radius: 10px; background: #eee8dd; }
 .photoGrid button[aria-pressed="true"] { border-color: var(--wedding-editor-accent); }
 .photoGrid img { object-fit: cover; }
-.photoGrid span { position: absolute; inset: auto 6px 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 25px; border-radius: 7px; color: white; background: rgb(85 12 25 / 88%); font-size: 8px; font-weight: 750; }
+.photoGrid span { position: absolute; inset: auto 6px 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 25px; border-radius: 7px; color: var(--brand-cloud-200); background: rgb(85 12 25 / 88%); font-size: 8px; font-weight: 750; }
 .emptyState { display: grid; justify-items: center; gap: 10px; padding: 24px 16px; border: 1px dashed #cfc6ba; border-radius: 12px; color: #777067; text-align: center; }
 .emptyState strong { color: #403b35; font-size: 11px; }
 .emptyState p { font-size: 9px; line-height: 1.5; }
-.emptyState a { min-height: 36px; display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 8px; color: white; background: var(--wedding-editor-accent); font-size: 9px; font-weight: 700; }
+.emptyState a { min-height: 36px; display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 8px; color: var(--brand-cloud-200); background: var(--wedding-editor-accent); font-size: 9px; font-weight: 700; }
 .instruction { display: flex; align-items: flex-start; gap: 10px; padding: 13px; border-radius: 10px; color: #705737; background: #f4f0e9; }
 .instruction svg { flex: none; }
 .instruction p { font-size: 10px; line-height: 1.55; }
@@ -76,7 +76,7 @@
 .rangeField { display: grid; grid-template-columns: 1fr auto; gap: 8px; color: #3d3935; font-size: 10px; font-weight: 700; }
 .rangeField strong { color: #77726b; font-size: 9px; }
 .rangeField input { grid-column: 1 / -1; width: 100%; accent-color: var(--wedding-editor-accent); }
-.resetButton { min-height: 39px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #d6d0c7; border-radius: 8px; color: #6f6961; background: #fff; font-size: 9px; font-weight: 700; }
+.resetButton { min-height: 39px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #d6d0c7; border-radius: 8px; color: #6f6961; background: #ffffff; font-size: 9px; font-weight: 700; }
 .resetButton:disabled { opacity: .45; }
 .checkList { display: grid; gap: 8px; }
 .checkList p { display: flex; align-items: center; gap: 7px; padding: 10px; border-radius: 8px; color: #9c4b4b; background: #f6efed; font-size: 9px; }
@@ -84,9 +84,9 @@
 .error { padding: 10px; border: 1px solid #d99b9b; border-radius: 8px; color: #a03e3e; background: #fff5f5; font-size: 10px; line-height: 1.45; }
 .inspectorFooter { position: absolute; inset: auto 0 0; min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 20px; border-top: 1px solid #ddd8d0; background: #fffdfa; }
 .primary, .secondary, .bottomBar > button { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 14px; border-radius: 8px; font-size: 10px; font-weight: 750; }
-.primary { color: white; background: var(--wedding-editor-accent); }
+.primary { color: var(--brand-cloud-200); background: var(--wedding-editor-accent); }
 .primary:hover:not(:disabled) { background: #6f1021; }
-.secondary { border: 1px solid #d6d0c7; color: #6f6961; background: #fff; }
+.secondary { border: 1px solid #d6d0c7; color: #6f6961; background: #ffffff; }
 .primary:disabled, .secondary:disabled { opacity: .45; }
 .bottomBar { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 22px; border-top: 1px solid #ddd8d0; background: #fffdfa; }
 .bottomBar > div { display: flex; align-items: center; gap: 10px; }
@@ -94,7 +94,7 @@
 .bottomBar strong, .bottomBar small { display: block; }
 .bottomBar strong { font-size: 11px; }
 .bottomBar small { margin-top: 3px; color: #817c75; font-size: 9px; }
-.bottomBar > button { border: 1px solid var(--wedding-editor-accent); color: var(--wedding-editor-accent); background: white; }
+.bottomBar > button { border: 1px solid var(--wedding-editor-accent); color: var(--wedding-editor-accent); background: var(--brand-cloud-200); }
 .bottomBar > button:disabled { opacity: .4; }
 .spinner { animation: spin 900ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

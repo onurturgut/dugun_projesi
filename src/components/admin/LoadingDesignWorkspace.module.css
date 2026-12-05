@@ -87,7 +87,7 @@
   padding: 8px;
   border: 1px solid #dfdad2;
   border-radius: 11px;
-  background: #fff;
+  background: #ffffff;
   color: #373430;
   text-align: left;
   transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
@@ -129,7 +129,7 @@
   height: 23px;
   border-radius: 50%;
   background: var(--loading-accent);
-  color: white;
+  color: var(--brand-cloud-200);
 }
 
 .previewArea {
@@ -285,9 +285,9 @@
   font-weight: 750;
 }
 
-.primary { color: white; background: var(--loading-accent); }
+.primary { color: var(--brand-cloud-200); background: var(--loading-accent); }
 .primary:hover:not(:disabled) { background: #6f1021; }
-.secondary { border: 1px solid #d6d0c7; color: #6f6961; background: #fff; }
+.secondary { border: 1px solid #d6d0c7; color: #6f6961; background: #ffffff; }
 .primary:disabled,
 .secondary:disabled { opacity: .45; }
 .spinner { animation: spin 900ms linear infinite; }
