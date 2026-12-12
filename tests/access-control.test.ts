@@ -13,6 +13,22 @@ test("legacy roles receive safe standard role presets", () => {
   assert.equal(defaultStaffRole("platform"), "platform_admin");
   assert.equal(defaultStaffRole("partner"), "partner_owner");
   assert.equal(defaultStaffRole("owner"), "organization_owner");
+  assert.equal(defaultStaffRole("customer"), "album_viewer");
+});
+
+test("individual customers receive no organization or business permissions", () => {
+  const customer: Account = {
+    id: "customer-1",
+    email: "customer@example.com",
+    role: "customer",
+    partner_id: null,
+    display_name: "Bireysel Müşteri",
+    must_change_password: false,
+    disabled: false,
+  };
+  assert.equal(accountHasPermission(customer, "organization.create"), false);
+  assert.equal(accountHasPermission(customer, "album.view"), false);
+  assert.equal(accountHasPermission(customer, "finance.view_own"), false);
 });
 
 test("business category never replaces the initial business-owner role", () => {

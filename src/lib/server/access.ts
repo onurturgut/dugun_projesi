@@ -22,7 +22,7 @@ export async function requireAccount(
   return user;
 }
 export function requireManager(user: Account) {
-  if (user.role === "owner")
+  if (user.role === "owner" || user.role === "customer")
     throw new HttpError(403, "Bu işlem için işletme yetkisi gerekli.");
 }
 export function requirePlatform(user: Account) {

@@ -10,7 +10,7 @@ export type InvitationMenuGroup = {
 };
 
 export type DigitalInvitationContent = {
-  theme_id: "botanical" | "bluebell-timeless";
+  theme_id: "botanical" | "bluebell-timeless" | "altin-damask";
   bride_name: string;
   groom_name: string;
   event_type: string;
@@ -112,6 +112,14 @@ export const digitalInvitationThemes = [
     description: "Mavi çan çiçekleri, fildişi kâğıt ve klasik davetiye estetiği.",
     image: "/digital-invitation/bluebell/bluebell-watercolor.png",
     features: ["Sinematik açılış", "İki etkinlik", "Galeri", "Müzik"],
+  },
+  {
+    id: "altin-damask" as const,
+    name: "Altın Damask",
+    category: "Klasik",
+    description: "Fildişi kâğıt dokusu, sıcak altın damask desenleri ve klasik arma kompozisyonu.",
+    image: "/digital-invitation/altin-damask/invitation-background.png",
+    features: ["Dinamik monogram", "Takvime ekle", "Yol tarifi", "Galeri"],
   },
 ] satisfies ReadonlyArray<{
   id: DigitalInvitationContent["theme_id"];

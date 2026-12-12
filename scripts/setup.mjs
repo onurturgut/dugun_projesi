@@ -30,6 +30,11 @@ try {
     db.collection("media").createIndex({ id: 1 }, { unique: true }),
     db.collection("media").createIndex({ purge_at: 1 }),
     db.collection("users").createIndex({ email: 1 }, { unique: true }),
+    db.collection("product_favorites").createIndex(
+      { user_id: 1, product_key: 1 },
+      { unique: true },
+    ),
+    db.collection("registration_attempts").createIndex({ created_at: 1 }, { expireAfterSeconds: 3600 }),
     db.collection("weddings").createIndex({ slug: 1 }, { unique: true }),
     db.collection("weddings").createIndex({ id: 1 }, { unique: true }),
     db.collection("design_snapshots").createIndex({ id: 1 }, { unique: true }),

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -10,6 +10,7 @@ import {
   Clock3,
   FileCheck2,
   Grid2X2,
+  Heart,
   ImageIcon,
   Layers3,
   LockKeyhole,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/product-collections";
 import styles from "./products-catalog.module.css";
 import { UnifiedHeader } from "./UnifiedHeader";
+import { api, ApiError } from "@/lib/api";
 
 const categories = [
   [Grid2X2, "Tümü", "/urunlerimiz/tum-urunler", "tum-urunler"],
@@ -58,6 +60,8 @@ export function ProductsCatalog({ category = "wedding-ekranlari" }: { category?:
   const catalog = catalogs[category];
   const styleOptions = useMemo(() => [...new Set(catalog.items.map((item) => item.style))], [catalog.items]);
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const [favoritesAvailable, setFavoritesAvailable] = useState(false);
   const filteredThemes = useMemo(
     () => selectedStyles.length ? catalog.items.filter((item) => selectedStyles.includes(item.style)) : catalog.items,
     [catalog.items, selectedStyles],
@@ -65,6 +69,44 @@ export function ProductsCatalog({ category = "wedding-ekranlari" }: { category?:
   const hero = heroContent[category];
   const featured = catalog.items[0];
   const heroPreviews = catalog.items.slice(1, 3);
+
+  useEffect(() => {
+    api<Array<{ product_key: string }>>("/favorites")
+      .then((items) => {
+        setFavorites(new Set(items.map((item) => item.product_key)));
+        setFavoritesAvailable(true);
+      })
+      .catch((reason) => {
+        if (!(reason instanceof ApiError && reason.status === 401)) console.error(reason);
+      });
+  }, []);
+
+  async function toggleFavorite(product: string) {
+    if (!favoritesAvailable) {
+      window.location.assign(`/auth?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    const key = `${category}:${product}`;
+    const selected = favorites.has(key);
+    setFavorites((current) => {
+      const next = new Set(current);
+      if (selected) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    try {
+      await api("/favorites", selected
+        ? { method: "DELETE", body: JSON.stringify({ product_key: key }) }
+        : { method: "POST", body: JSON.stringify({ category, product_slug: product }) });
+    } catch {
+      setFavorites((current) => {
+        const next = new Set(current);
+        if (selected) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    }
+  }
 
   function toggleStyle(style: string) {
     setSelectedStyles((current) => current.includes(style) ? current.filter((item) => item !== style) : [...current, style]);
@@ -128,6 +170,7 @@ export function ProductsCatalog({ category = "wedding-ekranlari" }: { category?:
               {filteredThemes.map((theme) => <article className={styles.card} data-category={category} key={theme.name}>
                 <div className={styles.cardImage}>
                   <Image src={theme.image} alt={`${theme.name} ${catalog.label} önizlemesi`} fill sizes="(max-width: 700px) 82vw, (max-width: 1100px) 40vw, 22vw" />
+                  <button className={styles.favoriteButton} type="button" aria-label={`${theme.name} tasarımını ${favorites.has(`${category}:${productSlug(theme.name)}`) ? "favorilerden kaldır" : "favorilere ekle"}`} aria-pressed={favorites.has(`${category}:${productSlug(theme.name)}`)} onClick={() => toggleFavorite(productSlug(theme.name))}><Heart fill={favorites.has(`${category}:${productSlug(theme.name)}`) ? "currentColor" : "none"}/></button>
                   <Link href={`/urunlerimiz/${category}/${productSlug(theme.name)}`}>Detayları İncele <ArrowRight /></Link>
                 </div>
                 <div className={styles.cardBody}>

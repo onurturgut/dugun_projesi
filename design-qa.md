@@ -292,6 +292,86 @@ final result: passed
 
 final result: blocked
 
+## Altın Damask responsive overflow QA — 2026-12-12
+
+**Route and states**
+
+- Route: `/urunlerimiz/dijital-davetiyeler/altin-damask`
+- Viewports: 1440 × 1000, 430 × 844, 390 × 844 and 320 × 844.
+- States: default content, mobile collection navigation, accepted necessary-only consent and deliberately long names, venue and invitation copy.
+- Captures: `output/design-qa/altin-damask/1440-page.png`, `430-page.png`, `390-page.png`, `320-page.png` and `390-phone-long-copy.png`.
+
+**Findings and fixes**
+
+- P1: none.
+- P2: the mobile collection navigation presented partially clipped labels because it relied on horizontal scrolling. It now becomes a two-column wrapping grid below 720 px.
+- P2: long couple names could visually collide with the ornamental line. Names now wrap as separate flexible units and receive a localized ivory mask over the artwork.
+- P2: the persistent consent shortcut obscured preview content on narrow screens. It now becomes a compact 40 px settings control aligned to the lower-right corner.
+- P3: the invitation hero spacing was tightened so long Turkish copy remains inside the allocated first-screen area.
+
+**Verification evidence**
+
+- Playwright overflow scan returned an empty set at 1440, 430, 390 and 320 px.
+- Long-copy hero: content height 561 px, scroll height 561 px; no vertical content loss.
+- Long-copy heading: client width and scroll width both 370 px; no horizontal text loss.
+- Runtime browser errors: none in the long-copy interaction test.
+- Primary dynamic interactions: name, venue and invitation text inputs update the live preview.
+- Visual review: desktop, 320 px page and 390 px long-copy phone captures inspected after the final CSS changes.
+
+**Comparison history**
+
+- Iteration 1: detected clipped mobile navigation, ornamental-line/name collision and consent-control overlap.
+- Iteration 2: converted navigation to a wrapping grid, masked dynamic names and compacted the consent control.
+- Iteration 3: recaptured 320 px and long-copy states; no actionable overflow remained.
+
+final result: passed
+
+# Altın Damask tam davetiye akışı QA — 2026-12-12
+
+**Comparison Target**
+
+- Source interaction truth: `C:/Users/onurt/Videos/Ekran Kayıtları/Ekran Kaydı 2026-11-08 182344.mp4`
+- Source visual truth: `public/design-concepts/altin-damask-v1/digital-invitation-screen-concept.png`
+- Implementation: `src/components/invitation/AltinDamaskInvitation.tsx`
+- Local route: `/urunlerimiz/dijital-davetiyeler/altin-damask` (HTTP 200)
+- Implementation screenshot: unavailable — browser access host was unavailable
+- Intended viewport: 430 px mobile invitation content inside the product preview
+- State: full default content with countdown, families, venue, program, menu, story, dress code, gallery, special note, LCV, music and closing
+
+**Findings**
+
+- [P0] Browser-rendered comparison unavailable
+  Location: Altın Damask live preview and published invitation.
+  Evidence: the local route returned HTTP 200 and the production build passed, but no browser surface could be opened for a screenshot, scrolling test, link interaction, console inspection or equal-viewport comparison.
+  Impact: final typography, section rhythm, long-content overflow, image crop and interaction polish cannot be visually approved.
+  Fix: refresh the local Altın Damask page, scroll the complete phone preview, edit representative fields, inspect the 320 px and 430 px states, then capture and compare against the source references.
+
+**Required Fidelity Surfaces**
+
+- Fonts and typography: implementation uses the established classical serif hierarchy; rendered wrapping remains blocked.
+- Spacing and layout rhythm: all requested modules are present; rendered section rhythm remains blocked.
+- Colors and visual tokens: Altın Damask ivory, antique gold and dark brown tokens are implemented; rendered contrast remains blocked.
+- Image quality and asset fidelity: the approved clean damask background is reused; live crop and scaling remain blocked.
+- Copy and content: video-referenced modules are represented using approved existing fields; weather was intentionally omitted because no verified data integration exists.
+
+**Primary Interactions Requiring Browser Verification**
+
+- Live field updates, phone scrolling, Takvime Ekle, Yol Tarifi, RSVP, music link, optional-section hiding and gallery rendering.
+- Console errors: not checked because browser access was unavailable.
+
+**Comparison History**
+
+- Iteration 0: source video and reference PNG were inspected; implementation capture remained unavailable. No visual pass is claimed.
+
+**Implementation Checklist**
+
+1. Capture the complete live invitation at 430 px.
+2. Test long names, long venue text and empty optional sections at 320 px.
+3. Compare cover and representative inner sections with the source references.
+4. Fix any P1/P2 differences and repeat the comparison.
+
+final result: blocked
+
 ---
 
 # Ürün Kataloğu ve Standart Detay Sayfası QA — 2026-12-02
@@ -483,6 +563,57 @@ final result: blocked
 **Follow-up polish**
 
 - Rebalance the decorative silhouette opacity or marquee speed only if the rendered comparison shows drift.
+
+final result: blocked
+
+# Altın Damask canlı dijital davetiye QA — 2026-12-11
+
+**Comparison Target**
+
+- Source visual truth: `public/design-concepts/altin-damask-v1/digital-invitation-screen-concept.png`
+- Source pixels: 1024 × 1536 px, framed concept presentation
+- Implementation: `src/components/invitation/AltinDamaskInvitation.tsx`
+- Implementation screenshot: unavailable — browser access host and native computer-use pipe were unavailable
+- Intended CSS viewport: 430 px mobile invitation preview
+- Density normalization: not performed because no browser-rendered implementation capture could be obtained
+- State: default live invitation content with dynamic names, date, time, venue and optional gallery
+
+**Findings**
+
+- [P0] Browser-rendered comparison unavailable
+  Location: Design Center live preview and published invitation render.
+  Evidence: the source image opened successfully, but the browser inventory returned no available browser or native app surface. No implementation screenshot, interaction run, or console inspection could be captured.
+  Impact: typography, responsive spacing, crop, dynamic text overflow, interaction states and final visual fidelity cannot be approved from source code alone.
+  Fix: open `/admin/design-center` in an available browser, select `Altın Damask`, capture the 430 px live phone viewport, test scrolling and links, check the console, and compare that capture beside the source image.
+
+**Required Fidelity Surfaces**
+
+- Fonts and typography: blocked pending browser capture.
+- Spacing and layout rhythm: blocked pending browser capture.
+- Colors and visual tokens: source palette is represented in code, but rendered fidelity is blocked pending capture.
+- Image quality and asset fidelity: clean generated background exists at `public/digital-invitation/altin-damask/invitation-background.png`; final crop and sharpness are blocked pending capture.
+- Copy and content: dynamic fields are wired in code; visual wrapping and truncation remain unverified.
+
+**Open Questions**
+
+- Whether the generated clean damask background needs a second art-direction pass after an equal-viewport comparison.
+- Whether long Turkish names and long venue strings retain the intended hierarchy at 320–430 px widths.
+
+**Implementation Checklist**
+
+1. Capture the live Design Center preview at 430 px.
+2. Compare source and implementation in one combined visual input.
+3. Test dynamic name, date, time, venue and gallery updates.
+4. Test Takvime Ekle, Yol Tarifi, RSVP, scroll and reduced-motion states.
+5. Check browser console and repeat after any P1/P2 fixes.
+
+**Comparison History**
+
+- Iteration 0: source opened; implementation capture blocked before the first visual comparison. No visual fixes were claimed.
+
+**Follow-up Polish**
+
+- None classified until the blocking comparison is completed.
 
 final result: blocked
 

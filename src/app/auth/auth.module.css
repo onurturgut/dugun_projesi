@@ -171,11 +171,16 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
+  overflow-y: auto;
   background: #ffffff;
   transition:
     background 300ms ease,
     color 300ms ease;
 }
+.topbarActions { display:flex; align-items:center; gap:12px; }
+.topbarRegister { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border:1px solid #7b1628; border-radius:999px; color:#7b1628; font-size:.66rem; font-weight:800; letter-spacing:.08em; text-decoration:none; text-transform:uppercase; }
+.topbarRegister:hover { background:#7b1628; color:#fff; }
+.topbarRegister:focus-visible { outline:3px solid #d5a34d; outline-offset:3px; }
 .page[data-theme="dark"] .formPanel,
 :global(html[data-auth-theme="dark"]) .formPanel {
   background: linear-gradient(145deg, #171512 0%, #100f0d 100%);
@@ -665,3 +670,20 @@
 :global(html[data-auth-theme="dark"]) .formPanel {
   background: #ffffff;
 }
+.registerPage { min-height:100vh; display:grid; place-items:center; padding:32px 18px; background:#f5f1eb; color:#2f2924; }
+.registerCard { width:min(620px,100%); padding:clamp(24px,5vw,48px); border:1px solid #ded5ca; border-radius:24px; background:#fff; box-shadow:0 24px 70px rgb(48 35 24 / 10%); }
+.registerHeader { display:grid; gap:10px; margin-bottom:24px; }
+.registerHeader h1 { margin:0; font:600 clamp(32px,5vw,46px)/1.05 var(--font-cormorant),serif; }
+.registerHeader p { margin:0; color:#716960; line-height:1.6; }
+.accountType { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:24px; }
+.accountType button { min-height:68px; padding:12px; border:1px solid #d8cec1; border-radius:14px; background:transparent; color:inherit; cursor:pointer; font-weight:800; }
+.accountType button[data-active="true"] { border-color:#7b1628; background:#7b16280b; color:#7b1628; box-shadow:0 0 0 2px #7b162814; }
+.registerForm { display:grid; gap:16px; }
+.registerForm label { display:grid; gap:7px; font-size:12px; font-weight:750; }
+.registerForm input,.registerForm select { width:100%; min-height:48px; padding:0 13px; border:1px solid #d8cec1; border-radius:10px; background:#fff; color:inherit; font:inherit; }
+.registerForm small { color:#716960; font-weight:400; }
+.registerActions { display:grid; gap:10px; margin-top:8px; }
+.registerActions button { min-height:50px; border:0; border-radius:11px; background:#7b1628; color:#fff; cursor:pointer; font-weight:850; }
+.registerActions button:disabled { opacity:.55; cursor:wait; }
+.registerActions a { color:inherit; font-size:12px; text-align:center; }
+@media(max-width:520px){.accountType{grid-template-columns:1fr}.registerCard{padding:24px 18px;border-radius:18px}.topbarRegister{padding:0 12px;font-size:.6rem}}

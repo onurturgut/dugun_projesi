@@ -9,7 +9,7 @@ import type {
   PhotographerPackagePolicy,
   PhotographerSettlementSnapshot,
 } from "./commercial-policy";
-export type Role = "platform" | "partner" | "owner";
+export type Role = "platform" | "partner" | "owner" | "customer";
 export type BusinessType =
   | "venue"
   | "planner"
@@ -348,6 +348,14 @@ export interface Account {
   assigned_event_ids?: string[];
   preview_read_only?: boolean;
   impersonated_by?: { id: string; display_name: string };
+}
+export interface ProductFavorite {
+  id: string;
+  user_id: string;
+  product_key: string;
+  category: string;
+  product_slug: string;
+  created_at: string;
 }
 export type MediaPermissions = {
   view: boolean;
@@ -797,7 +805,7 @@ export interface Wedding {
   digital_invitation?: {
     template_version: 1;
     status: "draft" | "published";
-    theme_id?: "botanical" | "bluebell-timeless";
+    theme_id?: "botanical" | "bluebell-timeless" | "altin-damask";
     content?: DigitalInvitationContent;
     published_content?: DigitalInvitationContent | null;
     has_unpublished_changes?: boolean;

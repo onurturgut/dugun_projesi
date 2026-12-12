@@ -36,7 +36,7 @@ export function UnifiedHeader() {
           </Link>
         ))}
       </nav>
-      <Link href="/isletmeler-icin" className={styles.partnerButton}>
+      <Link href="/auth" className={styles.partnerButton}>
         Giriş Yap
       </Link>
       <button
@@ -64,7 +64,7 @@ export function UnifiedHeader() {
                 </Link>
               ))}
             </nav>
-            <Link href="/isletmeler-icin" className={styles.mobilePartner}>Giriş Yap</Link>
+            <Link href="/auth" className={styles.mobilePartner}>Giriş Yap</Link>
           </aside>
         </div>
       ) : null}

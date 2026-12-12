@@ -45,6 +45,13 @@ test("guest owner and platform never inherit partner workspaces", () => {
   assert.match(workspaceForAccount({ role: "platform" }).eyebrow, /PLATFORM/);
 });
 
+test("individual customer receives a commerce workspace without tenant modules", () => {
+  const workspace = workspaceForAccount({ role: "customer" });
+  assert.match(workspace.eyebrow, /BİREYSEL HESAP/);
+  assert.equal(workspace.primaryAction.href, "/urunlerimiz/tum-urunler");
+  assert.deepEqual(workspace.modules, []);
+});
+
 test("partner storefront is a dedicated workspace instead of account settings", () => {
   const workspace = workspaceForAccount({
     role: "partner",
@@ -107,6 +114,20 @@ test("authenticated admin entry uses a document navigation", () => {
   assert.match(authPage, /window\.location\.replace\(/);
   assert.match(passwordPage, /window\.location\.replace\("\/admin"\)/);
   assert.doesNotMatch(authPage, /router\.(?:push|replace)\([^)]*\/admin/);
+});
+
+test("public header login actions open authentication instead of business marketing", () => {
+  const header = readFileSync("src/components/marketing/UnifiedHeader.tsx", "utf8");
+  assert.equal((header.match(/href="\/auth"/g) || []).length, 2);
+  assert.doesNotMatch(header, /href="\/isletmeler-icin"[^>]*>Giri/);
+});
+
+test("authentication screen exposes one prominent registration action", () => {
+  const auth = readFileSync("src/app/auth/page.tsx", "utf8");
+  const css = readFileSync("src/app/auth/auth.module.css", "utf8");
+  assert.match(auth, /className=\{styles\.topbarRegister\} href="\/auth\/register"/);
+  assert.match(auth, />\s*Kayıt ol\s*</);
+  assert.match(css, /\.formPanel\s*\{[^}]*overflow-y:\s*auto/s);
 });
 
 test("business operations live in CRM while account settings stay personal", () => {

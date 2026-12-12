@@ -123,7 +123,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
 export function defaultStaffRole(role: Role): StaffRole {
   if (role === "platform") return "platform_admin";
   if (role === "partner") return "partner_owner";
-  return "organization_owner";
+  return role === "owner" ? "organization_owner" : "album_viewer";
 }
 
 export function initialPartnerStaffRole(
@@ -147,6 +147,7 @@ const compatibleRoles: Record<Role, readonly StaffRole[]> = {
     "print_vendor",
   ],
   owner: ["organization_owner", "organization_editor", "album_viewer"],
+  customer: ["album_viewer"],
 };
 
 export function effectiveStaffRole(
@@ -164,6 +165,7 @@ export function hasPermission(role: StaffRole, permission: Permission) {
 
 export function accountHasPermission(account: Account, permission: Permission) {
   if (account.disabled) return false;
+  if (account.role === "customer") return false;
   if (account.permission_overrides?.[permission] === false) return false;
   return hasPermission(effectiveStaffRole(account), permission);
 }

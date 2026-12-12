@@ -563,4 +563,4 @@ select {
 .consent-options { display:flex; gap:18px; margin-top:12px; font-size:.78rem; }
 .consent-options label { display:flex; align-items:center; gap:6px; }
 .consent-reopen { position:fixed; z-index:900; bottom:12px; left:12px; min-height:34px; font-size:.7rem; opacity:.82; }
-@media (max-width:720px) { .consent-panel { align-items:stretch; flex-direction:column; } .consent-actions { justify-content:stretch; } .consent-actions button { flex:1 1 130px; } }
+@media (max-width:720px) { .consent-panel { align-items:stretch; flex-direction:column; } .consent-actions { justify-content:stretch; } .consent-actions button { flex:1 1 130px; } .consent-reopen { right:10px; bottom:10px; left:auto; width:40px; min-height:40px; overflow:hidden; padding:0; border-radius:50%; font-size:0; white-space:nowrap; } .consent-reopen::before { content:"⚙"; font-size:1rem; line-height:1; } }

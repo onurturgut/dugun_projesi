@@ -67,7 +67,7 @@ export default function AuthPage() {
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ must_change_password: boolean }>(
+      const result = await api<{ must_change_password: boolean; role: string }>(
         "/auth/login",
         {
           method: "POST",
@@ -82,7 +82,13 @@ export default function AuthPage() {
       // A document navigation avoids a React/Next development-only RSC
       // performance timing crash when the async AdminLayout auth guard loads.
       window.location.replace(
-        result.must_change_password ? "/account/password" : "/admin",
+        result.must_change_password
+          ? "/account/password"
+          : result.role === "customer"
+            ? "/urunlerimiz/tum-urunler"
+            : new URLSearchParams(window.location.search).get("onboarding") === "business"
+              ? "/admin/storefront"
+              : "/admin",
       );
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 428) {
@@ -153,17 +159,22 @@ export default function AuthPage() {
             <Link href="/" className={styles.homeLink}>
               <ArrowLeft size={15} aria-hidden="true" /> Ana sayfa
             </Link>
-            <button
-              type="button"
-              className={styles.themeToggle}
-              onClick={toggleTheme}
-              aria-label={
-                theme === "light" ? "Gece moduna geç" : "Gündüz moduna geç"
-              }
-              title={theme === "light" ? "Gece modu" : "Gündüz modu"}
-            >
-              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-            </button>
+            <div className={styles.topbarActions}>
+              <Link className={styles.topbarRegister} href="/auth/register">
+                Kayıt ol
+              </Link>
+              <button
+                type="button"
+                className={styles.themeToggle}
+                onClick={toggleTheme}
+                aria-label={
+                  theme === "light" ? "Gece moduna geç" : "Gündüz moduna geç"
+                }
+                title={theme === "light" ? "Gece modu" : "Gündüz modu"}
+              >
+                {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
+              </button>
+            </div>
           </div>
 
           <div className={styles.formBody}>
@@ -391,8 +402,7 @@ export default function AuthPage() {
                     </button>
                   ) : (
                     <p className={styles.sessionNote}>
-                      <ShieldCheck size={14} aria-hidden="true" /> Güvenli
-                      bağlantı ile korunmaktadır.
+                      <ShieldCheck size={14} aria-hidden="true" /> Güvenli bağlantı ile korunmaktadır.
                     </p>
                   )}
                 </form>

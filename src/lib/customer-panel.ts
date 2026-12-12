@@ -7,8 +7,8 @@ export function organizationIdFromAdminPath(pathname: string) {
 }
 
 export function accountAvatarUrl(
-  role: "platform" | "partner" | "owner",
+  role: "platform" | "partner" | "owner" | "customer",
   partnerLogoUrl?: string | null,
 ) {
-  return role === "owner" ? undefined : partnerLogoUrl || undefined;
+  return role === "owner" || role === "customer" ? undefined : partnerLogoUrl || undefined;
 }

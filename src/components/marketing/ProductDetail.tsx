@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, Clock3, FileCheck2, Heart, Images, LoaderCircle, LockKeyhole, Mail, MapPin, MessageSquare, MonitorSmartphone, Package, Palette, Play, Printer, QrCode, Share2, Smartphone, Type, UploadCloud } from "lucide-react";
 import { productSlug, type CatalogItem, type ProductCategory } from "@/lib/product-collections";
+import { InvitationRenderer } from "@/components/invitation/InvitationRenderer";
+import { defaultDigitalInvitationContent } from "@/lib/digital-invitation";
 import styles from "./product-detail.module.css";
 import { UnifiedHeader } from "./UnifiedHeader";
 
@@ -77,8 +79,41 @@ function LoadingExperience({ item }: { item: CatalogItem }) {
 }
 
 function DigitalInvitationExperience({ item }: { item: CatalogItem }) {
-  const [names, setNames] = useState("Ela & Deniz"); const [date, setDate] = useState("14 Eylül 2026"); const [venue, setVenue] = useState("Sahil Sultan Yalısı");
-  return <section className={styles.editorExperience} id="urun-deneyimi"><ExperienceHead kicker="CANLI KİŞİSELLEŞTİRME" title="Bilgileri girin, davetiyeyi aynı anda görün." text="Düzenleme alanı ve telefon önizlemesi aynı ekranda tutularak seçimlerin sonucu anında görünür." /><div className={styles.editorShell}><div className={styles.editorFields}><div className={styles.editorSectionTitle}><span>01</span><div><strong>Çift bilgileri</strong><small>Davetiyede görünecek temel bilgiler</small></div></div><label>İsimler<input value={names} onChange={(event) => setNames(event.target.value)} /></label><div className={styles.twoFields}><label>Tarih<input value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Saat<input defaultValue="20:00" /></label></div><label>Mekan<input value={venue} onChange={(event) => setVenue(event.target.value)} /></label><label>Davet metni<textarea defaultValue="Bu özel günümüzde sizleri de aramızda görmekten mutluluk duyarız." /></label><div className={styles.editorToggles}><span><CalendarDays /> Takvime ekle <b>Açık</b></span><span><MapPin /> Yol tarifi <b>Açık</b></span><span><Images /> Galeri <b>Açık</b></span></div></div><div className={styles.livePreview}><span>CANLI ÖNİZLEME</span><div className={styles.previewPhone}><Image src={item.surfaces.invitation} alt={`${item.name} dijital davetiye`} fill sizes="300px" /></div><div className={styles.previewCaption}><strong>{names || "İsimleriniz"}</strong><span>{date || "Etkinlik tarihi"} · {venue || "Mekan"}</span></div></div></div></section>;
+  const [brideName, setBrideName] = useState("Ela");
+  const [groomName, setGroomName] = useState("Deniz");
+  const [brideFamily, setBrideFamily] = useState("Yılmaz Ailesi");
+  const [groomFamily, setGroomFamily] = useState("Kaya Ailesi");
+  const [eventType, setEventType] = useState("Düğün");
+  const [date, setDate] = useState("2026-09-14");
+  const [time, setTime] = useState("20:00");
+  const [venue, setVenue] = useState("Sahil Sultan Yalısı");
+  const [venueAddress, setVenueAddress] = useState("İstanbul");
+  const [mapUrl, setMapUrl] = useState("");
+  const [message, setMessage] = useState("Bu özel günümüzde sizleri de aramızda görmekten mutluluk duyarız.");
+  const isAltinDamask = item.collection === "altin-damask-v1";
+  const liveContent = {
+    ...defaultDigitalInvitationContent,
+    theme_id: "altin-damask" as const,
+    bride_name: brideName || "Gelin",
+    groom_name: groomName || "Damat",
+    bride_family: brideFamily,
+    groom_family: groomFamily,
+    event_type: eventType,
+    event_date: date,
+    event_time: time,
+    venue,
+    venue_address: venueAddress,
+    map_url: mapUrl,
+    message,
+    loading_style: "none" as const,
+    gallery_images: [
+      "/digital-invitation/botanical/gallery-1.jpg",
+      "/digital-invitation/botanical/gallery-2.jpg",
+      "/digital-invitation/botanical/gallery-3.jpg",
+    ],
+  };
+
+  return <section className={styles.editorExperience} id="urun-deneyimi"><ExperienceHead kicker="CANLI KİŞİSELLEŞTİRME" title="Bilgileri girin, davetiyeyi aynı anda görün." text="Düzenleme alanı ve telefon önizlemesi aynı ekranda tutularak seçimlerin sonucu anında görünür." /><div className={styles.editorShell}><div className={styles.editorFields}><div className={styles.editorSectionTitle}><span>01</span><div><strong>Çift bilgileri</strong><small>Davetiyede görünecek çift, aile ve etkinlik bilgileri</small></div></div><div className={styles.twoFields}><label>Gelin adı<input value={brideName} onChange={(event) => setBrideName(event.target.value)} /></label><label>Damat adı<input value={groomName} onChange={(event) => setGroomName(event.target.value)} /></label></div><div className={styles.twoFields}><label>Gelin ailesi<input value={brideFamily} onChange={(event) => setBrideFamily(event.target.value)} /></label><label>Damat ailesi<input value={groomFamily} onChange={(event) => setGroomFamily(event.target.value)} /></label></div><label>Davet türü<select value={eventType} onChange={(event) => setEventType(event.target.value)}><option>Düğün</option><option>Nikâh</option><option>Nişan</option><option>Kına gecesi</option><option>Sünnet</option><option>Diğer</option></select></label><div className={styles.twoFields}><label>Tarih<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Saat<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label></div><label>Mekân adı<input value={venue} onChange={(event) => setVenue(event.target.value)} /></label><label>Mekân adresi<textarea value={venueAddress} onChange={(event) => setVenueAddress(event.target.value)} /></label><label>Yol tarifi bağlantısı <small>(isteğe bağlı)</small><input type="url" inputMode="url" placeholder="https://maps.google.com/..." value={mapUrl} onChange={(event) => setMapUrl(event.target.value)} /></label><label>Davet metni<textarea value={message} onChange={(event) => setMessage(event.target.value)} /></label><div className={styles.editorToggles}><span><CalendarDays /> Takvime ekle <b>Açık</b></span><span><MapPin /> Yol tarifi <b>{mapUrl ? "Açık" : "Bağlantı bekliyor"}</b></span><span><Images /> Galeri <b>Açık</b></span></div></div><div className={styles.livePreview}><span>CANLI ÖNİZLEME</span><div className={styles.previewPhone}>{isAltinDamask ? <div className={styles.previewLive}><InvitationRenderer content={liveContent} preview /></div> : <Image src={item.surfaces.invitation} alt={`${item.name} dijital davetiye`} fill sizes="300px" />}</div><div className={styles.previewCaption}><strong>{[brideName, groomName].filter(Boolean).join(" & ") || "İsimleriniz"}</strong><span>{date || "Etkinlik tarihi"} · {venue || "Mekân"}</span></div></div></div></section>;
 }
 
 function PhysicalInvitationExperience() {

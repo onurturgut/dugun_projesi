@@ -239,6 +239,11 @@ try {
   await Promise.all([
     db.collection("partners").createIndex({ id: 1 }, { unique: true }),
     db.collection("users").createIndex({ id: 1 }, { unique: true }),
+    db.collection("product_favorites").createIndex(
+      { user_id: 1, product_key: 1 },
+      { unique: true },
+    ),
+    db.collection("registration_attempts").createIndex({ created_at: 1 }, { expireAfterSeconds: 3600 }),
     db.collection("weddings").createIndex({ partner_id: 1, owner_id: 1 }),
     db.collection("weddings").createIndex({ expires_at: 1 }),
     db.collection("design_snapshots").createIndex({ id: 1 }, { unique: true }),

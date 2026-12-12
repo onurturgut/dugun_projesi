@@ -22,6 +22,10 @@ These rules apply to every project agent and sub-agent.
 
 Bir fiziksel davetiye referansından ShineQR QR kartı, karşılama tabelası, mobil ekran veya satış sunumu oluşturulacağı zaman çalışmaya başlamadan önce kökteki `ürün_oluşturma.md` dosyasının tamamını oku ve uygula. Kullanıcının açık güncel talebi bu standarttan farklıysa kullanıcı talebi önceliklidir ve sapma teslim raporunda belirtilir.
 
+## Dijital davetiye standardı
+
+Yeni bir dijital davetiye teması, canlı kişiselleştirme formu veya yayınlanan davetiye görünümü oluşturulacağı ya da değiştirileceği zaman çalışmaya başlamadan önce kökteki `dijital_davetiye_standardı.md` dosyasının tamamını oku ve uygula. Fiziksel bir davetiye referans alınıyorsa iki standart birlikte uygulanır. Kullanıcının açık güncel talebi bu standarttan farklıysa kullanıcı talebi önceliklidir ve sapma teslim raporunda belirtilir.
+
 Agents must not deploy, merge, access production secrets, mutate production data, make payments, submit legal or tax filings, or delete the previous approved version. Those actions require explicit human authorization. Approval of a report is not authorization for deployment or deletion.
 
 ## Standard report contract

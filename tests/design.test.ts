@@ -53,7 +53,7 @@ import {
 import { weddingPhoneMockups } from "../src/lib/wedding-phone-mockups";
 import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, digitalInvitationThemes, invitationGalleryBelongsToWedding, invitationRsvpUrl, invitationTextPresent, priceSnapshotIncludesDigitalInvitation } from "../src/lib/digital-invitation";
 
-test("digital invitation defaults remain backward compatible and Bluebell asset is bundled", () => {
+test("digital invitation defaults remain backward compatible and theme assets are bundled", () => {
   assert.equal(defaultDigitalInvitationContent.theme_id, "botanical");
   assert.equal(defaultDigitalInvitationContent.show_countdown, true);
   assert.equal(defaultDigitalInvitationContent.show_families, true);
@@ -61,7 +61,7 @@ test("digital invitation defaults remain backward compatible and Bluebell asset 
   assert.equal(defaultDigitalInvitationContent.show_story, true);
   assert.equal(defaultDigitalInvitationContent.loading_style, "theme");
   assert.equal(defaultDigitalInvitationContent.animation_intensity, "rich");
-  assert.deepEqual(digitalInvitationThemes.map((theme) => theme.id), ["botanical", "bluebell-timeless"]);
+  assert.deepEqual(digitalInvitationThemes.map((theme) => theme.id), ["botanical", "bluebell-timeless", "altin-damask"]);
   assert.equal(new Set(digitalInvitationThemes.map((theme) => theme.id)).size, digitalInvitationThemes.length);
   for (const theme of digitalInvitationThemes) {
     assert.equal(existsSync(`public${theme.image}`), true);
@@ -69,6 +69,10 @@ test("digital invitation defaults remain backward compatible and Bluebell asset 
   }
   assert.equal(
     existsSync("public/digital-invitation/bluebell/bluebell-watercolor.png"),
+    true,
+  );
+  assert.equal(
+    existsSync("public/digital-invitation/altin-damask/invitation-background.png"),
     true,
   );
 });

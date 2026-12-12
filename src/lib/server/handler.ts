@@ -102,6 +102,7 @@ import type {
   BusinessCrmJob,
   BusinessCrmDocument,
   PaymentPlanTemplate,
+  ProductFavorite,
 } from "@/lib/models";
 import {
   freezePaymentPlan,
@@ -168,6 +169,7 @@ import {
 import { approvedPrintSource, canTransitionPrintJob } from "@/lib/print-jobs";
 import { sendPasswordResetEmail } from "./email";
 import { createPaymentQuote } from "./payment-quote";
+import { catalogs, productSlug, type ProductCategory } from "@/lib/product-collections";
 import { buildCustomerCurrentAccounts } from "@/lib/current-accounts";
 import {
   canManagePartnerSettings,
@@ -602,6 +604,7 @@ export async function handle(
       route === "auth/me" ||
       route === "auth/password" ||
       route === "auth/preferences" ||
+      route === "favorites" ||
       route === "auth/preview-stop" ||
       route.startsWith("auth/2fa/") ||
       route.startsWith("auth/sessions")
@@ -869,7 +872,7 @@ export async function handle(
         !valid ||
         !account ||
         account.disabled ||
-        !["platform", "partner", "owner"].includes(account.role)
+        !["platform", "partner", "owner", "customer"].includes(account.role)
       ) {
         await audit(
           req,
@@ -881,7 +884,7 @@ export async function handle(
         throw new HttpError(401, "Kullanıcı adı veya şifre hatalı.");
       }
       if (
-        account.role !== "platform" &&
+        account.role !== "platform" && account.role !== "customer" &&
         !(await database
           .collection("partners")
           .findOne({ id: account.partner_id, active: true }))
@@ -939,7 +942,107 @@ export async function handle(
       return json({
         ok: true,
         must_change_password: !!account.must_change_password,
+        role: account.role,
       });
+    }
+    if (route === "auth/register" && method === "POST") {
+      const registrationPassword = z.string().min(12).max(64)
+        .regex(/[a-z]/, "Parola en az bir küçük harf içermeli.")
+        .regex(/[A-Z]/, "Parola en az bir büyük harf içermeli.")
+        .regex(/[0-9]/, "Parola en az bir rakam içermeli.");
+      const input = z.object({
+        account_type: z.enum(["business", "individual"]),
+        display_name: z.string().trim().min(2).max(100),
+        email: loginName,
+        phone: z.string().regex(/^0[0-9]{10}$/).or(z.literal("")).default(""),
+        password: registrationPassword,
+        business_name: z.string().trim().min(2).max(160).optional(),
+        business_type: z.enum(BUSINESS_TYPES).optional(),
+      }).strict().superRefine((value, context) => {
+        if (value.account_type === "business" && !value.business_name)
+          context.addIssue({ code: "custom", path: ["business_name"], message: "İşletme adı gerekli." });
+        if (value.account_type === "business" && !value.business_type)
+          context.addIssue({ code: "custom", path: ["business_type"], message: "İşletme türü gerekli." });
+      }).parse(await req.json());
+      const registrationIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+      const registrationAttempts = database.collection("registration_attempts");
+      const registrationSince = new Date(Date.now() - 60 * 60_000);
+      if (await registrationAttempts.countDocuments({ ip_key: hash(registrationIp), created_at: { $gt: registrationSince } }) >= 5)
+        throw new HttpError(429, "Çok fazla kayıt denemesi. Bir saat sonra tekrar deneyin.");
+      await registrationAttempts.insertOne({ ip_key: hash(registrationIp), created_at: new Date() });
+      const accountId = randomUUID();
+      const partnerId = input.account_type === "business" ? randomUUID() : null;
+      const now = new Date().toISOString();
+      const transaction = (await mongoClient()).startSession();
+      try {
+        await transaction.withTransaction(async () => {
+          if (partnerId) {
+            const partner: Partner = {
+              id: partnerId,
+              name: input.business_name!,
+              phone: input.phone || undefined,
+              address: "",
+              logo_url: "",
+              active: true,
+              business_types: [input.business_type!],
+              created_at: now,
+            };
+            await database.collection<Partner>("partners").insertOne(
+              { ...partner, storefront: defaultStorefront(partner) },
+              { session: transaction },
+            );
+          }
+          await database.collection("users").insertOne({
+            id: accountId,
+            email: input.email,
+            display_name: input.display_name,
+            phone: input.phone || undefined,
+            ...(await passwordFields(input.password)),
+            role: partnerId ? "partner" : "customer",
+            ...(partnerId ? { staff_role: "partner_owner" } : {}),
+            partner_id: partnerId,
+            must_change_password: false,
+            disabled: false,
+            created_at: now,
+          }, { session: transaction });
+        });
+      } catch (reason) {
+        if (reason instanceof MongoServerError && reason.code === 11000)
+          throw new HttpError(409, "Bu e-posta adresiyle daha önce hesap oluşturulmuş.");
+        throw reason;
+      } finally {
+        await transaction.endSession();
+      }
+      await audit(req, "auth.registered", { id: accountId, role: partnerId ? "partner" : "customer", partner_id: partnerId }, { account_type: input.account_type });
+      return json({ ok: true, account_type: input.account_type }, 201);
+    }
+    if (route === "favorites" && method === "GET" && user) {
+      return json(await database.collection<ProductFavorite>("product_favorites")
+        .find({ user_id: user.id }, { projection: { _id: 0 } })
+        .sort({ created_at: -1 }).toArray());
+    }
+    if (route === "favorites" && method === "POST" && user) {
+      const input = z.object({
+        category: z.enum(["tum-urunler", "wedding-ekranlari", "dijital-davetiyeler", "loading-ekranlari", "qr-kod-tasarimlari", "fiziksel-davetiyeler", "paketler"]),
+        product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
+      }).strict().parse(await req.json());
+      const exists = catalogs[input.category as ProductCategory].items.some((item) => productSlug(item.name) === input.product_slug);
+      if (!exists) throw new HttpError(404, "Ürün bulunamadı.");
+      const productKey = `${input.category}:${input.product_slug}`;
+      const favorite: ProductFavorite = { id: randomUUID(), user_id: user.id, product_key: productKey, ...input, created_at: new Date().toISOString() };
+      try {
+        await database.collection<ProductFavorite>("product_favorites").insertOne(favorite);
+      } catch (reason) {
+        if (!(reason instanceof MongoServerError && reason.code === 11000)) throw reason;
+      }
+      await audit(req, "favorite.added", user, { product_key: productKey });
+      return json(favorite, 201);
+    }
+    if (route === "favorites" && method === "DELETE" && user) {
+      const input = z.object({ product_key: z.string().min(5).max(220) }).strict().parse(await req.json());
+      await database.collection<ProductFavorite>("product_favorites").deleteOne({ user_id: user.id, product_key: input.product_key });
+      await audit(req, "favorite.removed", user, { product_key: input.product_key });
+      return json({ ok: true });
     }
     if (route === "auth/forgot-password" && method === "POST") {
       const { email } = z.object({ email: loginName }).parse(await req.json());
@@ -9972,7 +10075,7 @@ export async function handle(
           const input = z
             .object({
               theme_id: z
-                .enum(["botanical", "bluebell-timeless"])
+                .enum(["botanical", "bluebell-timeless", "altin-damask"])
                 .default("botanical"),
               bride_name: z.string().trim().min(1).max(80).optional(),
               groom_name: z.string().trim().min(1).max(80).optional(),

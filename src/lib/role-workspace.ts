@@ -121,6 +121,15 @@ export function workspaceForAccount(account: Pick<Account, "role" | "staff_role"
       ],
     };
   }
+  if (account.role === "customer") {
+    return {
+      eyebrow: "BİREYSEL HESAP",
+      title: "Beğendiğiniz tasarımlar tek yerde",
+      description: "Favorilerinizi inceleyin ve hazır olduğunuzda organizasyonunuzu oluşturun.",
+      primaryAction: { label: "Ürünleri keşfet", href: "/urunlerimiz/tum-urunler" },
+      modules: [],
+    };
+  }
   const businessType = account.business_types?.[0] || (account.staff_role === "photographer" ? "photography" : account.staff_role === "print_vendor" ? "print_vendor" : "other");
   const copy = businessCopy[businessType];
   const operationalModule: WorkspaceModule = businessType === "print_vendor"
