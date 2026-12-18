@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, ShoppingBag, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { navigation } from "./data";
 import styles from "./unified-header.module.css";
@@ -36,9 +36,10 @@ export function UnifiedHeader() {
           </Link>
         ))}
       </nav>
-      <Link href="/auth" className={styles.partnerButton}>
-        Giriş Yap
-      </Link>
+      <div className={styles.headerActions}>
+        <Link href="/sepet" className={styles.cartLink} aria-label="Sepeti aç"><ShoppingBag aria-hidden="true" />Sepet</Link>
+        <Link href="/auth" className={styles.partnerButton}>Giriş Yap</Link>
+      </div>
       <button
         className={styles.menuButton}
         type="button"
@@ -64,7 +65,7 @@ export function UnifiedHeader() {
                 </Link>
               ))}
             </nav>
-            <Link href="/auth" className={styles.mobilePartner}>Giriş Yap</Link>
+            <div className={styles.mobileActions}><Link href="/sepet"><ShoppingBag aria-hidden="true" />Sepet</Link><Link href="/auth" className={styles.mobilePartner}>Giriş Yap</Link></div>
           </aside>
         </div>
       ) : null}

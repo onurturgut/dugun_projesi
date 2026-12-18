@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function ProductsPage() {
-  return <ProductsCatalog />;
+  return <ProductsCatalog category="qr-wedding-paketleri" />;
 }

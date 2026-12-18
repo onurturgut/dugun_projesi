@@ -146,7 +146,13 @@ export interface BusinessCrmExpense {
 }
 export interface BusinessCrmDocument {
   id: string;
-  type: "receipt" | "invoice" | "expense_receipt" | "proposal" | "delivery" | "other";
+  type:
+    | "receipt"
+    | "invoice"
+    | "expense_receipt"
+    | "proposal"
+    | "delivery"
+    | "other";
   file_name: string;
   mime_type: string;
   size_bytes: number;
@@ -357,6 +363,87 @@ export interface ProductFavorite {
   product_slug: string;
   created_at: string;
 }
+export interface QrCopyOption {
+  id: string;
+  text: string;
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  updated_by: string;
+}
+export interface QrWeddingCartItem {
+  id: string;
+  user_id: string;
+  quantity: 1;
+  product_category: "qr-wedding-paketleri";
+  product_slug: string;
+  collection_id: string;
+  package_snapshot: {
+    catalog_version: number;
+    code: string;
+    name: string;
+    currency: "TRY";
+    gross_cents: number;
+    vat_rate_bps: number;
+    qr_quantity: number;
+    welcome_sign_quantity: number;
+    upload_days: number;
+    retention_months: number;
+    bulk_download: true;
+    loading_page: true;
+    wedding_page: true;
+  };
+  personalization: {
+    qr_orientation: "horizontal" | "vertical";
+    event_type: "nişan" | "düğün" | "kına" | "sünnet" | "özel etkinlik";
+    bride_name?: string;
+    groom_name?: string;
+    participant_name?: string;
+    event_date: string;
+    copy_option_id?: string;
+    custom_copy?: string;
+    resolved_copy: string;
+  };
+  created_at: string;
+  updated_at: string;
+}
+export interface PhysicalInvitationCartItem {
+  id: string;
+  user_id: string;
+  quantity: 1;
+  product_category: "fiziksel-davetiyeler";
+  product_slug: string;
+  collection_id: string;
+  product_snapshot: {
+    version: 1;
+    name: string;
+    image: string;
+    price_mode: "quote_only";
+  };
+  personalization: {
+    invitation_print: string;
+    envelope_print: string;
+    event_type: "Düğün" | "Nişan" | "Sünnet" | "Diğer";
+    bride_name: string;
+    groom_name: string;
+    bride_father_name: string;
+    bride_mother_name: string;
+    groom_father_name: string;
+    groom_mother_name: string;
+    event_date: string;
+    event_time: string;
+    venue: string;
+    venue_phone: string;
+    address: string;
+    invitation_text: string;
+    invitation_quantity: number | null;
+    order_note: string;
+  };
+  created_at: string;
+  updated_at: string;
+}
+export type CartItem = QrWeddingCartItem | PhysicalInvitationCartItem;
 export type MediaPermissions = {
   view: boolean;
   download: boolean;
@@ -638,13 +725,21 @@ export interface PaymentIntentRecord {
 export interface IntegrationOutboxEvent {
   id: string;
   idempotency_key: string;
-  capability: "payment" | "banking" | "sms" | "whatsapp" | "email" | "calendar" | "accounting";
+  capability:
+    | "payment"
+    | "banking"
+    | "sms"
+    | "whatsapp"
+    | "email"
+    | "calendar"
+    | "accounting";
   provider: string;
   event_type: string;
   tenant_id: string | null;
   aggregate_id: string;
   payload: Record<string, unknown>;
-  status: "pending" | "processing" | "delivered" | "retry_scheduled" | "dead_letter";
+  status:
+    "pending" | "processing" | "delivered" | "retry_scheduled" | "dead_letter";
   attempt_count: number;
   max_attempts: number;
   available_at: string;
@@ -662,10 +757,23 @@ export interface ProviderWebhookEvent {
   id: string;
   provider: string;
   provider_event_id: string;
-  capability: "payment" | "banking" | "sms" | "whatsapp" | "email" | "calendar" | "accounting";
+  capability:
+    | "payment"
+    | "banking"
+    | "sms"
+    | "whatsapp"
+    | "email"
+    | "calendar"
+    | "accounting";
   event_type: string;
   signature_verified: boolean;
-  status: "received" | "processing" | "processed" | "ignored" | "retry_scheduled" | "dead_letter";
+  status:
+    | "received"
+    | "processing"
+    | "processed"
+    | "ignored"
+    | "retry_scheduled"
+    | "dead_letter";
   payload_sha256: string;
   normalized_payload: Record<string, unknown>;
   attempt_count: number;

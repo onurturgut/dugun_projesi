@@ -103,6 +103,10 @@ import type {
   BusinessCrmDocument,
   PaymentPlanTemplate,
   ProductFavorite,
+  QrCopyOption,
+  QrWeddingCartItem,
+  PhysicalInvitationCartItem,
+  CartItem,
 } from "@/lib/models";
 import {
   freezePaymentPlan,
@@ -169,7 +173,18 @@ import {
 import { approvedPrintSource, canTransitionPrintJob } from "@/lib/print-jobs";
 import { sendPasswordResetEmail } from "./email";
 import { createPaymentQuote } from "./payment-quote";
-import { catalogs, productSlug, type ProductCategory } from "@/lib/product-collections";
+import {
+  catalogs,
+  productSlug,
+  type ProductCategory,
+} from "@/lib/product-collections";
+import {
+  defaultQrCopy,
+  eventTypes,
+  packageSnapshot as qrWeddingPackageSnapshot,
+  qrWeddingPackage,
+  type QrWeddingPackageCode,
+} from "@/lib/qr-wedding-packages";
 import { buildCustomerCurrentAccounts } from "@/lib/current-accounts";
 import {
   canManagePartnerSettings,
@@ -578,7 +593,8 @@ export async function handle(
     if (integrationWebhookMatch && method === "POST") {
       const [, capability, provider] = integrationWebhookMatch;
       const adapter = webhookAdapterFor(capability, provider);
-      if (!adapter) throw new HttpError(404, "Webhook sağlayıcısı etkin değil.");
+      if (!adapter)
+        throw new HttpError(404, "Webhook sağlayıcısı etkin değil.");
       let rawPayload: string;
       try {
         rawPayload = await readUtf8BodyLimited(req, 1_000_000);
@@ -587,14 +603,10 @@ export async function handle(
           throw new HttpError(413, "Webhook gövdesi 1 MB sınırını aşıyor.");
         throw new HttpError(400, "Webhook gövdesi geçerli UTF-8 değil.");
       }
-      const result = await ingestIntegrationWebhook(
-        await db(),
-        adapter,
-        {
-          raw_payload: rawPayload,
-          headers: Object.fromEntries(req.headers.entries()),
-        },
-      );
+      const result = await ingestIntegrationWebhook(await db(), adapter, {
+        raw_payload: rawPayload,
+        headers: Object.fromEntries(req.headers.entries()),
+      });
       if (result.status === "rejected")
         throw new HttpError(401, "Webhook imzası doğrulanamadı.");
       return json(result, result.status === "accepted" ? 202 : 200);
@@ -605,6 +617,7 @@ export async function handle(
       route === "auth/password" ||
       route === "auth/preferences" ||
       route === "favorites" ||
+      route.startsWith("cart") ||
       route === "auth/preview-stop" ||
       route.startsWith("auth/2fa/") ||
       route.startsWith("auth/sessions")
@@ -629,28 +642,44 @@ export async function handle(
       weddings = database.collection<Wedding>("weddings"),
       media = database.collection<Media>("media");
     if (
-      path.length === 4 && path[0] === "admin" && path[1] === "partners" &&
-      path[3] === "link-account" && method === "POST" && user
+      path.length === 4 &&
+      path[0] === "admin" &&
+      path[1] === "partners" &&
+      path[3] === "link-account" &&
+      method === "POST" &&
+      user
     ) {
       requirePlatform(user);
       const input = partnerAccountLinkInput.parse(await req.json());
       const [partner, account] = await Promise.all([
-        database.collection<Partner>("partners").findOne({ id: path[2], active: { $ne: false } }),
+        database
+          .collection<Partner>("partners")
+          .findOne({ id: path[2], active: { $ne: false } }),
         database.collection<Account>("users").findOne({ id: input.account_id }),
       ]);
       if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
       if (!account) throw new HttpError(404, "Hesap bulunamadı.");
-      const existingOwner = await database.collection<Account>("users").findOne({
-        partner_id: partner.id,
-        role: "partner",
-        staff_role: "partner_owner",
-        disabled: { $ne: true },
-      });
+      const existingOwner = await database
+        .collection<Account>("users")
+        .findOne({
+          partner_id: partner.id,
+          role: "partner",
+          staff_role: "partner_owner",
+          disabled: { $ne: true },
+        });
       if (existingOwner)
-        throw new HttpError(409, "Bu işletmeye bağlı aktif bir yetkili hesap zaten var.");
+        throw new HttpError(
+          409,
+          "Bu işletmeye bağlı aktif bir yetkili hesap zaten var.",
+        );
       if (!accountCanBeLinkedToPartner(account))
-        throw new HttpError(409, "Hesap etkin, işletme rolünde ve başka bir işletmeye bağlı olmamalıdır.");
-      const staffRole = initialStaffRoleForBusiness(partner.business_types || ["other"]);
+        throw new HttpError(
+          409,
+          "Hesap etkin, işletme rolünde ve başka bir işletmeye bağlı olmamalıdır.",
+        );
+      const staffRole = initialStaffRoleForBusiness(
+        partner.business_types || ["other"],
+      );
       const changed = await database.collection("users").findOneAndUpdate(
         {
           id: input.account_id,
@@ -663,10 +692,25 @@ export async function handle(
           ],
         },
         { $set: { partner_id: partner.id, staff_role: staffRole } },
-        { returnDocument: "after", projection: { _id: 0, id: 1, email: 1, display_name: 1, role: 1, staff_role: 1, partner_id: 1, disabled: 1 } },
+        {
+          returnDocument: "after",
+          projection: {
+            _id: 0,
+            id: 1,
+            email: 1,
+            display_name: 1,
+            role: 1,
+            staff_role: 1,
+            partner_id: 1,
+            disabled: 1,
+          },
+        },
       );
       if (!changed)
-        throw new HttpError(409, "Hesap başka bir işlemde bağlandı. Listeyi yenileyip tekrar deneyin.");
+        throw new HttpError(
+          409,
+          "Hesap başka bir işlemde bağlandı. Listeyi yenileyip tekrar deneyin.",
+        );
       await audit(req, "partner.account_linked", user, {
         partner_id: partner.id,
         account_id: changed.id,
@@ -884,7 +928,8 @@ export async function handle(
         throw new HttpError(401, "Kullanıcı adı veya şifre hatalı.");
       }
       if (
-        account.role !== "platform" && account.role !== "customer" &&
+        account.role !== "platform" &&
+        account.role !== "customer" &&
         !(await database
           .collection("partners")
           .findOne({ id: account.partner_id, active: true }))
@@ -946,30 +991,63 @@ export async function handle(
       });
     }
     if (route === "auth/register" && method === "POST") {
-      const registrationPassword = z.string().min(12).max(64)
+      const registrationPassword = z
+        .string()
+        .min(12)
+        .max(64)
         .regex(/[a-z]/, "Parola en az bir küçük harf içermeli.")
         .regex(/[A-Z]/, "Parola en az bir büyük harf içermeli.")
         .regex(/[0-9]/, "Parola en az bir rakam içermeli.");
-      const input = z.object({
-        account_type: z.enum(["business", "individual"]),
-        display_name: z.string().trim().min(2).max(100),
-        email: loginName,
-        phone: z.string().regex(/^0[0-9]{10}$/).or(z.literal("")).default(""),
-        password: registrationPassword,
-        business_name: z.string().trim().min(2).max(160).optional(),
-        business_type: z.enum(BUSINESS_TYPES).optional(),
-      }).strict().superRefine((value, context) => {
-        if (value.account_type === "business" && !value.business_name)
-          context.addIssue({ code: "custom", path: ["business_name"], message: "İşletme adı gerekli." });
-        if (value.account_type === "business" && !value.business_type)
-          context.addIssue({ code: "custom", path: ["business_type"], message: "İşletme türü gerekli." });
-      }).parse(await req.json());
-      const registrationIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+      const input = z
+        .object({
+          account_type: z.enum(["business", "individual"]),
+          display_name: z.string().trim().min(2).max(100),
+          email: loginName,
+          phone: z
+            .string()
+            .regex(/^0[0-9]{10}$/)
+            .or(z.literal(""))
+            .default(""),
+          password: registrationPassword,
+          business_name: z.string().trim().min(2).max(160).optional(),
+          business_type: z.enum(BUSINESS_TYPES).optional(),
+        })
+        .strict()
+        .superRefine((value, context) => {
+          if (value.account_type === "business" && !value.business_name)
+            context.addIssue({
+              code: "custom",
+              path: ["business_name"],
+              message: "İşletme adı gerekli.",
+            });
+          if (value.account_type === "business" && !value.business_type)
+            context.addIssue({
+              code: "custom",
+              path: ["business_type"],
+              message: "İşletme türü gerekli.",
+            });
+        })
+        .parse(await req.json());
+      const registrationIp =
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") ||
+        "unknown";
       const registrationAttempts = database.collection("registration_attempts");
       const registrationSince = new Date(Date.now() - 60 * 60_000);
-      if (await registrationAttempts.countDocuments({ ip_key: hash(registrationIp), created_at: { $gt: registrationSince } }) >= 5)
-        throw new HttpError(429, "Çok fazla kayıt denemesi. Bir saat sonra tekrar deneyin.");
-      await registrationAttempts.insertOne({ ip_key: hash(registrationIp), created_at: new Date() });
+      if (
+        (await registrationAttempts.countDocuments({
+          ip_key: hash(registrationIp),
+          created_at: { $gt: registrationSince },
+        })) >= 5
+      )
+        throw new HttpError(
+          429,
+          "Çok fazla kayıt denemesi. Bir saat sonra tekrar deneyin.",
+        );
+      await registrationAttempts.insertOne({
+        ip_key: hash(registrationIp),
+        created_at: new Date(),
+      });
       const accountId = randomUUID();
       const partnerId = input.account_type === "business" ? randomUUID() : null;
       const now = new Date().toISOString();
@@ -987,61 +1065,383 @@ export async function handle(
               business_types: [input.business_type!],
               created_at: now,
             };
-            await database.collection<Partner>("partners").insertOne(
-              { ...partner, storefront: defaultStorefront(partner) },
-              { session: transaction },
-            );
+            await database
+              .collection<Partner>("partners")
+              .insertOne(
+                { ...partner, storefront: defaultStorefront(partner) },
+                { session: transaction },
+              );
           }
-          await database.collection("users").insertOne({
-            id: accountId,
-            email: input.email,
-            display_name: input.display_name,
-            phone: input.phone || undefined,
-            ...(await passwordFields(input.password)),
-            role: partnerId ? "partner" : "customer",
-            ...(partnerId ? { staff_role: "partner_owner" } : {}),
-            partner_id: partnerId,
-            must_change_password: false,
-            disabled: false,
-            created_at: now,
-          }, { session: transaction });
+          await database.collection("users").insertOne(
+            {
+              id: accountId,
+              email: input.email,
+              display_name: input.display_name,
+              phone: input.phone || undefined,
+              ...(await passwordFields(input.password)),
+              role: partnerId ? "partner" : "customer",
+              ...(partnerId ? { staff_role: "partner_owner" } : {}),
+              partner_id: partnerId,
+              must_change_password: false,
+              disabled: false,
+              created_at: now,
+            },
+            { session: transaction },
+          );
         });
       } catch (reason) {
         if (reason instanceof MongoServerError && reason.code === 11000)
-          throw new HttpError(409, "Bu e-posta adresiyle daha önce hesap oluşturulmuş.");
+          throw new HttpError(
+            409,
+            "Bu e-posta adresiyle daha önce hesap oluşturulmuş.",
+          );
         throw reason;
       } finally {
         await transaction.endSession();
       }
-      await audit(req, "auth.registered", { id: accountId, role: partnerId ? "partner" : "customer", partner_id: partnerId }, { account_type: input.account_type });
+      await audit(
+        req,
+        "auth.registered",
+        {
+          id: accountId,
+          role: partnerId ? "partner" : "customer",
+          partner_id: partnerId,
+        },
+        { account_type: input.account_type },
+      );
       return json({ ok: true, account_type: input.account_type }, 201);
     }
     if (route === "favorites" && method === "GET" && user) {
-      return json(await database.collection<ProductFavorite>("product_favorites")
-        .find({ user_id: user.id }, { projection: { _id: 0 } })
-        .sort({ created_at: -1 }).toArray());
+      return json(
+        await database
+          .collection<ProductFavorite>("product_favorites")
+          .find({ user_id: user.id }, { projection: { _id: 0 } })
+          .sort({ created_at: -1 })
+          .toArray(),
+      );
     }
     if (route === "favorites" && method === "POST" && user) {
-      const input = z.object({
-        category: z.enum(["tum-urunler", "wedding-ekranlari", "dijital-davetiyeler", "loading-ekranlari", "qr-kod-tasarimlari", "fiziksel-davetiyeler", "paketler"]),
-        product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
-      }).strict().parse(await req.json());
-      const exists = catalogs[input.category as ProductCategory].items.some((item) => productSlug(item.name) === input.product_slug);
+      const input = z
+        .object({
+          category: z.enum([
+            "tum-urunler",
+            "wedding-ekranlari",
+            "dijital-davetiyeler",
+            "loading-ekranlari",
+            "qr-kod-tasarimlari",
+            "fiziksel-davetiyeler",
+            "paketler",
+          ]),
+          product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
+        })
+        .strict()
+        .parse(await req.json());
+      const exists = catalogs[input.category as ProductCategory].items.some(
+        (item) => productSlug(item.name) === input.product_slug,
+      );
       if (!exists) throw new HttpError(404, "Ürün bulunamadı.");
       const productKey = `${input.category}:${input.product_slug}`;
-      const favorite: ProductFavorite = { id: randomUUID(), user_id: user.id, product_key: productKey, ...input, created_at: new Date().toISOString() };
+      const favorite: ProductFavorite = {
+        id: randomUUID(),
+        user_id: user.id,
+        product_key: productKey,
+        ...input,
+        created_at: new Date().toISOString(),
+      };
       try {
-        await database.collection<ProductFavorite>("product_favorites").insertOne(favorite);
+        await database
+          .collection<ProductFavorite>("product_favorites")
+          .insertOne(favorite);
       } catch (reason) {
-        if (!(reason instanceof MongoServerError && reason.code === 11000)) throw reason;
+        if (!(reason instanceof MongoServerError && reason.code === 11000))
+          throw reason;
       }
       await audit(req, "favorite.added", user, { product_key: productKey });
       return json(favorite, 201);
     }
     if (route === "favorites" && method === "DELETE" && user) {
-      const input = z.object({ product_key: z.string().min(5).max(220) }).strict().parse(await req.json());
-      await database.collection<ProductFavorite>("product_favorites").deleteOne({ user_id: user.id, product_key: input.product_key });
-      await audit(req, "favorite.removed", user, { product_key: input.product_key });
+      const input = z
+        .object({ product_key: z.string().min(5).max(220) })
+        .strict()
+        .parse(await req.json());
+      await database
+        .collection<ProductFavorite>("product_favorites")
+        .deleteOne({ user_id: user.id, product_key: input.product_key });
+      await audit(req, "favorite.removed", user, {
+        product_key: input.product_key,
+      });
+      return json({ ok: true });
+    }
+    if (route === "qr-copy-options" && method === "GET") {
+      const options = await database
+        .collection<QrCopyOption>("qr_copy_options")
+        .find({ active: true }, { projection: { _id: 0 } })
+        .sort({ sort_order: 1, created_at: 1 })
+        .toArray();
+      return json(
+        options.length
+          ? options
+          : defaultQrCopy.map((text, index) => ({
+              id: `default-${index + 1}`,
+              text,
+            })),
+      );
+    }
+    if (route === "admin/qr-copy-options" && method === "GET" && user) {
+      requirePlatform(user);
+      return json(
+        await database
+          .collection<QrCopyOption>("qr_copy_options")
+          .find({}, { projection: { _id: 0 } })
+          .sort({ sort_order: 1, created_at: 1 })
+          .toArray(),
+      );
+    }
+    if (route === "admin/qr-copy-options" && method === "POST" && user) {
+      requirePlatform(user);
+      const input = z
+        .object({
+          text: z.string().trim().min(5).max(500),
+          sort_order: z.number().int().min(0).max(10_000).default(0),
+        })
+        .strict()
+        .parse(await req.json());
+      const now = new Date().toISOString();
+      const option: QrCopyOption = {
+        id: randomUUID(),
+        text: input.text,
+        active: true,
+        sort_order: input.sort_order,
+        created_at: now,
+        updated_at: now,
+        updated_by: user.id,
+      };
+      await database
+        .collection<QrCopyOption>("qr_copy_options")
+        .insertOne(option);
+      await audit(req, "product.qr_copy_created", user, {
+        option_id: option.id,
+      });
+      return json(option, 201);
+    }
+    if (
+      path[0] === "admin" &&
+      path[1] === "qr-copy-options" &&
+      path[2] &&
+      method === "PATCH" &&
+      user
+    ) {
+      requirePlatform(user);
+      const input = z
+        .object({
+          text: z.string().trim().min(5).max(500).optional(),
+          active: z.boolean().optional(),
+          sort_order: z.number().int().min(0).max(10_000).optional(),
+        })
+        .strict()
+        .refine((value) => Object.keys(value).length > 0)
+        .parse(await req.json());
+      const result = await database
+        .collection<QrCopyOption>("qr_copy_options")
+        .updateOne(
+          { id: path[2] },
+          {
+            $set: {
+              ...input,
+              updated_at: new Date().toISOString(),
+              updated_by: user.id,
+            },
+          },
+        );
+      if (!result.matchedCount)
+        throw new HttpError(404, "QR metni bulunamadı.");
+      await audit(req, "product.qr_copy_updated", user, {
+        option_id: path[2],
+        changes: Object.keys(input),
+      });
+      return json({ ok: true });
+    }
+    if (route === "cart" && method === "GET" && user) {
+      return json(
+        await database
+          .collection<CartItem>("cart_items")
+          .find({ user_id: user.id }, { projection: { _id: 0 } })
+          .sort({ created_at: -1 })
+          .toArray(),
+      );
+    }
+    if (route === "cart" && method === "POST" && user) {
+      const body = await req.json();
+      if (body?.product_category === "fiziksel-davetiyeler") {
+        const input = z.object({
+          product_category: z.literal("fiziksel-davetiyeler"),
+          product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
+          collection_id: z.string().regex(/^[a-z0-9-]{2,120}$/),
+          invitation_print: z.string().trim().max(120),
+          envelope_print: z.string().trim().max(120),
+          event_type: z.enum(["Düğün", "Nişan", "Sünnet", "Diğer"]),
+          bride_name: z.string().trim().max(80),
+          groom_name: z.string().trim().max(80),
+          bride_father_name: z.string().trim().max(80),
+          bride_mother_name: z.string().trim().max(80),
+          groom_father_name: z.string().trim().max(80),
+          groom_mother_name: z.string().trim().max(80),
+          event_date: z.union([z.literal(""), z.string().date()]),
+          event_time: z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
+          venue: z.string().trim().max(160),
+          venue_phone: z.string().trim().max(40),
+          address: z.string().trim().max(600),
+          invitation_text: z.string().trim().max(1200),
+          invitation_quantity: z.number().int().min(1).max(100_000).nullable(),
+          order_note: z.string().trim().max(600),
+        }).strict().parse(body);
+        const catalogItem = catalogs["fiziksel-davetiyeler"].items.find(
+          (item) => item.collection === input.collection_id,
+        );
+        if (!catalogItem || input.product_slug !== catalogItem.collection)
+          throw new HttpError(404, "Fiziksel davetiye ürünü bulunamadı.");
+        const now = new Date().toISOString();
+        const cartItem: PhysicalInvitationCartItem = {
+          id: randomUUID(),
+          user_id: user.id,
+          quantity: 1,
+          product_category: "fiziksel-davetiyeler",
+          product_slug: input.product_slug,
+          collection_id: input.collection_id,
+          product_snapshot: {
+            version: 1,
+            name: catalogItem.name,
+            image: catalogItem.image,
+            price_mode: "quote_only",
+          },
+          personalization: {
+            invitation_print: input.invitation_print,
+            envelope_print: input.envelope_print,
+            event_type: input.event_type,
+            bride_name: input.bride_name,
+            groom_name: input.groom_name,
+            bride_father_name: input.bride_father_name,
+            bride_mother_name: input.bride_mother_name,
+            groom_father_name: input.groom_father_name,
+            groom_mother_name: input.groom_mother_name,
+            event_date: input.event_date,
+            event_time: input.event_time,
+            venue: input.venue,
+            venue_phone: input.venue_phone,
+            address: input.address,
+            invitation_text: input.invitation_text,
+            invitation_quantity: input.invitation_quantity,
+            order_note: input.order_note,
+          },
+          created_at: now,
+          updated_at: now,
+        };
+        await database.collection<CartItem>("cart_items").insertOne(cartItem);
+        await audit(req, "cart.item_added", user, {
+          cart_item_id: cartItem.id,
+          product_category: cartItem.product_category,
+          product_snapshot_version: cartItem.product_snapshot.version,
+        });
+        return json(cartItem, 201);
+      }
+      const input = z
+        .object({
+          product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
+          collection_id: z.string().regex(/^[a-z0-9-]{2,120}$/),
+          package_code: z.enum(["essential", "celebration", "signature"]),
+          qr_orientation: z.enum(["horizontal", "vertical"]),
+          event_type: z.enum(eventTypes),
+          bride_name: z.string().trim().min(2).max(80).optional(),
+          groom_name: z.string().trim().min(2).max(80).optional(),
+          participant_name: z.string().trim().min(2).max(120).optional(),
+          event_date: z.string().date(),
+          copy_option_id: z.string().max(80).optional(),
+          custom_copy: z.string().trim().min(5).max(500).optional(),
+        })
+        .strict()
+        .superRefine((value, context) => {
+          const coupleEvent = ["düğün", "nişan", "kına"].includes(
+            value.event_type,
+          );
+          if (coupleEvent && (!value.bride_name || !value.groom_name))
+            context.addIssue({
+              code: "custom",
+              message: "Gelin ve damat isimlerini girin.",
+            });
+          if (!coupleEvent && !value.participant_name)
+            context.addIssue({
+              code: "custom",
+              message: "Etkinlik sahibi adını girin.",
+            });
+        })
+        .parse(body);
+      if (!qrWeddingPackage(input.package_code))
+        throw new HttpError(400, "Paket bulunamadı.");
+      const catalogItem = catalogs["qr-wedding-paketleri"].items.find(
+        (item) => item.collection === input.collection_id,
+      );
+      if (!catalogItem || input.product_slug !== catalogItem.collection)
+        throw new HttpError(404, "Ürün bulunamadı.");
+      let resolvedCopy = defaultQrCopy[0];
+      if (input.custom_copy) resolvedCopy = input.custom_copy;
+      else if (
+        input.copy_option_id &&
+        !input.copy_option_id.startsWith("default-")
+      ) {
+        const option = await database
+          .collection<QrCopyOption>("qr_copy_options")
+          .findOne({ id: input.copy_option_id, active: true });
+        if (!option)
+          throw new HttpError(400, "Seçilen QR metni artık kullanılamıyor.");
+        resolvedCopy = option.text;
+      } else if (input.copy_option_id?.startsWith("default-")) {
+        const index = Number(input.copy_option_id.slice(8)) - 1;
+        if (!defaultQrCopy[index])
+          throw new HttpError(400, "Seçilen QR metni bulunamadı.");
+        resolvedCopy = defaultQrCopy[index];
+      }
+      const now = new Date().toISOString();
+      const cartItem: QrWeddingCartItem = {
+        id: randomUUID(),
+        user_id: user.id,
+        quantity: 1,
+        product_category: "qr-wedding-paketleri",
+        product_slug: input.product_slug,
+        collection_id: input.collection_id,
+        package_snapshot: qrWeddingPackageSnapshot(
+          input.package_code as QrWeddingPackageCode,
+        ),
+        personalization: {
+          qr_orientation: input.qr_orientation,
+          event_type: input.event_type,
+          bride_name: input.bride_name,
+          groom_name: input.groom_name,
+          participant_name: input.participant_name,
+          event_date: input.event_date,
+          copy_option_id: input.copy_option_id,
+          custom_copy: input.custom_copy,
+          resolved_copy: resolvedCopy,
+        },
+        created_at: now,
+        updated_at: now,
+      };
+      await database
+        .collection<CartItem>("cart_items")
+        .insertOne(cartItem);
+      await audit(req, "cart.item_added", user, {
+        cart_item_id: cartItem.id,
+        package_code: cartItem.package_snapshot.code,
+        catalog_version: cartItem.package_snapshot.catalog_version,
+      });
+      return json(cartItem, 201);
+    }
+    if (path[0] === "cart" && path[1] && method === "DELETE" && user) {
+      const result = await database
+        .collection<CartItem>("cart_items")
+        .deleteOne({ id: path[1], user_id: user.id });
+      if (!result.deletedCount)
+        throw new HttpError(404, "Sepet ürünü bulunamadı.");
+      await audit(req, "cart.item_removed", user, { cart_item_id: path[1] });
       return json({ ok: true });
     }
     if (route === "auth/forgot-password" && method === "POST") {
@@ -1386,9 +1786,11 @@ export async function handle(
         .sort({ name: 1 })
         .limit(120)
         .toArray();
-      return json(mergePublicBusinesses(
-        partners.map(publicBusiness).filter(Boolean) as PublicBusiness[],
-      ));
+      return json(
+        mergePublicBusinesses(
+          partners.map(publicBusiness).filter(Boolean) as PublicBusiness[],
+        ),
+      );
     }
     if (
       path.length === 3 &&
@@ -1535,10 +1937,17 @@ export async function handle(
             .toArray(),
         );
       if (method === "POST") {
-        const creationHttpsUrl = z.string().trim().max(500).refine(
-          (value) => !value || (value.startsWith("https://") && z.string().url().safeParse(value).success),
-          "Bağlantı HTTPS ile başlamalı.",
-        );
+        const creationHttpsUrl = z
+          .string()
+          .trim()
+          .max(500)
+          .refine(
+            (value) =>
+              !value ||
+              (value.startsWith("https://") &&
+                z.string().url().safeParse(value).success),
+            "Bağlantı HTTPS ile başlamalı.",
+          );
         const data = accountInput
           .extend({
             username: z
@@ -1564,15 +1973,21 @@ export async function handle(
               .max(BUSINESS_TYPES.length)
               .default(["other"]),
             storefront: businessStorefrontInput.optional(),
-            profile: z.object({
-              public_name: z.string().trim().min(1).max(160),
-              website_url: creationHttpsUrl,
-              instagram_url: creationHttpsUrl,
-              tiktok_url: creationHttpsUrl,
-              facebook_url: creationHttpsUrl,
-              working_hours: z.string().trim().max(240),
-            }).strict().optional(),
-            initial_catalog: z.array(businessCatalogItemInput).max(20).default([]),
+            profile: z
+              .object({
+                public_name: z.string().trim().min(1).max(160),
+                website_url: creationHttpsUrl,
+                instagram_url: creationHttpsUrl,
+                tiktok_url: creationHttpsUrl,
+                facebook_url: creationHttpsUrl,
+                working_hours: z.string().trim().max(240),
+              })
+              .strict()
+              .optional(),
+            initial_catalog: z
+              .array(businessCatalogItemInput)
+              .max(20)
+              .default([]),
           })
           .parse(await req.json());
         const id = data.id || randomUUID();
@@ -1607,7 +2022,10 @@ export async function handle(
           updated_at: now,
           updated_by: user.id,
         };
-        const publicationIssues = storefrontPublicationIssues(partner, storefront);
+        const publicationIssues = storefrontPublicationIssues(
+          partner,
+          storefront,
+        );
         if (storefront.status === "published" && publicationIssues.length)
           throw new HttpError(400, publicationIssues[0]);
         const settings = defaultPartnerSettings(partner);
@@ -1624,12 +2042,17 @@ export async function handle(
         const transaction = (await mongoClient()).startSession();
         try {
           await transaction.withTransaction(async () => {
-            const duplicateStorefront = await database.collection("partners").findOne(
-              { "storefront.slug": storefront.slug },
-              { projection: { _id: 1 }, session: transaction },
-            );
+            const duplicateStorefront = await database
+              .collection("partners")
+              .findOne(
+                { "storefront.slug": storefront.slug },
+                { projection: { _id: 1 }, session: transaction },
+              );
             if (duplicateStorefront)
-              throw new HttpError(409, "Bu mağaza adresi başka bir işletmede kullanılıyor.");
+              throw new HttpError(
+                409,
+                "Bu mağaza adresi başka bir işletmede kullanılıyor.",
+              );
             await database.collection("users").insertOne(
               {
                 id: randomUUID(),
@@ -1653,19 +2076,21 @@ export async function handle(
               { session: transaction },
             );
             if (data.initial_catalog.length) {
-              await database.collection<BusinessCatalogItem>("business_catalog_items").insertMany(
-                data.initial_catalog.map((item) => ({
-                  id: randomUUID(),
-                  partner_id: id,
-                  ...item,
-                  currency: "TRY" as const,
-                  created_at: now,
-                  created_by: user.id,
-                  updated_at: now,
-                  updated_by: user.id,
-                })),
-                { session: transaction },
-              );
+              await database
+                .collection<BusinessCatalogItem>("business_catalog_items")
+                .insertMany(
+                  data.initial_catalog.map((item) => ({
+                    id: randomUUID(),
+                    partner_id: id,
+                    ...item,
+                    currency: "TRY" as const,
+                    created_at: now,
+                    created_by: user.id,
+                    updated_at: now,
+                    updated_by: user.id,
+                  })),
+                  { session: transaction },
+                );
             }
           });
         } finally {
@@ -2298,35 +2723,42 @@ export async function handle(
         recent_dead_letters,
       });
     }
-    const paymentIntentStatusMatch = route.match(/^admin\/payment-intents\/([0-9a-f-]{36})$/i);
+    const paymentIntentStatusMatch = route.match(
+      /^admin\/payment-intents\/([0-9a-f-]{36})$/i,
+    );
     if (paymentIntentStatusMatch && method === "GET" && user) {
       if (
         !accountHasPermission(user, "finance.view_own") &&
         !accountHasPermission(user, "finance.view_all")
       )
-        throw new HttpError(403, "Kart ödeme durumunu görüntüleme yetkiniz yok.");
+        throw new HttpError(
+          403,
+          "Kart ödeme durumunu görüntüleme yetkiniz yok.",
+        );
       if (user.role !== "platform" && !user.partner_id)
         throw new HttpError(403, "İşletme bağlantısı bulunmuyor.");
-      const intent = await database.collection<PaymentIntentRecord>("payment_intents").findOne(
-        user.role === "platform"
-          ? { id: paymentIntentStatusMatch[1] }
-          : { id: paymentIntentStatusMatch[1], partner_id: user.partner_id! },
-        {
-          projection: {
-            _id: 0,
-            id: 1,
-            sale_id: 1,
-            wedding_id: 1,
-            status: 1,
-            amount_cents: 1,
-            currency: 1,
-            failure_code: 1,
-            created_at: 1,
-            updated_at: 1,
-            expires_at: 1,
+      const intent = await database
+        .collection<PaymentIntentRecord>("payment_intents")
+        .findOne(
+          user.role === "platform"
+            ? { id: paymentIntentStatusMatch[1] }
+            : { id: paymentIntentStatusMatch[1], partner_id: user.partner_id! },
+          {
+            projection: {
+              _id: 0,
+              id: 1,
+              sale_id: 1,
+              wedding_id: 1,
+              status: 1,
+              amount_cents: 1,
+              currency: 1,
+              failure_code: 1,
+              created_at: 1,
+              updated_at: 1,
+              expires_at: 1,
+            },
           },
-        },
-      );
+        );
       if (!intent) throw new HttpError(404, "Kart ödeme isteği bulunamadı.");
       return json({
         ...intent,
@@ -2353,13 +2785,14 @@ export async function handle(
       ).origin;
       const returnUrl = new URL(input.return_url);
       if (returnUrl.origin !== configuredOrigin)
-        throw new HttpError(400, "Ödeme dönüş adresi uygulama alan adıyla eşleşmelidir.");
+        throw new HttpError(
+          400,
+          "Ödeme dönüş adresi uygulama alan adıyla eşleşmelidir.",
+        );
       const paymentProvider = integrationReadiness(
         process.env,
         availableIntegrationProviders(),
-      ).find(
-        (item) => item.capability === "payment",
-      );
+      ).find((item) => item.capability === "payment");
       if (paymentProvider?.status !== "ready" || !paymentProvider.provider)
         throw new HttpError(
           503,
@@ -2383,9 +2816,15 @@ export async function handle(
         approval_status: "approved",
       });
       if (!event)
-        throw new HttpError(409, "Onaylanmış organizasyon bulunmadan ödeme başlatılamaz.");
+        throw new HttpError(
+          409,
+          "Onaylanmış organizasyon bulunmadan ödeme başlatılamaz.",
+        );
       if (!sale.customer_account_id && !event.customer_account_id)
-        throw new HttpError(409, "Satışın kalıcı müşteri cari kimliği bulunmuyor.");
+        throw new HttpError(
+          409,
+          "Satışın kalıcı müşteri cari kimliği bulunmuyor.",
+        );
       const transaction = (await mongoClient()).startSession();
       let created: PaymentIntentRecord | null = null;
       try {
@@ -2404,7 +2843,10 @@ export async function handle(
           const idempotencyKey = `card-intent:${sale.id}:${paidCents}`;
           const existing = await database
             .collection<PaymentIntentRecord>("payment_intents")
-            .findOne({ idempotency_key: idempotencyKey }, { session: transaction });
+            .findOne(
+              { idempotency_key: idempotencyKey },
+              { session: transaction },
+            );
           if (existing) {
             created = existing;
             return;
@@ -2488,7 +2930,10 @@ export async function handle(
         await transaction.endSession();
       }
       if (!created)
-        throw new HttpError(409, "Ödeme isteği eşzamanlı işlem nedeniyle oluşturulamadı.");
+        throw new HttpError(
+          409,
+          "Ödeme isteği eşzamanlı işlem nedeniyle oluşturulamadı.",
+        );
       await audit(req, "payment_intent.requested", user, {
         payment_intent_id: created.id,
         sale_id: sale.id,
@@ -2513,7 +2958,10 @@ export async function handle(
       if (method === "GET") {
         const settings = resolvePartnerSettings(partner);
         return json({
-          storefront: { ...defaultStorefront(partner), ...(partner.storefront || {}) },
+          storefront: {
+            ...defaultStorefront(partner),
+            ...(partner.storefront || {}),
+          },
           business_types: partner.business_types || ["other"],
           preview_url: `/isletmeler/${partner.storefront?.slug || partner.id}`,
           partner: {
@@ -2575,19 +3023,32 @@ export async function handle(
     }
     if (route === "admin/storefront-logo" && method === "PATCH" && user) {
       if (!canManagePartnerSettings(user))
-        throw new HttpError(403, "İşletme logosunu yalnızca işletme sahibi yönetebilir.");
+        throw new HttpError(
+          403,
+          "İşletme logosunu yalnızca işletme sahibi yönetebilir.",
+        );
       const partnerId = user.partner_id!;
-      const { logo_url } = z.object({
-        logo_url: z.string().regex(/^\/api\/covers\/[0-9a-f-]{36}$/),
-      }).strict().parse(await req.json());
+      const { logo_url } = z
+        .object({
+          logo_url: z.string().regex(/^\/api\/covers\/[0-9a-f-]{36}$/),
+        })
+        .strict()
+        .parse(await req.json());
       await validateCovers([logo_url], partnerId);
-      const updated = await database.collection<Partner>("partners").findOneAndUpdate(
-        { id: partnerId, active: { $ne: false } },
-        { $set: { logo_url } },
-        { returnDocument: "after", projection: { _id: 0, id: 1, name: 1, logo_url: 1 } },
-      );
+      const updated = await database
+        .collection<Partner>("partners")
+        .findOneAndUpdate(
+          { id: partnerId, active: { $ne: false } },
+          { $set: { logo_url } },
+          {
+            returnDocument: "after",
+            projection: { _id: 0, id: 1, name: 1, logo_url: 1 },
+          },
+        );
       if (!updated) throw new HttpError(404, "İşletme bulunamadı.");
-      await audit(req, "partner.storefront_logo_updated", user, { partner_id: partnerId });
+      await audit(req, "partner.storefront_logo_updated", user, {
+        partner_id: partnerId,
+      });
       return json(updated);
     }
     if (route === "admin/storefront-catalog" && user) {
@@ -2672,90 +3133,256 @@ export async function handle(
     }
     if (route === "admin/business-crm/jobs" && user) {
       if (!canManagePartnerSettings(user))
-        throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+        throw new HttpError(
+          403,
+          "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.",
+        );
       const partnerId = user.partner_id!;
       const jobs = database.collection<BusinessCrmJob>("business_crm_jobs");
       if (method === "GET")
-        return json(await jobs.find({ partner_id: partnerId }, { projection: { _id: 0 } }).sort({ event_date: 1, created_at: -1 }).limit(2000).toArray());
+        return json(
+          await jobs
+            .find({ partner_id: partnerId }, { projection: { _id: 0 } })
+            .sort({ event_date: 1, created_at: -1 })
+            .limit(2000)
+            .toArray(),
+        );
       if (method === "POST") {
         const input = businessCrmJobInput.parse(await req.json());
-        const partner = await database.collection<Partner>("partners").findOne({ id: partnerId, active: true });
+        const partner = await database
+          .collection<Partner>("partners")
+          .findOne({ id: partnerId, active: true });
         if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
         if (!(partner.business_types || []).includes(input.business_type))
-          throw new HttpError(403, "Bu CRM iş türü işletme hesabınızda etkin değil.");
+          throw new HttpError(
+            403,
+            "Bu CRM iş türü işletme hesabınızda etkin değil.",
+          );
         const now = new Date().toISOString();
-        const job: BusinessCrmJob = { id: randomUUID(), partner_id: partnerId, ...input, payments: [], expenses: [], documents: [], created_at: now, created_by: user.id, updated_at: now, updated_by: user.id };
+        const job: BusinessCrmJob = {
+          id: randomUUID(),
+          partner_id: partnerId,
+          ...input,
+          payments: [],
+          expenses: [],
+          documents: [],
+          created_at: now,
+          created_by: user.id,
+          updated_at: now,
+          updated_by: user.id,
+        };
         await jobs.insertOne(job);
-        await audit(req, "business_crm.job_created", user, { partner_id: partnerId, job_id: job.id, business_type: job.business_type });
+        await audit(req, "business_crm.job_created", user, {
+          partner_id: partnerId,
+          job_id: job.id,
+          business_type: job.business_type,
+        });
         return json(job, 201);
       }
     }
-    if (path.length === 4 && path[0] === "admin" && path[1] === "business-crm" && path[2] === "jobs" && method === "PATCH" && user) {
-      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
-      const input = businessCrmJobInput.partial().refine((value) => Object.keys(value).length > 0).parse(await req.json());
-      const updated = await database.collection<BusinessCrmJob>("business_crm_jobs").findOneAndUpdate(
-        { id: path[3], partner_id: user.partner_id! },
-        { $set: { ...input, updated_at: new Date().toISOString(), updated_by: user.id } },
-        { returnDocument: "after", projection: { _id: 0 } },
-      );
+    if (
+      path.length === 4 &&
+      path[0] === "admin" &&
+      path[1] === "business-crm" &&
+      path[2] === "jobs" &&
+      method === "PATCH" &&
+      user
+    ) {
+      if (!canManagePartnerSettings(user))
+        throw new HttpError(
+          403,
+          "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.",
+        );
+      const input = businessCrmJobInput
+        .partial()
+        .refine((value) => Object.keys(value).length > 0)
+        .parse(await req.json());
+      const updated = await database
+        .collection<BusinessCrmJob>("business_crm_jobs")
+        .findOneAndUpdate(
+          { id: path[3], partner_id: user.partner_id! },
+          {
+            $set: {
+              ...input,
+              updated_at: new Date().toISOString(),
+              updated_by: user.id,
+            },
+          },
+          { returnDocument: "after", projection: { _id: 0 } },
+        );
       if (!updated) throw new HttpError(404, "CRM işi bulunamadı.");
-      await audit(req, "business_crm.job_updated", user, { partner_id: user.partner_id, job_id: updated.id, changed_fields: Object.keys(input) });
+      await audit(req, "business_crm.job_updated", user, {
+        partner_id: user.partner_id,
+        job_id: updated.id,
+        changed_fields: Object.keys(input),
+      });
       return json(updated);
     }
-    if (path.length === 5 && path[0] === "admin" && path[1] === "business-crm" && path[2] === "jobs" && ["payments", "expenses"].includes(path[4]) && method === "POST" && user) {
-      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
+    if (
+      path.length === 5 &&
+      path[0] === "admin" &&
+      path[1] === "business-crm" &&
+      path[2] === "jobs" &&
+      ["payments", "expenses"].includes(path[4]) &&
+      method === "POST" &&
+      user
+    ) {
+      if (!canManagePartnerSettings(user))
+        throw new HttpError(
+          403,
+          "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.",
+        );
       const now = new Date().toISOString();
       const isPayment = path[4] === "payments";
-      const input = isPayment ? businessCrmPaymentInput.parse(await req.json()) : businessCrmExpenseInput.parse(await req.json());
-      const entry = { id: randomUUID(), ...input, created_at: now, created_by: user.id };
+      const input = isPayment
+        ? businessCrmPaymentInput.parse(await req.json())
+        : businessCrmExpenseInput.parse(await req.json());
+      const entry = {
+        id: randomUUID(),
+        ...input,
+        created_at: now,
+        created_by: user.id,
+      };
       const field = isPayment ? "payments" : "expenses";
-      const updated = await database.collection<BusinessCrmJob>("business_crm_jobs").findOneAndUpdate(
-        { id: path[3], partner_id: user.partner_id! },
-        { $push: { [field]: entry } as never, $set: { updated_at: now, updated_by: user.id } },
-        { returnDocument: "after", projection: { _id: 0 } },
-      );
+      const updated = await database
+        .collection<BusinessCrmJob>("business_crm_jobs")
+        .findOneAndUpdate(
+          { id: path[3], partner_id: user.partner_id! },
+          {
+            $push: { [field]: entry } as never,
+            $set: { updated_at: now, updated_by: user.id },
+          },
+          { returnDocument: "after", projection: { _id: 0 } },
+        );
       if (!updated) throw new HttpError(404, "CRM işi bulunamadı.");
-      await audit(req, `business_crm.${isPayment ? "payment" : "expense"}_created`, user, { partner_id: user.partner_id, job_id: updated.id, entry_id: entry.id });
+      await audit(
+        req,
+        `business_crm.${isPayment ? "payment" : "expense"}_created`,
+        user,
+        { partner_id: user.partner_id, job_id: updated.id, entry_id: entry.id },
+      );
       return json(updated, 201);
     }
-    if (path.length === 5 && path[0] === "admin" && path[1] === "business-crm" && path[2] === "jobs" && path[4] === "documents" && method === "POST" && user) {
-      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
-      if (Number(req.headers.get("content-length")) > 10 * 1024 * 1024) throw new HttpError(413, "Belge en fazla 10 MB olabilir.");
+    if (
+      path.length === 5 &&
+      path[0] === "admin" &&
+      path[1] === "business-crm" &&
+      path[2] === "jobs" &&
+      path[4] === "documents" &&
+      method === "POST" &&
+      user
+    ) {
+      if (!canManagePartnerSettings(user))
+        throw new HttpError(
+          403,
+          "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.",
+        );
+      if (Number(req.headers.get("content-length")) > 10 * 1024 * 1024)
+        throw new HttpError(413, "Belge en fazla 10 MB olabilir.");
       const form = await req.formData();
       const file = form.get("file");
-      const documentType = z.enum(["receipt", "invoice", "expense_receipt", "proposal", "delivery", "other"]).parse(form.get("type"));
-      if (!(file instanceof File) || !file.size || file.size > 10 * 1024 * 1024) throw new HttpError(400, "Geçerli bir belge seçin.");
-      const allowed = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-      if (!allowed.includes(file.type)) throw new HttpError(400, "Yalnızca PDF, JPG, PNG veya WebP yüklenebilir.");
+      const documentType = z
+        .enum([
+          "receipt",
+          "invoice",
+          "expense_receipt",
+          "proposal",
+          "delivery",
+          "other",
+        ])
+        .parse(form.get("type"));
+      if (!(file instanceof File) || !file.size || file.size > 10 * 1024 * 1024)
+        throw new HttpError(400, "Geçerli bir belge seçin.");
+      const allowed = [
+        "application/pdf",
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+      ];
+      if (!allowed.includes(file.type))
+        throw new HttpError(
+          400,
+          "Yalnızca PDF, JPG, PNG veya WebP yüklenebilir.",
+        );
       const jobs = database.collection<BusinessCrmJob>("business_crm_jobs");
-      const job = await jobs.findOne({ id: path[3], partner_id: user.partner_id! });
+      const job = await jobs.findOne({
+        id: path[3],
+        partner_id: user.partner_id!,
+      });
       if (!job) throw new HttpError(404, "CRM işi bulunamadı.");
       const id = randomUUID();
       const storagePath = `business-crm/${user.partner_id}/${job.id}/${id}`;
       const body = Buffer.from(await file.arrayBuffer());
-      const detectedType = body.toString("ascii", 0, 4) === "%PDF"
-        ? "application/pdf"
-        : body.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
-          ? "image/jpeg"
-          : body.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-            ? "image/png"
-            : body.toString("ascii", 0, 4) === "RIFF" && body.toString("ascii", 8, 12) === "WEBP"
-              ? "image/webp"
-              : null;
-      if (detectedType !== file.type) throw new HttpError(400, "Belge içeriği dosya türüyle eşleşmiyor.");
+      const detectedType =
+        body.toString("ascii", 0, 4) === "%PDF"
+          ? "application/pdf"
+          : body.subarray(0, 3).equals(Buffer.from([255, 216, 255]))
+            ? "image/jpeg"
+            : body
+                  .subarray(0, 8)
+                  .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+              ? "image/png"
+              : body.toString("ascii", 0, 4) === "RIFF" &&
+                  body.toString("ascii", 8, 12) === "WEBP"
+                ? "image/webp"
+                : null;
+      if (detectedType !== file.type)
+        throw new HttpError(400, "Belge içeriği dosya türüyle eşleşmiyor.");
       const { client, bucket } = storage();
-      await client.send(new PutObjectCommand({ Bucket: bucket, Key: storagePath, Body: body, ContentType: file.type }));
-      const document: BusinessCrmDocument = { id, type: documentType, file_name: file.name.slice(0, 240), mime_type: file.type, size_bytes: file.size, storage_path: storagePath, created_at: new Date().toISOString(), created_by: user.id };
-      const updated = await jobs.findOneAndUpdate({ id: job.id, partner_id: user.partner_id! }, { $push: { documents: document }, $set: { updated_at: document.created_at, updated_by: user.id } }, { returnDocument: "after", projection: { _id: 0 } });
-      await audit(req, "business_crm.document_uploaded", user, { partner_id: user.partner_id, job_id: job.id, document_id: id, type: documentType });
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: storagePath,
+          Body: body,
+          ContentType: file.type,
+        }),
+      );
+      const document: BusinessCrmDocument = {
+        id,
+        type: documentType,
+        file_name: file.name.slice(0, 240),
+        mime_type: file.type,
+        size_bytes: file.size,
+        storage_path: storagePath,
+        created_at: new Date().toISOString(),
+        created_by: user.id,
+      };
+      const updated = await jobs.findOneAndUpdate(
+        { id: job.id, partner_id: user.partner_id! },
+        {
+          $push: { documents: document },
+          $set: { updated_at: document.created_at, updated_by: user.id },
+        },
+        { returnDocument: "after", projection: { _id: 0 } },
+      );
+      await audit(req, "business_crm.document_uploaded", user, {
+        partner_id: user.partner_id,
+        job_id: job.id,
+        document_id: id,
+        type: documentType,
+      });
       return json(updated, 201);
     }
-    if (path.length === 3 && path[0] === "admin" && path[1] === "business-crm-documents" && method === "GET" && user) {
-      if (!canManagePartnerSettings(user)) throw new HttpError(403, "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.");
-      const job = await database.collection<BusinessCrmJob>("business_crm_jobs").findOne({ partner_id: user.partner_id!, "documents.id": path[2] });
+    if (
+      path.length === 3 &&
+      path[0] === "admin" &&
+      path[1] === "business-crm-documents" &&
+      method === "GET" &&
+      user
+    ) {
+      if (!canManagePartnerSettings(user))
+        throw new HttpError(
+          403,
+          "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.",
+        );
+      const job = await database
+        .collection<BusinessCrmJob>("business_crm_jobs")
+        .findOne({ partner_id: user.partner_id!, "documents.id": path[2] });
       const document = job?.documents.find((item) => item.id === path[2]);
       if (!document) throw new HttpError(404, "Belge bulunamadı.");
-      return NextResponse.redirect(await signedObjectUrl(document.storage_path, 300));
+      return NextResponse.redirect(
+        await signedObjectUrl(document.storage_path, 300),
+      );
     }
     if (route === "admin/crm/leads" && method === "GET" && user) {
       requirePermission(user, "crm.view_own");
@@ -2840,14 +3467,20 @@ export async function handle(
       const input = manualLeadInput.parse(await req.json());
       const normalizedPhone = normalizeCustomerPhone(input.customer_phone);
       if (!/^0[0-9]{10}$/.test(normalizedPhone))
-        throw new HttpError(400, "Telefon numarası 05XXXXXXXXX biçiminde olmalıdır.");
+        throw new HttpError(
+          400,
+          "Telefon numarası 05XXXXXXXXX biçiminde olmalıdır.",
+        );
       const leads = database.collection<BusinessLead>("business_leads");
       const existing = await leads.findOne({
         partner_id: user.partner_id,
         customer_phone: normalizedPhone,
       });
       if (existing)
-        throw new HttpError(409, "Bu telefon numarasıyla kayıtlı bir müşteri zaten var.");
+        throw new HttpError(
+          409,
+          "Bu telefon numarasıyla kayıtlı bir müşteri zaten var.",
+        );
       const now = new Date().toISOString();
       const lead: BusinessLead = {
         id: randomUUID(),
@@ -3905,8 +4538,9 @@ export async function handle(
         })
         .strict()
         .parse(await req.json());
-      const documents =
-        database.collection<AccountingDocument>("accounting_documents");
+      const documents = database.collection<AccountingDocument>(
+        "accounting_documents",
+      );
       const current = await documents.findOne({ id: path[2] });
       if (!current) throw new HttpError(404, "Muhasebe belgesi bulunamadı.");
       if (!canTransitionAccountingDocument(current.status, input.status))
@@ -3915,16 +4549,16 @@ export async function handle(
           `Muhasebe belgesi ${current.status} durumundan ${input.status} durumuna geçirilemez.`,
         );
       const document = await documents.findOneAndUpdate(
-          { id: path[2], status: current.status, updated_at: current.updated_at },
-          {
-            $set: {
-              ...input,
-              updated_at: new Date().toISOString(),
-              updated_by: user.id,
-            },
+        { id: path[2], status: current.status, updated_at: current.updated_at },
+        {
+          $set: {
+            ...input,
+            updated_at: new Date().toISOString(),
+            updated_by: user.id,
           },
-          { returnDocument: "after", projection: { _id: 0 } },
-        );
+        },
+        { returnDocument: "after", projection: { _id: 0 } },
+      );
       if (!document)
         throw new HttpError(
           409,
@@ -4984,10 +5618,9 @@ export async function handle(
       if (method === "GET")
         return json(
           await plans
-            .find(
-              user.role === "platform" ? {} : { active: true },
-              { projection: { _id: 0 } },
-            )
+            .find(user.role === "platform" ? {} : { active: true }, {
+              projection: { _id: 0 },
+            })
             .sort({ active: -1, name: 1 })
             .toArray(),
         );
@@ -9233,7 +9866,8 @@ export async function handle(
           const template = await database
             .collection<PaymentPlanTemplate>("payment_plan_templates")
             .findOne({ id: payment_plan_template_id, active: true });
-          if (!template) throw new HttpError(400, "Aktif ödeme planı bulunamadı.");
+          if (!template)
+            throw new HttpError(400, "Aktif ödeme planı bulunamadı.");
           const changesTemplate =
             existing.payment_plan_snapshot?.template_id &&
             existing.payment_plan_snapshot.template_id !== template.id;
@@ -9405,7 +10039,10 @@ export async function handle(
         partner.business_types?.includes("photography") &&
         !automaticPhotographer
       )
-        throw new HttpError(409, "Fotoğrafçı işletmesinin aktif yetkili hesabı bulunamadı.");
+        throw new HttpError(
+          409,
+          "Fotoğrafçı işletmesinin aktif yetkili hesabı bulunamadı.",
+        );
       const sellerPartnerId = organizationSellerPartnerId(
         user,
         data.seller_partner_id,
@@ -9552,10 +10189,12 @@ export async function handle(
         await validateCovers(draft.cover_images, partner_id);
       await weddings.insertOne(draft);
       if (automaticPhotographer) {
-        await database.collection<Account>("users").updateOne(
-          { id: automaticPhotographer.id, partner_id },
-          { $addToSet: { assigned_event_ids: id } },
-        );
+        await database
+          .collection<Account>("users")
+          .updateOne(
+            { id: automaticPhotographer.id, partner_id },
+            { $addToSet: { assigned_event_ids: id } },
+          );
         await database.collection("organization_participants").updateOne(
           { wedding_id: id, account_id: automaticPhotographer.id },
           {
@@ -10416,18 +11055,22 @@ export async function handle(
               409,
               "Bir organizasyona yalnızca bir aktif fotoğrafçı atanabilir.",
             );
-          const photographer = await database.collection<Account>("users").findOne({
-            id: data.account_id,
-            role: "partner",
-            staff_role: "partner_owner",
-            disabled: { $ne: true },
-          });
+          const photographer = await database
+            .collection<Account>("users")
+            .findOne({
+              id: data.account_id,
+              role: "partner",
+              staff_role: "partner_owner",
+              disabled: { $ne: true },
+            });
           if (!photographer) throw new HttpError(404, "Fotoğrafçı bulunamadı.");
-          const photographerPartner = await database.collection<Partner>("partners").findOne({
-            id: photographer.partner_id || "__unassigned__",
-            active: true,
-            business_types: "photography",
-          });
+          const photographerPartner = await database
+            .collection<Partner>("partners")
+            .findOne({
+              id: photographer.partner_id || "__unassigned__",
+              active: true,
+              business_types: "photography",
+            });
           if (!photographerPartner)
             throw new HttpError(404, "Aktif fotoğrafçı işletmesi bulunamadı.");
           await database
@@ -10511,7 +11154,10 @@ export async function handle(
             user.business_types?.includes("photography")
           )
         )
-          throw new HttpError(403, "Profesyonel teslimat için fotoğrafçı işletmesi yetkisi gerekli.");
+          throw new HttpError(
+            403,
+            "Profesyonel teslimat için fotoğrafçı işletmesi yetkisi gerekli.",
+          );
         const assignment = await database
           .collection("organization_participants")
           .findOne({
@@ -11918,10 +12564,7 @@ export async function handle(
         user.role === "partner" &&
         (effectiveStaffRole(user) === "photographer" ||
           !!user.business_types?.includes("photography"));
-      if (
-        professionalUpload &&
-        !canAccess(user, event)
-      )
+      if (professionalUpload && !canAccess(user, event))
         throw new HttpError(
           403,
           "Bu organizasyona profesyonel çekim yükleme yetkiniz yok.",

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
-import { ArrowLeft, Check, Copy, ExternalLink, Eye, ImagePlus, Images, LoaderCircle, MessageCircle, Plus, Send, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, Eye, ImagePlus, Images, LoaderCircle, Maximize2, MessageCircle, Minimize2, Plus, Send, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { prepareAdminImage } from "@/components/admin/CoverUpload";
@@ -46,10 +46,27 @@ export default function DigitalInvitationPage() {
   const [publishedNow, setPublishedNow] = useState(false);
   const [galleryUploading, setGalleryUploading] = useState(false);
   const galleryInput = useRef<HTMLInputElement>(null);
+  const previewStage = useRef<HTMLElement>(null);
   const initialized = useRef(false);
   const editVersion = useRef(0);
   const latestForm = useRef(form);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
   latestForm.current = form;
+
+  useEffect(() => {
+    const syncFullscreenState = () => setPreviewFullscreen(document.fullscreenElement === previewStage.current);
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreenState);
+  }, []);
+
+  async function togglePreviewFullscreen() {
+    try {
+      if (document.fullscreenElement === previewStage.current) await document.exitFullscreen();
+      else await previewStage.current?.requestFullscreen();
+    } catch {
+      toast.error("Tam ekran görünümü açılamadı.");
+    }
+  }
 
   useEffect(() => {
     if (initialized.current || invitation.isLoading || wedding.isLoading) return;
@@ -292,7 +309,11 @@ export default function DigitalInvitationPage() {
         </div>
         </fieldset>
       </section>
-      <aside className={styles.previewStage} data-mobile-active={mobileView === "preview"} aria-label="Telefon içinde canlı davetiye önizlemesi">
+      <aside ref={previewStage} className={styles.previewStage} data-mobile-active={mobileView === "preview"} aria-label="Telefon içinde canlı davetiye önizlemesi">
+        <button type="button" className={styles.fullscreenButton} onClick={() => void togglePreviewFullscreen()} aria-label={previewFullscreen ? "Tam ekrandan çık" : "Önizlemeyi tam ekran aç"}>
+          {previewFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          <span>{previewFullscreen ? "Tam ekrandan çık" : "Tam ekran"}</span>
+        </button>
         <div className={styles.phone}><div className={styles.screen}><div className={styles.screenScroll}><div className={styles.screenScale}><InvitationRenderer content={form} preview /></div></div></div><img className={styles.phoneFrame} src="/editor/purple-phone-frame.webp" alt="Mor telefon önizleme çerçevesi" /></div>
         <span className={styles.previewHint}>Telefon içinde kaydırarak kontrol edin</span>
       </aside>

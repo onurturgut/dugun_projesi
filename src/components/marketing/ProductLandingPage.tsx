@@ -30,7 +30,10 @@ export function HomeProductLandingGrid() {
           const page = landingPages[slug];
           const Icon = page.icon;
           const item = catalogs[page.category].items[0];
-          return <Link href={`/deneyimler/${slug}`} className={styles.homeCard} key={slug}>
+          const href = slug === "loading" || slug === "wedding" || slug === "qr-kod"
+            ? "/urunlerimiz"
+            : `/deneyimler/${slug}`;
+          return <Link href={href} className={styles.homeCard} key={slug}>
             <span className={styles.homeCardIndex}>0{index + 1}</span>
             <div className={styles.homeCardVisual}><Image src={item.image} alt="" fill sizes="(max-width: 760px) 80vw, 30vw" /></div>
             <div className={styles.homeCardCopy}><Icon aria-hidden="true" /><h3>{page.nav}</h3><p>{page.eyebrow}</p><ArrowRight aria-hidden="true" /></div>
@@ -45,7 +48,7 @@ export function ProductLandingPage({ slug }: { slug: ProductLandingSlug }) {
   const page = landingPages[slug];
   const catalog = catalogs[page.category];
   const [featured, ...supporting] = catalog.items;
-  const categoryHref = page.category === "wedding-ekranlari" ? "/urunlerimiz" : `/urunlerimiz/${page.category}`;
+  const categoryHref = `/urunlerimiz/${page.category}`;
   return <MarketingShell>
     <main className={styles.page} style={{ "--landing-accent": featured.accent || "#a67b38" } as React.CSSProperties}>
       <section className={styles.hero}>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   defaultDesign,
   designSchema,
@@ -52,6 +52,38 @@ import {
 } from "../src/lib/wedding-templates";
 import { weddingPhoneMockups } from "../src/lib/wedding-phone-mockups";
 import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, digitalInvitationThemes, invitationGalleryBelongsToWedding, invitationRsvpUrl, invitationTextPresent, priceSnapshotIncludesDigitalInvitation } from "../src/lib/digital-invitation";
+
+test("physical invitation form keeps every control wired and separates parent names", () => {
+  const source = readFileSync("src/components/marketing/ProductDetail.tsx", "utf8");
+  const server = readFileSync("src/lib/server/handler.ts", "utf8");
+  for (const field of [
+    "invitationPrint",
+    "envelopePrint",
+    "eventType",
+    "brideName",
+    "groomName",
+    "brideFatherName",
+    "brideMotherName",
+    "groomFatherName",
+    "groomMotherName",
+    "eventDate",
+    "eventTime",
+    "venue",
+    "venuePhone",
+    "address",
+    "invitationText",
+    "quantity",
+    "orderNote",
+  ]) assert.match(source, new RegExp(`update\\("${field}"`));
+  assert.match(source, /<legend>Gelin ailesi<\/legend>/);
+  assert.match(source, /<legend>Damat ailesi<\/legend>/);
+  assert.match(source, /aria-pressed=\{form\.eventType === eventType\}/);
+  assert.match(source, /onSubmit=\{saveAndAddToCart\}/);
+  assert.match(source, /Kaydet ve sepete ekle/);
+  assert.match(source, /product_category: "fiziksel-davetiyeler"/);
+  assert.match(server, /price_mode: "quote_only"/);
+  assert.match(server, /product_snapshot_version: cartItem\.product_snapshot\.version/);
+});
 
 test("digital invitation defaults remain backward compatible and theme assets are bundled", () => {
   assert.equal(defaultDigitalInvitationContent.theme_id, "botanical");

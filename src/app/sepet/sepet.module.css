@@ -1,0 +1,175 @@
+.page {
+  min-height: 100vh;
+  color: #211b19;
+  background: #f8f7f4;
+}
+.page main {
+  max-width: 1240px;
+  margin: auto;
+  padding: 64px 24px;
+}
+.page header {
+  max-width: 700px;
+  margin-bottom: 38px;
+}
+.page header p {
+  color: #7c5b2d;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+}
+.page header h1 {
+  margin: 8px 0;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 6vw, 72px);
+  font-weight: 500;
+}
+.page header span {
+  color: #6b625d;
+  line-height: 1.6;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 24px;
+}
+.items {
+  display: grid;
+  gap: 14px;
+}
+.items article {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid #e8e0da;
+  border-radius: 20px;
+  background: #fff;
+}
+.icon {
+  display: grid;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  border-radius: 14px;
+  color: #7c5b2d;
+  background: #f5eee5;
+}
+.items h2 {
+  margin: 5px 0;
+  text-transform: capitalize;
+}
+.items p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #6b625d;
+  font-size: 12px;
+}
+.items p svg {
+  width: 15px;
+}
+.items ul {
+  display: grid;
+  gap: 5px;
+  padding-left: 18px;
+  color: #5f5650;
+  font-size: 12px;
+}
+.price {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+}
+.price strong,
+.layout aside strong {
+  font-family: var(--font-display);
+  font-size: 28px;
+}
+.price small {
+  color: #6b625d;
+}
+.price button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  border: 0;
+  color: #8d2d2d;
+  background: transparent;
+  cursor: pointer;
+}
+.price button svg {
+  width: 15px;
+}
+.layout aside {
+  align-self: start;
+  display: grid;
+  gap: 8px;
+  padding: 28px;
+  border-radius: 20px;
+  color: #fff;
+  background: #1d2529;
+}
+.layout aside strong {
+  font-size: 38px;
+}
+.layout aside button,
+.empty a {
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 0;
+  border-radius: 999px;
+  color: #1d2529;
+  background: #fff;
+  text-align: center;
+  font-weight: 900;
+}
+.layout aside button:disabled {
+  opacity: 0.6;
+}
+.layout aside p {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 70px;
+  border-radius: 24px;
+  background: #fff;
+  text-align: center;
+}
+.empty > svg {
+  width: 44px;
+  height: 44px;
+  color: #7c5b2d;
+}
+.empty h2 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+}
+.empty a {
+  color: #fff;
+  background: #1d2529;
+}
+@media (max-width: 850px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .items article {
+    grid-template-columns: 1fr;
+  }
+  .icon {
+    display: none;
+  }
+  .price {
+    align-items: flex-start;
+  }
+  .price button {
+    margin-top: 16px;
+  }
+}

@@ -30,6 +30,7 @@ import {
   QrCode,
   Share2,
   Store,
+  Package,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Account } from "@/lib/api";
@@ -86,6 +87,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     me.data?.role === "platform"
       ? [
           { href: "/admin", label: "Organizasyonlar", icon: LayoutDashboard },
+          { href: "/admin/products", label: "Ürünler", icon: Package },
           {
             href: "/admin/design-center",
             label: "Tasarım Merkezi",
@@ -190,8 +192,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 label: "Tasarım Merkezi",
                 icon: Palette,
               },
-              ...(!me.data?.staff_role ||
-              me.data.staff_role === "partner_owner"
+              ...(!me.data?.staff_role || me.data.staff_role === "partner_owner"
                 ? [
                     {
                       href: "/admin/crm",
@@ -304,7 +305,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
       <div className="dashboard-account-section">
         <div className="dashboard-nav-label">HESAP</div>
-        <nav className="dashboard-sidebar-nav dashboard-account-nav" aria-label="Hesap menüsü">
+        <nav
+          className="dashboard-sidebar-nav dashboard-account-nav"
+          aria-label="Hesap menüsü"
+        >
           <Link
             href="/account/settings"
             aria-current={accountSettingsActive ? "page" : undefined}
@@ -407,7 +411,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="dashboard-breadcrumb" aria-label="Sayfa yolu">
             <span>{roleLabel}</span>
             <ChevronDown size={13} aria-hidden="true" />
-            <strong>{accountSettingsActive ? "Hesap ayarları" : current?.label || "Organizasyon"}</strong>
+            <strong>
+              {accountSettingsActive
+                ? "Hesap ayarları"
+                : current?.label || "Organizasyon"}
+            </strong>
           </div>
           <div className="dashboard-topbar-actions">
             <AdminUtilities />

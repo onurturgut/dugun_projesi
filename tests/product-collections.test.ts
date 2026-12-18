@@ -3,6 +3,31 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { catalogs, productSlug } from "../src/lib/product-collections";
+import {
+  packageSnapshot,
+  qrWeddingPackages,
+} from "../src/lib/qr-wedding-packages";
+
+test("QR, Loading and Wedding are offered through one package category", () => {
+  assert.equal(catalogs["qr-wedding-paketleri"].items.length, 21);
+  assert.deepEqual(
+    qrWeddingPackages.map((item) => item.gross_cents),
+    [199_000, 299_000, 499_000],
+  );
+  assert.deepEqual(
+    qrWeddingPackages.map((item) => item.qr_quantity),
+    [50, 70, 100],
+  );
+  assert.deepEqual(
+    qrWeddingPackages.map((item) => item.upload_days),
+    [1, 7, 30],
+  );
+  const premium = packageSnapshot("signature");
+  assert.equal(premium.retention_months, 24);
+  assert.equal(premium.welcome_sign_quantity, 2);
+  assert.equal(premium.loading_page, true);
+  assert.equal(premium.wedding_page, true);
+});
 
 test("public product catalog only exposes the new design collections", () => {
   const archivedNames = [

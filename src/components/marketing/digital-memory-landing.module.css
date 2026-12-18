@@ -1,0 +1,472 @@
+.page {
+  --ink: #211b19;
+  --muted: #6b625d;
+  --line: #e9e4de;
+  overflow: hidden;
+  color: var(--ink);
+  background: #fff;
+}
+.productNav {
+  display: flex;
+  max-width: 1440px;
+  min-height: 74px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: auto;
+  padding: 0 4.5vw;
+  border-bottom: 1px solid var(--line);
+}
+.productNav > a {
+  font-family: var(--font-display);
+  font-size: 23px;
+}
+.productNav > div {
+  display: flex;
+  gap: 7px;
+}
+.productNav > div a {
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.productNav > div a[data-active] {
+  color: #fff;
+  background: #1d2529;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(540px, 1.08fr);
+  min-height: 760px;
+}
+.heroVisual {
+  position: relative;
+  min-height: 760px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #eee9e5, #f8f7f4);
+}
+.heroVisual > img {
+  object-fit: contain;
+  padding: 58px;
+  filter: drop-shadow(0 24px 28px rgb(48 32 24 / 20%));
+}
+.heroVisual > span {
+  position: absolute;
+  z-index: 2;
+  top: 26px;
+  left: 32px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.heroVisual > small {
+  position: absolute;
+  z-index: 2;
+  right: 30px;
+  bottom: 24px;
+  left: 30px;
+  padding: 13px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 90%);
+  text-align: center;
+}
+.heroCopy {
+  display: flex;
+  max-width: 850px;
+  padding: 75px clamp(34px, 6vw, 105px);
+  flex-direction: column;
+  justify-content: center;
+}
+.heroCopy > p:first-child,
+.experience header > p,
+.collectionCta > p {
+  width: max-content;
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 999px;
+  color: #7d4b10;
+  background: #f6d9b5;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+.heroCopy h1 {
+  margin: 25px 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(62px, 6vw, 94px);
+  font-weight: 500;
+  line-height: 0.92;
+  letter-spacing: -0.055em;
+}
+.heroCopy h2 {
+  max-width: 720px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 2.4vw, 42px);
+  font-weight: 500;
+  line-height: 1.1;
+}
+.heroCopy > span {
+  margin-top: 18px;
+  font-size: 19px;
+  line-height: 1.5;
+}
+.lead {
+  margin: 28px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.featureStrip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px 10px;
+  border-radius: 20px;
+  background: #faf3ed;
+}
+.featureStrip article {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  text-align: center;
+}
+.featureStrip svg {
+  width: 25px;
+}
+.featureStrip strong {
+  font-size: 11px;
+}
+.featureStrip small {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.35;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 12px;
+  margin-top: 30px;
+}
+.actions a,
+.collectionCta a {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid #1d2529;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+}
+.actions a:first-child,
+.collectionCta a:first-child {
+  color: #fff;
+  background: #1d2529;
+}
+.actions svg {
+  width: 17px;
+}
+.policy {
+  margin: 13px 5px 0;
+  color: var(--muted);
+  font-size: 9px;
+}
+.experience {
+  padding: clamp(80px, 8vw, 130px) max(24px, calc((100% - 1320px) / 2));
+  background: #f8f7f4;
+}
+.experience header {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 12px 70px;
+  margin-bottom: 55px;
+}
+.experience header > p {
+  grid-column: 1;
+  background: transparent;
+  padding: 0;
+  letter-spacing: 0.22em;
+}
+.experience header h2 {
+  grid-column: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(48px, 5vw, 76px);
+  font-weight: 500;
+  line-height: 0.94;
+  letter-spacing: -0.05em;
+}
+.experience header > span {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: end;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.loadingGrid,
+.weddingGrid {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.8fr) minmax(0, 1.2fr);
+  gap: 60px;
+  align-items: center;
+  padding: 40px;
+  border-radius: 34px;
+  background: #efedeb;
+}
+.previewCard,
+.phoneStage {
+  position: relative;
+  min-height: 650px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #ddd7d2;
+}
+.previewCard img,
+.phoneStage img {
+  object-fit: contain;
+  padding: 26px;
+}
+.previewCard > span {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 92%);
+  font-size: 11px;
+  font-weight: 800;
+}
+.previewCard > span svg {
+  width: 17px;
+}
+.stepList {
+  display: grid;
+  gap: 13px;
+}
+.stepList article {
+  display: grid;
+  grid-template-columns: 54px auto 1fr;
+  align-items: center;
+  gap: 15px;
+  padding: 24px 26px;
+  border-radius: 18px;
+  background: #fff;
+}
+.stepList article > b {
+  font-size: 11px;
+}
+.stepList article > svg {
+  width: 22px;
+  color: var(--memory-accent);
+}
+.stepList h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.stepList p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.loadingGrid .stepList article {
+  grid-template-columns: 54px 1fr;
+}
+.phoneStage {
+  min-height: 680px;
+  background: linear-gradient(145deg, #d9d6d3, #ece9e6);
+}
+.formatGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.formatGrid article {
+  padding: 18px 18px 24px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: #fff;
+}
+.formatGrid article > div {
+  position: relative;
+  aspect-ratio: 1.05;
+  overflow: hidden;
+  border-radius: 19px;
+  background: #f4f2ef;
+}
+.formatGrid img {
+  object-fit: contain;
+  padding: 18px;
+}
+.formatGrid h3 {
+  margin: 22px 8px 5px;
+  font-family: var(--font-display);
+  font-size: 29px;
+  font-weight: 500;
+}
+.formatGrid small {
+  margin-inline: 8px;
+  color: var(--muted);
+}
+.formatGrid p {
+  min-height: 58px;
+  margin: 17px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.formatGrid a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.formatGrid a svg {
+  width: 15px;
+}
+.collectionCta {
+  padding: clamp(90px, 9vw, 140px) 24px;
+  text-align: center;
+}
+.collectionCta > p {
+  margin: auto;
+  background: transparent;
+  letter-spacing: 0.22em;
+}
+.collectionCta h2 {
+  max-width: 900px;
+  margin: 24px auto;
+  font-family: var(--font-display);
+  font-size: clamp(54px, 7vw, 102px);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+}
+.collectionCta > div {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.collectionCta a {
+  padding: 0 25px;
+}
+@media (max-width: 980px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .heroVisual {
+    min-height: 620px;
+  }
+  .heroCopy {
+    max-width: none;
+  }
+  .experience header {
+    grid-template-columns: 1fr;
+  }
+  .experience header > span {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .loadingGrid,
+  .weddingGrid {
+    grid-template-columns: 1fr;
+  }
+  .previewCard,
+  .phoneStage {
+    min-height: 600px;
+  }
+  .formatGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 650px) {
+  .productNav {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px 16px 16px 72px;
+  }
+  .productNav > div {
+    width: calc(100vw - 88px);
+    overflow-x: auto;
+  }
+  .productNav > div a {
+    flex: 0 0 auto;
+  }
+  .heroVisual {
+    min-height: 480px;
+  }
+  .heroVisual > img {
+    padding: 35px 16px;
+  }
+  .heroCopy {
+    padding: 52px 20px;
+  }
+  .heroCopy h1 {
+    font-size: 56px;
+    padding-inline: 38px;
+    text-align: center;
+  }
+  .heroCopy h2 {
+    font-size: 30px;
+  }
+  .featureStrip {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 5px;
+  }
+  .actions {
+    grid-template-columns: 1fr;
+  }
+  .experience {
+    padding: 70px 18px;
+  }
+  .experience header h2 {
+    font-size: 48px;
+  }
+  .loadingGrid,
+  .weddingGrid {
+    gap: 28px;
+    padding: 16px;
+  }
+  .previewCard,
+  .phoneStage {
+    min-height: 480px;
+  }
+  .stepList article {
+    grid-template-columns: 38px auto 1fr;
+    padding: 18px 15px;
+  }
+  .loadingGrid .stepList article {
+    grid-template-columns: 38px 1fr;
+  }
+  .formatGrid {
+    grid-template-columns: 1fr;
+  }
+  .formatGrid p {
+    min-height: 0;
+  }
+  .collectionCta > div {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .collectionCta h2 {
+    font-size: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    scroll-behavior: auto;
+  }
+}
