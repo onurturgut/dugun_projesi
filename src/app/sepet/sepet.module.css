@@ -114,7 +114,7 @@
 .layout aside strong {
   font-size: 38px;
 }
-.layout aside button,
+.layout aside > a,
 .empty a {
   min-height: 48px;
   margin-top: 16px;
@@ -125,9 +125,6 @@
   background: #fff;
   text-align: center;
   font-weight: 900;
-}
-.layout aside button:disabled {
-  opacity: 0.6;
 }
 .layout aside p {
   font-size: 11px;

@@ -107,6 +107,7 @@ import type {
   QrWeddingCartItem,
   PhysicalInvitationCartItem,
   CartItem,
+  CheckoutOrder,
 } from "@/lib/models";
 import {
   freezePaymentPlan,
@@ -173,6 +174,7 @@ import {
 import { approvedPrintSource, canTransitionPrintJob } from "@/lib/print-jobs";
 import { sendPasswordResetEmail } from "./email";
 import { createPaymentQuote } from "./payment-quote";
+import { LEGAL_DOCUMENT_VERSION } from "@/lib/legal-documents";
 import {
   catalogs,
   productSlug,
@@ -618,6 +620,7 @@ export async function handle(
       route === "auth/preferences" ||
       route === "favorites" ||
       route.startsWith("cart") ||
+      route.startsWith("checkout") ||
       route === "auth/preview-stop" ||
       route.startsWith("auth/2fa/") ||
       route.startsWith("auth/sessions")
@@ -1273,28 +1276,52 @@ export async function handle(
     if (route === "cart" && method === "POST" && user) {
       const body = await req.json();
       if (body?.product_category === "fiziksel-davetiyeler") {
-        const input = z.object({
-          product_category: z.literal("fiziksel-davetiyeler"),
-          product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
-          collection_id: z.string().regex(/^[a-z0-9-]{2,120}$/),
-          invitation_print: z.string().trim().max(120),
-          envelope_print: z.string().trim().max(120),
-          event_type: z.enum(["Düğün", "Nişan", "Sünnet", "Diğer"]),
-          bride_name: z.string().trim().max(80),
-          groom_name: z.string().trim().max(80),
-          bride_father_name: z.string().trim().max(80),
-          bride_mother_name: z.string().trim().max(80),
-          groom_father_name: z.string().trim().max(80),
-          groom_mother_name: z.string().trim().max(80),
-          event_date: z.union([z.literal(""), z.string().date()]),
-          event_time: z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
-          venue: z.string().trim().max(160),
-          venue_phone: z.string().trim().max(40),
-          address: z.string().trim().max(600),
-          invitation_text: z.string().trim().max(1200),
-          invitation_quantity: z.number().int().min(1).max(100_000).nullable(),
-          order_note: z.string().trim().max(600),
-        }).strict().parse(body);
+        const input = z
+          .object({
+            product_category: z.literal("fiziksel-davetiyeler"),
+            product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
+            collection_id: z.string().regex(/^[a-z0-9-]{2,120}$/),
+            invitation_print: z.string().trim().max(120),
+            envelope_print: z.string().trim().max(120),
+            event_type: z.enum(["Düğün", "Nişan", "Sünnet", "Diğer"]),
+            bride_name: z.string().trim().max(80),
+            bride_surname: z.string().trim().max(80),
+            groom_name: z.string().trim().max(80),
+            groom_surname: z.string().trim().max(80),
+            bride_father_name: z.string().trim().max(80),
+            bride_mother_name: z.string().trim().max(80),
+            groom_father_name: z.string().trim().max(80),
+            groom_mother_name: z.string().trim().max(80),
+            event_date: z.union([z.literal(""), z.string().date()]),
+            event_time: z.union([
+              z.literal(""),
+              z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+            ]),
+            venue: z.string().trim().max(160),
+            venue_phone: z.string().trim().max(40),
+            address: z.string().trim().max(600),
+            henna_date: z.union([z.literal(""), z.string().date()]),
+            henna_time: z.union([
+              z.literal(""),
+              z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+            ]),
+            henna_venue: z.string().trim().max(160),
+            henna_phone: z.string().trim().max(40),
+            henna_address: z.string().trim().max(600),
+            child_name: z.string().trim().max(160),
+            child_mother_name: z.string().trim().max(80),
+            child_father_name: z.string().trim().max(80),
+            invitation_text: z.string().trim().max(1200),
+            invitation_quantity: z
+              .number()
+              .int()
+              .min(1)
+              .max(100_000)
+              .nullable(),
+            order_note: z.string().trim().max(600),
+          })
+          .strict()
+          .parse(body);
         const catalogItem = catalogs["fiziksel-davetiyeler"].items.find(
           (item) => item.collection === input.collection_id,
         );
@@ -1319,7 +1346,9 @@ export async function handle(
             envelope_print: input.envelope_print,
             event_type: input.event_type,
             bride_name: input.bride_name,
+            bride_surname: input.bride_surname,
             groom_name: input.groom_name,
+            groom_surname: input.groom_surname,
             bride_father_name: input.bride_father_name,
             bride_mother_name: input.bride_mother_name,
             groom_father_name: input.groom_father_name,
@@ -1329,6 +1358,14 @@ export async function handle(
             venue: input.venue,
             venue_phone: input.venue_phone,
             address: input.address,
+            henna_date: input.henna_date,
+            henna_time: input.henna_time,
+            henna_venue: input.henna_venue,
+            henna_phone: input.henna_phone,
+            henna_address: input.henna_address,
+            child_name: input.child_name,
+            child_mother_name: input.child_mother_name,
+            child_father_name: input.child_father_name,
             invitation_text: input.invitation_text,
             invitation_quantity: input.invitation_quantity,
             order_note: input.order_note,
@@ -1425,9 +1462,7 @@ export async function handle(
         created_at: now,
         updated_at: now,
       };
-      await database
-        .collection<CartItem>("cart_items")
-        .insertOne(cartItem);
+      await database.collection<CartItem>("cart_items").insertOne(cartItem);
       await audit(req, "cart.item_added", user, {
         cart_item_id: cartItem.id,
         package_code: cartItem.package_snapshot.code,
@@ -1443,6 +1478,233 @@ export async function handle(
         throw new HttpError(404, "Sepet ürünü bulunamadı.");
       await audit(req, "cart.item_removed", user, { cart_item_id: path[1] });
       return json({ ok: true });
+    }
+    if (route === "checkout/summary" && method === "GET" && user) {
+      const items = (await database
+        .collection<CartItem>("cart_items")
+        .find({ user_id: user.id }, { projection: { _id: 0 } })
+        .sort({ created_at: -1 })
+        .toArray()) as CartItem[];
+      const payableItems = items.filter(
+        (item) => item.product_category === "qr-wedding-paketleri",
+      ) as QrWeddingCartItem[];
+      const grossCents = payableItems.reduce(
+        (sum, item) => sum + item.package_snapshot.gross_cents,
+        0,
+      );
+      const netCents = payableItems.reduce(
+        (sum, item) =>
+          sum +
+          netFromVatIncluded(
+            item.package_snapshot.gross_cents,
+            item.package_snapshot.vat_rate_bps,
+          ),
+        0,
+      );
+      return json({
+        items,
+        pricing: {
+          currency: "TRY",
+          gross_cents: grossCents,
+          net_cents: netCents,
+          vat_cents: grossCents - netCents,
+        },
+        customer: {
+          full_name: user.display_name,
+          email: user.email,
+          phone: user.phone || "",
+        },
+        blockers: {
+          empty_cart: items.length === 0,
+          quote_only_items: items.some(
+            (item) => item.product_category === "fiziksel-davetiyeler",
+          ),
+        },
+        payment_methods: {
+          bank_transfer: { enabled: true },
+          credit_card_3ds: { enabled: false, provider_ready: false },
+        },
+      });
+    }
+    if (route === "checkout/orders" && method === "GET" && user) {
+      const orders = await database
+        .collection<CheckoutOrder>("checkout_orders")
+        .find(
+          { user_id: user.id },
+          { projection: { _id: 0, idempotency_key: 0 } },
+        )
+        .sort({ created_at: -1 })
+        .limit(100)
+        .toArray();
+      return json({ items: orders });
+    }
+    if (route === "checkout/orders" && method === "POST" && user) {
+      const input = z
+        .object({
+          idempotency_key: z.string().uuid(),
+          payment_method: z.enum(["bank_transfer", "credit_card_3ds"]),
+          customer: z
+            .object({
+              full_name: z.string().trim().min(2).max(120),
+              email: loginName,
+              phone: z.string().regex(/^0[0-9]{10}$/),
+              billing_type: z.enum(["individual", "business"]),
+              billing_address: z.string().trim().min(10).max(600),
+              company_name: z.string().trim().max(160).optional(),
+              tax_number: z.string().trim().max(20).optional(),
+              tax_office: z.string().trim().max(120).optional(),
+            })
+            .superRefine((value, context) => {
+              if (value.billing_type === "business" && !value.company_name)
+                context.addIssue({
+                  code: "custom",
+                  path: ["company_name"],
+                  message: "Şirket adı zorunludur.",
+                });
+            }),
+          organization: z.object({
+            title: z.string().trim().min(2).max(160),
+            event_type: z.string().trim().min(2).max(80),
+            event_date: z.string().date(),
+            venue: z.string().trim().max(160),
+            city: z.string().trim().min(2).max(80),
+            note: z.string().trim().max(600),
+          }),
+          consents: z.object({
+            preliminary_information: z.literal(true),
+            distance_sales: z.literal(true),
+            privacy_notice: z.literal(true),
+          }),
+        })
+        .strict()
+        .parse(await req.json());
+      if (input.payment_method === "credit_card_3ds")
+        throw new HttpError(
+          503,
+          "3D Secure online ödeme sağlayıcısı henüz etkinleştirilmedi.",
+        );
+      const existing = await database
+        .collection<CheckoutOrder>("checkout_orders")
+        .findOne(
+          { user_id: user.id, idempotency_key: input.idempotency_key },
+          { projection: { _id: 0 } },
+        );
+      if (existing) return json(existing);
+      const transaction = (await mongoClient()).startSession();
+      let created: CheckoutOrder | null = null;
+      try {
+        await transaction.withTransaction(async () => {
+          const items = await database
+            .collection<CartItem>("cart_items")
+            .find({ user_id: user.id }, { session: transaction })
+            .sort({ created_at: -1 })
+            .toArray();
+          if (!items.length) throw new HttpError(400, "Sepetiniz boş.");
+          if (
+            items.some(
+              (item) => item.product_category === "fiziksel-davetiyeler",
+            )
+          )
+            throw new HttpError(
+              409,
+              "Teklifli fiziksel davetiyeler online siparişle tamamlanamaz.",
+            );
+          const snapshots = items as QrWeddingCartItem[];
+          const grossCents = snapshots.reduce(
+            (sum, item) => sum + item.package_snapshot.gross_cents,
+            0,
+          );
+          const netCents = snapshots.reduce(
+            (sum, item) =>
+              sum +
+              netFromVatIncluded(
+                item.package_snapshot.gross_cents,
+                item.package_snapshot.vat_rate_bps,
+              ),
+            0,
+          );
+          const now = new Date().toISOString();
+          const id = randomUUID();
+          created = {
+            id,
+            order_number: `SHQ-${now.slice(0, 10).replaceAll("-", "")}-${id.slice(0, 8).toUpperCase()}`,
+            user_id: user.id,
+            idempotency_key: input.idempotency_key,
+            status: "awaiting_transfer",
+            payment_method: "bank_transfer",
+            payment_status: "pending",
+            currency: "TRY",
+            gross_cents: grossCents,
+            net_cents: netCents,
+            vat_cents: grossCents - netCents,
+            cart_snapshot: snapshots.map(({ ...item }) => item),
+            customer: input.customer,
+            organization: input.organization,
+            consents: {
+              ...input.consents,
+              accepted_at: now,
+              legal_document_version: LEGAL_DOCUMENT_VERSION,
+            },
+            created_at: now,
+            updated_at: now,
+          };
+          await database
+            .collection<CheckoutOrder>("checkout_orders")
+            .insertOne(created, { session: transaction });
+          await database
+            .collection<CartItem>("cart_items")
+            .deleteMany({ user_id: user.id }, { session: transaction });
+        });
+      } finally {
+        await transaction.endSession();
+      }
+      const completedOrder = created as CheckoutOrder | null;
+      if (!completedOrder) throw new HttpError(500, "Sipariş oluşturulamadı.");
+      await audit(req, "checkout.order_created", user, {
+        order_id: completedOrder.id,
+        payment_method: completedOrder.payment_method,
+        gross_cents: completedOrder.gross_cents,
+      });
+      return json(
+        {
+          order: completedOrder,
+          bank_transfer: {
+            configured: Boolean(
+              process.env.BANK_TRANSFER_IBAN &&
+              process.env.BANK_TRANSFER_ACCOUNT_NAME,
+            ),
+            iban: process.env.BANK_TRANSFER_IBAN || null,
+            account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
+          },
+        },
+        201,
+      );
+    }
+    if (
+      path[0] === "checkout" &&
+      path[1] === "orders" &&
+      path[2] &&
+      method === "GET" &&
+      user
+    ) {
+      const order = await database
+        .collection<CheckoutOrder>("checkout_orders")
+        .findOne(
+          { id: path[2], user_id: user.id },
+          { projection: { _id: 0, idempotency_key: 0 } },
+        );
+      if (!order) throw new HttpError(404, "Sipariş bulunamadı.");
+      return json({
+        order,
+        bank_transfer: {
+          configured: Boolean(
+            process.env.BANK_TRANSFER_IBAN &&
+            process.env.BANK_TRANSFER_ACCOUNT_NAME,
+          ),
+          iban: process.env.BANK_TRANSFER_IBAN || null,
+          account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
+        },
+      });
     }
     if (route === "auth/forgot-password" && method === "POST") {
       const { email } = z.object({ email: loginName }).parse(await req.json());

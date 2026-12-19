@@ -8,6 +8,9 @@ export type ProductCategory =
   | "fiziksel-davetiyeler"
   | "paketler";
 
+export const DIGITAL_INVITATION_PRICE_CENTS = 250_000;
+export const PHYSICAL_INVITATION_UNIT_PRICE_CENTS = 1_008;
+
 export type CatalogItem = {
   name: string;
   collection: string;

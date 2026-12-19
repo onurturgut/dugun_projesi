@@ -75,6 +75,7 @@ export async function session() {
         role: 1,
         partner_id: 1,
         display_name: 1,
+        phone: 1,
         must_change_password: 1,
         disabled: 1,
         mfa_enabled: 1,
@@ -86,7 +87,10 @@ export async function session() {
       },
     },
   );
-  if (!user || !["platform", "partner", "owner"].includes(user.role))
+  if (
+    !user ||
+    !["platform", "partner", "owner", "customer"].includes(user.role)
+  )
     return null;
   if (user.role === "partner") {
     user.assigned_event_ids = await database
@@ -98,11 +102,14 @@ export async function session() {
       .map((row) => String(row.wedding_id))
       .toArray();
   }
-  const partner = await database.collection("partners").findOne({
-    id: user.partner_id || "platform",
-    active: true,
-  });
-  if (user.role !== "platform" && !partner) return null;
+  const partner =
+    user.role === "customer"
+      ? null
+      : await database.collection("partners").findOne({
+          id: user.partner_id || "platform",
+          active: true,
+        });
+  if (!["platform", "customer"].includes(user.role) && !partner) return null;
   const account = {
     ...user,
     partner_name: partner?.name || "ShineQR Platform",

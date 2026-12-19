@@ -239,11 +239,30 @@ try {
   await Promise.all([
     db.collection("partners").createIndex({ id: 1 }, { unique: true }),
     db.collection("users").createIndex({ id: 1 }, { unique: true }),
-    db.collection("product_favorites").createIndex(
-      { user_id: 1, product_key: 1 },
-      { unique: true },
-    ),
-    db.collection("registration_attempts").createIndex({ created_at: 1 }, { expireAfterSeconds: 3600 }),
+    db
+      .collection("product_favorites")
+      .createIndex({ user_id: 1, product_key: 1 }, { unique: true }),
+    db
+      .collection("checkout_orders")
+      .createIndex(
+        { user_id: 1, idempotency_key: 1 },
+        { name: "checkout_orders_user_idempotency_uq", unique: true },
+      ),
+    db
+      .collection("checkout_orders")
+      .createIndex(
+        { order_number: 1 },
+        { name: "checkout_orders_order_number_uq", unique: true },
+      ),
+    db
+      .collection("checkout_orders")
+      .createIndex(
+        { user_id: 1, created_at: -1 },
+        { name: "checkout_orders_user_created" },
+      ),
+    db
+      .collection("registration_attempts")
+      .createIndex({ created_at: 1 }, { expireAfterSeconds: 3600 }),
     db.collection("weddings").createIndex({ partner_id: 1, owner_id: 1 }),
     db.collection("weddings").createIndex({ expires_at: 1 }),
     db.collection("design_snapshots").createIndex({ id: 1 }, { unique: true }),
@@ -263,7 +282,9 @@ try {
     db
       .collection("sales")
       .createIndex({ partner_id: 1, period: 1, occurred_at: -1 }),
-    db.collection("photographer_sales").createIndex({ id: 1 }, { unique: true }),
+    db
+      .collection("photographer_sales")
+      .createIndex({ id: 1 }, { unique: true }),
     db
       .collection("photographer_sales")
       .createIndex({ idempotency_key: 1 }, { unique: true }),
@@ -286,7 +307,9 @@ try {
         partialFilterExpression: { status: "pending_customer_consent" },
       },
     ),
-    db.collection("service_payout_ledger").createIndex({ id: 1 }, { unique: true }),
+    db
+      .collection("service_payout_ledger")
+      .createIndex({ id: 1 }, { unique: true }),
     db
       .collection("service_payout_ledger")
       .createIndex(
@@ -314,18 +337,38 @@ try {
       .collection("commission_ledger")
       .createIndex({ partner_id: 1, period: 1, created_at: -1 }),
     db.collection("add_on_products").createIndex({ id: 1 }, { unique: true }),
-    db.collection("add_on_products").createIndex({ code: 1 }, { unique: true, sparse: true }),
+    db
+      .collection("add_on_products")
+      .createIndex({ code: 1 }, { unique: true, sparse: true }),
     db.collection("add_on_products").createIndex({ active: 1, name: 1 }),
-    db.collection("package_configurations").createIndex({ code: 1 }, { unique: true }),
-    db.collection("photographer_package_configurations").createIndex({ code: 1 }, { unique: true }),
-    db.collection("pricing_change_history").createIndex({ entity_type: 1, entity_id: 1, changed_at: -1 }),
-    db.collection("partner_commission_policies").createIndex({ partner_id: 1, active: 1, effective_from: -1 }),
-    db.collection("partner_commission_policies").createIndex({ partner_id: 1, version: 1 }, { unique: true }),
-    db.collection("partner_commission_policies").createIndex({ id: 1 }, { unique: true }),
-    db.collection("expense_records").createIndex({ payment_date: -1, kind: 1, payment_status: 1 }),
-    db.collection("tax_configurations").createIndex({ id: 1 }, { unique: true }),
+    db
+      .collection("package_configurations")
+      .createIndex({ code: 1 }, { unique: true }),
+    db
+      .collection("photographer_package_configurations")
+      .createIndex({ code: 1 }, { unique: true }),
+    db
+      .collection("pricing_change_history")
+      .createIndex({ entity_type: 1, entity_id: 1, changed_at: -1 }),
+    db
+      .collection("partner_commission_policies")
+      .createIndex({ partner_id: 1, active: 1, effective_from: -1 }),
+    db
+      .collection("partner_commission_policies")
+      .createIndex({ partner_id: 1, version: 1 }, { unique: true }),
+    db
+      .collection("partner_commission_policies")
+      .createIndex({ id: 1 }, { unique: true }),
+    db
+      .collection("expense_records")
+      .createIndex({ payment_date: -1, kind: 1, payment_status: 1 }),
+    db
+      .collection("tax_configurations")
+      .createIndex({ id: 1 }, { unique: true }),
     db.collection("payment_quotes").createIndex({ id: 1 }, { unique: true }),
-    db.collection("payment_quotes").createIndex({ expires_at: 1 }, { expireAfterSeconds: 86400 }),
+    db
+      .collection("payment_quotes")
+      .createIndex({ expires_at: 1 }, { expireAfterSeconds: 86400 }),
     db.collection("agent_reports").createIndex({ id: 1 }, { unique: true }),
     db
       .collection("agent_reports")

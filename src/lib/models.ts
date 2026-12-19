@@ -426,7 +426,9 @@ export interface PhysicalInvitationCartItem {
     envelope_print: string;
     event_type: "Düğün" | "Nişan" | "Sünnet" | "Diğer";
     bride_name: string;
+    bride_surname: string;
     groom_name: string;
+    groom_surname: string;
     bride_father_name: string;
     bride_mother_name: string;
     groom_father_name: string;
@@ -436,6 +438,14 @@ export interface PhysicalInvitationCartItem {
     venue: string;
     venue_phone: string;
     address: string;
+    henna_date: string;
+    henna_time: string;
+    henna_venue: string;
+    henna_phone: string;
+    henna_address: string;
+    child_name: string;
+    child_mother_name: string;
+    child_father_name: string;
     invitation_text: string;
     invitation_quantity: number | null;
     order_note: string;
@@ -444,6 +454,47 @@ export interface PhysicalInvitationCartItem {
   updated_at: string;
 }
 export type CartItem = QrWeddingCartItem | PhysicalInvitationCartItem;
+export interface CheckoutOrder {
+  id: string;
+  order_number: string;
+  user_id: string;
+  idempotency_key: string;
+  status: "awaiting_transfer" | "awaiting_3d" | "paid" | "cancelled";
+  payment_method: "bank_transfer" | "credit_card_3ds";
+  payment_status: "pending" | "requires_action" | "paid" | "failed";
+  currency: "TRY";
+  gross_cents: number;
+  vat_cents: number;
+  net_cents: number;
+  cart_snapshot: CartItem[];
+  customer: {
+    full_name: string;
+    email: string;
+    phone: string;
+    billing_type: "individual" | "business";
+    billing_address: string;
+    company_name?: string;
+    tax_number?: string;
+    tax_office?: string;
+  };
+  organization: {
+    title: string;
+    event_type: string;
+    event_date: string;
+    venue: string;
+    city: string;
+    note: string;
+  };
+  consents: {
+    preliminary_information: true;
+    distance_sales: true;
+    privacy_notice: true;
+    accepted_at: string;
+    legal_document_version: string;
+  };
+  created_at: string;
+  updated_at: string;
+}
 export type MediaPermissions = {
   view: boolean;
   download: boolean;

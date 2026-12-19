@@ -25,6 +25,7 @@ test("ShineQR brand contract keeps the white canvas and navy actions", () => {
   );
 
   assert.match(globalCss, /--brand-canvas:\s*#ffffff/);
+  assert.match(globalCss, /--gradient-page:\s*linear-gradient\(160deg, #fbfaf8 0%, #f3f1ee 46%, #e5e5e4 100%\)/);
   assert.match(globalCss, /--brand-strong:\s*#1d2529/);
   assert.match(globalCss, /--brand-accent:\s*#ab8848/);
   assert.match(marketingCss, /\.headerCta,\s*\n\.primary\s*\{\s*\n\s*background:\s*#1d2529/);

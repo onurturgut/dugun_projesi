@@ -80,7 +80,7 @@ test("account settings use one canonical route above the tenant identity", () =>
   assert.ok(accountSection > 0 && tenantIdentity > accountSection);
   assert.match(shell, /href="\/account\/settings"/);
   assert.doesNotMatch(shell, /href="\/account\/password"/);
-  assert.match(shell, /accountSettingsActive \? "Hesap ayarları"/);
+  assert.match(shell, /accountSettingsActive\s*\? "Hesap ayarları"/);
 });
 
 test("legacy password route redirects and partner settings omit team management", () => {
@@ -117,16 +117,41 @@ test("authenticated admin entry uses a document navigation", () => {
 });
 
 test("public header login actions open authentication instead of business marketing", () => {
-  const header = readFileSync("src/components/marketing/UnifiedHeader.tsx", "utf8");
-  assert.equal((header.match(/href="\/auth"/g) || []).length, 2);
+  const header = readFileSync(
+    "src/components/marketing/UnifiedHeader.tsx",
+    "utf8",
+  );
+  assert.match(header, /const accountHref = signedIn \? "\/admin" : "\/auth"/);
+  assert.match(header, /signedIn \? "Hesabım" : "Giriş Yap"/);
+  assert.match(header, /returnTo=%2Ffavoriler/);
   assert.doesNotMatch(header, /href="\/isletmeler-icin"[^>]*>Giri/);
 });
 
-test("authentication screen exposes one prominent registration action", () => {
+test("customer account shell exposes commerce links without tenant operations", () => {
+  const shell = readFileSync("src/components/admin/AdminShell.tsx", "utf8");
+  assert.match(shell, /me\.data\?\.role === "customer"/);
+  assert.match(shell, /href: "\/favoriler", label: "Favorilerim"/);
+  assert.match(shell, /href: "\/sepet", label: "Sepetim"/);
+  assert.match(shell, /href: "\/admin\/orders", label: "Siparişlerim"/);
+});
+
+test("product selection buttons enter the protected design flow instead of forcing auth", () => {
+  const detail = readFileSync(
+    "src/components/marketing/ProductDetail.tsx",
+    "utf8",
+  );
+  assert.doesNotMatch(detail, /<Link href="\/auth">/);
+  assert.match(detail, /\/admin\/design-center\?category=/);
+  assert.match(detail, /product=\$\{encodeURIComponent\(slug\)\}/);
+});
+
+test("authentication screen exposes registration beside login in one flow", () => {
   const auth = readFileSync("src/app/auth/page.tsx", "utf8");
   const css = readFileSync("src/app/auth/auth.module.css", "utf8");
-  assert.match(auth, /className=\{styles\.topbarRegister\} href="\/auth\/register"/);
-  assert.match(auth, />\s*Kayıt ol\s*</);
+  assert.match(auth, /className=\{styles\.authTabs\}/);
+  assert.match(auth, /role="tablist"/);
+  assert.match(auth, />\s*Kayıt Ol\s*</);
+  assert.match(auth, /onSubmit=\{submitRegistration\}/);
   assert.match(css, /\.formPanel\s*\{[^}]*overflow-y:\s*auto/s);
 });
 
@@ -224,10 +249,7 @@ test("platform defines versioned payment plans and businesses select published p
     "src/components/admin/FinanceCenter.tsx",
     "utf8",
   );
-  const wizard = readFileSync(
-    "src/components/admin/EventWizardV2.tsx",
-    "utf8",
-  );
+  const wizard = readFileSync("src/components/admin/EventWizardV2.tsx", "utf8");
   const handler = readFileSync("src/lib/server/handler.ts", "utf8");
 
   assert.match(financeCenter, /\["payment-plans", "Ödeme Planları"\]/);
@@ -236,7 +258,10 @@ test("platform defines versioned payment plans and businesses select published p
   assert.match(wizard, /Süperadmin istisna gerekçesi/);
   assert.match(handler, /requirePermission\(user, "commission\.manage"\)/);
   assert.match(handler, /wedding\.payment_plan_overridden/);
-  assert.match(handler, /Seçilmiş ödeme planını yalnızca süperadmin değiştirebilir/);
+  assert.match(
+    handler,
+    /Seçilmiş ödeme planını yalnızca süperadmin değiştirebilir/,
+  );
 });
 
 test("platform finance work is consolidated under one navigation entry", () => {
@@ -268,7 +293,13 @@ test("platform finance work is consolidated under one navigation entry", () => {
     platformNavigation,
     /Finans ve Fiyatlandırma|Satış defteri ve hakediş|Cari hesaplar|Muhasebe işlemleri/,
   );
-  for (const section of ["overview", "receivables", "payments", "accounting", "settings"])
+  for (const section of [
+    "overview",
+    "receivables",
+    "payments",
+    "accounting",
+    "settings",
+  ])
     assert.match(finance, new RegExp(`"${section}"`));
   assert.match(finance, /Organizasyon alacak takibi/);
   assert.match(finance, /İşletme carileri/);

@@ -29,12 +29,22 @@ import {
 import type { CSSProperties } from "react";
 import {
   catalogs,
+  DIGITAL_INVITATION_PRICE_CENTS,
+  PHYSICAL_INVITATION_UNIT_PRICE_CENTS,
   productSlug,
   type ProductCategory,
 } from "@/lib/product-collections";
 import styles from "./products-catalog.module.css";
 import { UnifiedHeader } from "./UnifiedHeader";
 import { api, ApiError } from "@/lib/api";
+import { qrWeddingPackages } from "@/lib/qr-wedding-packages";
+
+const startingPackage = qrWeddingPackages[0];
+const money = new Intl.NumberFormat("tr-TR", {
+  style: "currency",
+  currency: "TRY",
+  maximumFractionDigits: 0,
+});
 
 const categories = [
   [Grid2X2, "Tümü", "/urunlerimiz/tum-urunler", "tum-urunler"],
@@ -70,17 +80,17 @@ const heroContent = {
     ],
   },
   "qr-wedding-paketleri": {
-    eyebrow: "TEK PAKETTE TAM DENEYİM",
-    title: "QR karttan dijital albüme, her şey bir arada.",
+    eyebrow: "DİJİTAL ANI",
+    title: "Düğününüzdeki hiçbir an kaybolmasın.",
     description:
-      "QR kartlarınızı, Loading Page ve Wedding Page deneyimini tek koleksiyonda seçin; etkinliğinize uygun paketi karşılaştırın.",
+      "Misafirleriniz masadaki QR kodu okutsun, uygulama indirmeden fotoğraf ve videolarını size özel albüme yüklesin.",
     visualLabel: "Dijital Anı",
-    primary: "Paketleri keşfet",
+    primary: "Tasarımları keşfet",
     features: [
-      [QrCode, "50–100 QR kart"],
-      [Layers3, "Loading Page"],
-      [ImageIcon, "Wedding Page"],
-      [UploadCloud, "1–30 gün yükleme"],
+      [Smartphone, "Uygulama gerekmez"],
+      [QrCode, "QR'ı okut, yükle"],
+      [UploadCloud, "Tek albümde topla"],
+      [LockKeyhole, "Güvenle sakla"],
     ],
   },
   "wedding-ekranlari": {
@@ -259,7 +269,7 @@ export function ProductsCatalog({
   }
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-category={category}>
       <UnifiedHeader />
 
       <main>
@@ -295,6 +305,12 @@ export function ProductsCatalog({
                 Nasıl Çalışır?
               </Link>
             </div>
+            {category === "qr-wedding-paketleri" ? (
+              <p className={styles.startingPrice}>
+                Paketler {money.format(startingPackage.gross_cents / 100)}'den
+                başlar <span>· KDV dahil</span>
+              </p>
+            ) : null}
           </div>
           <div className={styles.heroVisual}>
             <div className={styles.heroGlow} />
@@ -346,6 +362,44 @@ export function ProductsCatalog({
             </p>
           </div>
         </section>
+
+        {category === "qr-wedding-paketleri" ? (
+          <section
+            className={styles.howItWorks}
+            aria-labelledby="memory-how-title"
+          >
+            <header>
+              <p>NASIL ÇALIŞIR?</p>
+              <h2 id="memory-how-title">Üç adımda bütün anılar bir arada.</h2>
+            </header>
+            <ol>
+              <li>
+                <span>01</span>
+                <Palette />
+                <div>
+                  <strong>Tasarımınızı seçin</strong>
+                  <p>Davetinize en uygun koleksiyonu belirleyin.</p>
+                </div>
+              </li>
+              <li>
+                <span>02</span>
+                <QrCode />
+                <div>
+                  <strong>QR kartlarını yerleştirin</strong>
+                  <p>Misafirler kodu telefonlarıyla kolayca okutsun.</p>
+                </div>
+              </li>
+              <li>
+                <span>03</span>
+                <ImageIcon />
+                <div>
+                  <strong>Anılarınızı indirin</strong>
+                  <p>Fotoğraf ve videoları tek albümde teslim alın.</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+        ) : null}
 
         <nav className={styles.categoryStrip} aria-label="Ürün kategorileri">
           {categories.map(([Icon, label, href, slug]) => (
@@ -463,17 +517,51 @@ export function ProductsCatalog({
                       <h3>{theme.name}</h3>
                     </div>
                     <p>{theme.description}</p>
-                    <div className={styles.tags}>
-                      {(
-                        theme.tags || [
-                          "Foto/Video Yükleme",
-                          "Galeri",
-                          "Kişiselleştirilebilir",
-                        ]
-                      ).map((tag) => (
-                        <span key={tag}>{tag}</span>
-                      ))}
-                    </div>
+                    {category === "qr-wedding-paketleri" ? (
+                      <ul className={styles.memoryIncludes}>
+                        <li>
+                          <QrCode /> QR masa kartları
+                        </li>
+                        <li>
+                          <Smartphone /> Misafir yükleme sayfası
+                        </li>
+                        <li>
+                          <ImageIcon /> Size özel dijital albüm
+                        </li>
+                      </ul>
+                    ) : (
+                      <div className={styles.tags}>
+                        {(
+                          theme.tags || [
+                            "Foto/Video Yükleme",
+                            "Galeri",
+                            "Kişiselleştirilebilir",
+                          ]
+                        ).map((tag) => (
+                          <span key={tag}>{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                    {category === "qr-wedding-paketleri" ? (
+                      <p className={styles.cardPrice}>
+                        {money.format(startingPackage.gross_cents / 100)}'den
+                        başlayan paketlerle
+                      </p>
+                    ) : null}
+                    {category === "dijital-davetiyeler" ? (
+                      <p className={styles.cardPrice}>
+                        {money.format(DIGITAL_INVITATION_PRICE_CENTS / 100)} ·
+                        KDV dahil
+                      </p>
+                    ) : null}
+                    {category === "fiziksel-davetiyeler" ? (
+                      <p className={styles.cardPrice}>
+                        {money.format(
+                          PHYSICAL_INVITATION_UNIT_PRICE_CENTS / 100,
+                        )}{" "}
+                        / adet · KDV dahil
+                      </p>
+                    ) : null}
                     <Link
                       className={styles.customize}
                       href={`/urunlerimiz/${category}/${productSlug(theme.name)}`}

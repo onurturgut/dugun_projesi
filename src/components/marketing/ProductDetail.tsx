@@ -3,7 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,8 +36,11 @@ import {
   Smartphone,
   Type,
   UploadCloud,
+  X,
 } from "lucide-react";
 import {
+  DIGITAL_INVITATION_PRICE_CENTS,
+  PHYSICAL_INVITATION_UNIT_PRICE_CENTS,
   productSlug,
   type CatalogItem,
   type ProductCategory,
@@ -41,7 +50,17 @@ import { defaultDigitalInvitationContent } from "@/lib/digital-invitation";
 import styles from "./product-detail.module.css";
 import { UnifiedHeader } from "./UnifiedHeader";
 import { QrWeddingPackageConfigurator } from "./QrWeddingPackageConfigurator";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, type Account } from "@/lib/api";
+import {
+  qrWeddingPackages,
+  type QrWeddingPackageCode,
+} from "@/lib/qr-wedding-packages";
+
+const memoryMoney = new Intl.NumberFormat("tr-TR", {
+  style: "currency",
+  currency: "TRY",
+  maximumFractionDigits: 0,
+});
 
 const categoryLabels: Record<ProductCategory, string> = {
   "tum-urunler": "Tüm Ürünler",
@@ -58,13 +77,13 @@ const categoryMeta = {
   "qr-wedding-paketleri": {
     eyebrow: "DİJİTAL ANI",
     description:
-      "QR kartları, Loading Page, Wedding Page, toplu indirme ve saklama haklarını tek bir sürümlü paket içinde sunar.",
+      "Misafirleriniz QR kodu okutarak uygulama indirmeden fotoğraf ve videolarını size özel albüme yükler.",
     primary: "Paketleri karşılaştır",
     secondary: "Bilgileri doldur",
     features: [
-      [QrCode, "QR kartlar", "50, 70 veya 100 adet"],
-      [LoaderCircle, "Loading Page", "Kişisel karşılama"],
-      [Images, "Wedding Page", "Misafir yükleme alanı"],
+      [QrCode, "QR masa kartları", "Okut ve anını yükle"],
+      [Smartphone, "Uygulama gerekmez", "Telefondan kolay kullanım"],
+      [Images, "Dijital albüm", "Tüm anılar bir arada"],
       [LockKeyhole, "Güvenli saklama", "12 veya 24 ay"],
     ],
   },
@@ -186,6 +205,12 @@ type QrFormat = {
   image: string | undefined;
 };
 
+type PhysicalInvitationOptions = {
+  invitationPrint: string;
+  envelopePrint: string;
+  quantity: string;
+};
+
 export function ProductDetail({
   category,
   item,
@@ -194,7 +219,43 @@ export function ProductDetail({
   item: CatalogItem;
 }) {
   const [favorite, setFavorite] = useState(false);
-  const [selectedImage, setSelectedImage] = useState(item.image);
+  const [authenticated, setAuthenticated] = useState(false);
+  const digitalMemoryGallery = [
+    item.surfaces.wedding,
+    item.surfaces.loading,
+    item.surfaces.qrHorizontal,
+    item.surfaces.qrVertical,
+    item.surfaces.welcome,
+  ].filter((image): image is string => Boolean(image));
+  const physicalInvitationImage = item.surfaces.physical || item.image;
+  const galleryImages =
+    category === "qr-wedding-paketleri"
+      ? digitalMemoryGallery
+      : category === "fiziksel-davetiyeler"
+        ? [physicalInvitationImage]
+        : item.gallery.slice(0, 7);
+  const defaultSelectedImage =
+    category === "qr-wedding-paketleri"
+      ? digitalMemoryGallery[0] || item.image
+      : category === "fiziksel-davetiyeler"
+        ? physicalInvitationImage
+        : item.image;
+  const [selectedImage, setSelectedImage] = useState(defaultSelectedImage);
+  const [selectedAspectRatio, setSelectedAspectRatio] = useState<number>();
+  const [memoryPackageCode, setMemoryPackageCode] =
+    useState<QrWeddingPackageCode>("celebration");
+  const [physicalOptions, setPhysicalOptions] =
+    useState<PhysicalInvitationOptions>({
+      invitationPrint: "",
+      envelopePrint: "İsim baskısız zarf",
+      quantity: "50",
+    });
+  const selectedMemoryPackage = qrWeddingPackages.find(
+    (pkg) => pkg.code === memoryPackageCode,
+  )!;
+  const physicalInvitationTotal =
+    (Number(physicalOptions.quantity) || 0) *
+    PHYSICAL_INVITATION_UNIT_PRICE_CENTS;
   const meta = categoryMeta[category];
   const slug = productSlug(item.name);
   const categoryHref =
@@ -228,10 +289,32 @@ export function ProductDetail({
       ].filter((format) => Boolean(format.image)),
     [item.surfaces],
   );
+  useEffect(() => {
+    let active = true;
+    api<Account>("/auth/me")
+      .then(() => {
+        if (active) setAuthenticated(true);
+      })
+      .catch(() => {
+        if (active) setAuthenticated(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    setSelectedAspectRatio(undefined);
+    setSelectedImage(defaultSelectedImage);
+  }, [category, defaultSelectedImage, item.collection]);
+  const selectionTarget = `/admin/design-center?category=${encodeURIComponent(category)}&product=${encodeURIComponent(slug)}`;
+  const selectionHref = authenticated
+    ? selectionTarget
+    : `/auth?returnTo=${encodeURIComponent(selectionTarget)}`;
 
   return (
     <div
       className={styles.page}
+      data-category={category}
       style={{ "--product-accent": item.accent } as CSSProperties}
     >
       <UnifiedHeader />
@@ -291,29 +374,62 @@ export function ProductDetail({
           </section>
         )}
         <section className={styles.productHero}>
-          <div className={styles.gallery}>
-            <div className={styles.thumbRail} aria-label="Ürün görünümleri">
-              {item.gallery.slice(0, 7).map((image, index) => (
-                <button
-                  data-active={image === selectedImage || undefined}
-                  key={image}
-                  type="button"
-                  onClick={() => setSelectedImage(image)}
-                  aria-label={`${item.name} görünüm ${index + 1}`}
-                >
-                  <Image src={image} alt="" fill sizes="72px" />
-                </button>
-              ))}
-            </div>
-            <div className={styles.stage}>
+          <div
+            className={styles.gallery}
+            data-single={galleryImages.length === 1 || undefined}
+          >
+            {galleryImages.length > 1 ? (
+              <div className={styles.thumbRail} aria-label="Ürün görünümleri">
+                {galleryImages.map((image, index) => (
+                  <button
+                    data-active={image === selectedImage || undefined}
+                    key={image}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAspectRatio(undefined);
+                      setSelectedImage(image);
+                    }}
+                    aria-label={`${item.name} görünüm ${index + 1}`}
+                  >
+                    <Image src={image} alt="" fill sizes="72px" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div
+              className={styles.stage}
+              data-zoom={category === "fiziksel-davetiyeler" || undefined}
+              style={{ aspectRatio: selectedAspectRatio || 1.2 }}
+              onMouseMove={(event) => {
+                if (category !== "fiziksel-davetiyeler") return;
+                const bounds = event.currentTarget.getBoundingClientRect();
+                event.currentTarget.style.setProperty(
+                  "--zoom-x",
+                  `${((event.clientX - bounds.left) / bounds.width) * 100}%`,
+                );
+                event.currentTarget.style.setProperty(
+                  "--zoom-y",
+                  `${((event.clientY - bounds.top) / bounds.height) * 100}%`,
+                );
+              }}
+            >
               <Image
                 src={selectedImage}
                 alt={`${item.name} ${categoryLabels[category]} önizlemesi`}
                 fill
                 priority
                 sizes="(max-width: 900px) 100vw, 48vw"
+                onLoad={(event) => {
+                  const image = event.currentTarget;
+                  if (image.naturalWidth && image.naturalHeight)
+                    setSelectedAspectRatio(
+                      image.naturalWidth / image.naturalHeight,
+                    );
+                }}
               />
-              <span className={styles.stageBadge}>{item.style}</span>
+              {category !== "fiziksel-davetiyeler" ? (
+                <span className={styles.stageBadge}>{item.style}</span>
+              ) : null}
             </div>
           </div>
           <div className={styles.summary}>
@@ -336,23 +452,179 @@ export function ProductDetail({
             <h1>{item.name}</h1>
             <p className={styles.lead}>{item.description}</p>
             <p className={styles.description}>{meta.description}</p>
-            <div className={styles.featureGrid}>
-              {meta.features.map(([Icon, title, text]) => (
-                <div key={title}>
-                  <Icon />
-                  <strong>{title}</strong>
-                  <span>{text}</span>
+            {category === "dijital-davetiyeler" ? (
+              <div className={styles.digitalInvitationPrice}>
+                <span>
+                  Standart fiyat <small>KDV dahil</small>
+                </span>
+                <strong>
+                  {memoryMoney.format(DIGITAL_INVITATION_PRICE_CENTS / 100)}
+                </strong>
+              </div>
+            ) : null}
+            {category === "fiziksel-davetiyeler" ? (
+              <div className={styles.physicalPurchasePanel}>
+                <div className={styles.physicalUnitPrice}>
+                  <div>
+                    <span>Birim fiyat</span>
+                    <strong>
+                      {memoryMoney.format(
+                        PHYSICAL_INVITATION_UNIT_PRICE_CENTS / 100,
+                      )}{" "}
+                      <small>/ adet</small>
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Toplam</span>
+                    <strong>
+                      {memoryMoney.format(physicalInvitationTotal / 100)}
+                    </strong>
+                  </div>
                 </div>
-              ))}
-            </div>
-            <div className={styles.actions}>
-              <a href="#urun-deneyimi">
-                {meta.primary} <ArrowRight />
-              </a>
-              <Link href="/auth">
-                <Play /> {meta.secondary}
-              </Link>
-            </div>
+                <label>
+                  <b>Davetiye iç baskı</b>
+                  <select
+                    value={physicalOptions.invitationPrint}
+                    onChange={(event) =>
+                      setPhysicalOptions((current) => ({
+                        ...current,
+                        invitationPrint: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Lütfen seçim yapınız</option>
+                    <option>Tek renk ofset baskı</option>
+                    <option>İki renk ofset baskı</option>
+                    <option>Varak yaldız baskı</option>
+                  </select>
+                </label>
+                <label>
+                  <b>Zarf isim baskısı</b>
+                  <select
+                    value={physicalOptions.envelopePrint}
+                    onChange={(event) =>
+                      setPhysicalOptions((current) => ({
+                        ...current,
+                        envelopePrint: event.target.value,
+                      }))
+                    }
+                  >
+                    <option>İsim baskısız zarf</option>
+                    <option>Tek renk ofset baskı</option>
+                    <option>Varak yaldız baskı</option>
+                    <option>Kabartma baskı</option>
+                  </select>
+                </label>
+                <a className={styles.physicalFormTrigger} href="#urun-deneyimi">
+                  Davetiye bilgilerini gir
+                </a>
+                <div className={styles.physicalPurchaseActions}>
+                  <select
+                    aria-label="Davetiye adedi"
+                    value={physicalOptions.quantity}
+                    onChange={(event) =>
+                      setPhysicalOptions((current) => ({
+                        ...current,
+                        quantity: event.target.value,
+                      }))
+                    }
+                  >
+                    {Array.from(
+                      { length: 20 },
+                      (_, index) => (index + 1) * 50,
+                    ).map((quantity) => (
+                      <option key={quantity} value={quantity}>
+                        {quantity}
+                      </option>
+                    ))}
+                  </select>
+                  <a href="#urun-deneyimi">Sepete ekle</a>
+                  <Link href="/iletisim">WhatsApp ile sipariş</Link>
+                </div>
+              </div>
+            ) : null}
+            {category === "qr-wedding-paketleri" ? (
+              <div className={styles.heroPackagePicker}>
+                <h2>Paketinizi seçin</h2>
+                <div role="radiogroup" aria-label="Dijital Anı paketi">
+                  {qrWeddingPackages.map((pkg) => (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={memoryPackageCode === pkg.code}
+                      data-selected={
+                        memoryPackageCode === pkg.code || undefined
+                      }
+                      onClick={() => setMemoryPackageCode(pkg.code)}
+                      key={pkg.code}
+                    >
+                      <i aria-hidden="true" />
+                      <span>
+                        <strong>{pkg.name}</strong>
+                        <small>
+                          {pkg.qr_quantity} QR kart · {pkg.retention_months} ay
+                          saklama
+                        </small>
+                      </span>
+                      <b>{memoryMoney.format(pkg.gross_cents / 100)}</b>
+                    </button>
+                  ))}
+                </div>
+                <h3>{selectedMemoryPackage.name} içeriği</h3>
+                <ul>
+                  <li>
+                    <QrCode /> {selectedMemoryPackage.qr_quantity} QR kart
+                  </li>
+                  <li>
+                    <MonitorSmartphone />{" "}
+                    {selectedMemoryPackage.welcome_sign_quantity || 0} karşılama
+                    tabelası
+                  </li>
+                  <li>
+                    <UploadCloud /> {selectedMemoryPackage.upload_days} gün
+                    yükleme
+                  </li>
+                  <li>
+                    <LockKeyhole /> {selectedMemoryPackage.retention_months} ay
+                    saklama
+                  </li>
+                </ul>
+                <div className={styles.heroTotal}>
+                  <span>
+                    Toplam <small>(KDV dahil)</small>
+                  </span>
+                  <strong>
+                    {memoryMoney.format(
+                      selectedMemoryPackage.gross_cents / 100,
+                    )}
+                  </strong>
+                </div>
+                <a className={styles.personalizeButton} href="#urun-deneyimi">
+                  Kişiselleştirmeye geç <ArrowRight />
+                </a>
+              </div>
+            ) : category !== "fiziksel-davetiyeler" ? (
+              <div className={styles.featureGrid}>
+                {meta.features.map(([Icon, title, text]) => (
+                  <div key={title}>
+                    <Icon />
+                    <strong>{title}</strong>
+                    <span>{text}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {category !== "qr-wedding-paketleri" &&
+            category !== "fiziksel-davetiyeler" ? (
+              <div className={styles.actions}>
+                <a href="#urun-deneyimi">
+                  {meta.primary} <ArrowRight />
+                </a>
+                <Link href={selectionHref}>
+                  <Play /> {meta.secondary}
+                </Link>
+              </div>
+            ) : null}
             <p className={styles.policyNote}>
               Kesin kapsam ve kullanım hakları seçilen paketinizin onaylı
               içeriğine göre belirlenir.
@@ -362,7 +634,12 @@ export function ProductDetail({
         {category === "qr-wedding-paketleri" ? (
           <>
             <DigitalMemoryExperienceLinks item={item} />
-            <QrWeddingPackageConfigurator item={item} />
+            <QrWeddingPackageConfigurator
+              item={item}
+              packageCode={memoryPackageCode}
+              onPackageCodeChange={setMemoryPackageCode}
+              hidePackagePicker
+            />
           </>
         ) : (
           <CategoryExperience
@@ -371,6 +648,7 @@ export function ProductDetail({
             selectedImage={selectedImage}
             onSelectImage={setSelectedImage}
             qrFormats={qrFormats}
+            physicalOptions={physicalOptions}
           />
         )}
         <section className={styles.detailPanel}>
@@ -462,18 +740,21 @@ function DigitalMemoryExperienceLinks({ item }: { item: CatalogItem }) {
       "Loading Page",
       "Koleksiyonun açılış ve karşılama deneyimini inceleyin.",
       `${base}/loading`,
+      item.surfaces.loading,
     ],
     [
       Images,
       "Wedding Page",
       "Misafirlerin fotoğraf, video ve mesaj yükleme akışını görün.",
       `${base}/wedding`,
+      item.surfaces.wedding,
     ],
     [
       QrCode,
       "QR Kod",
       "Yatay, dikey ve karşılama tabelası kullanım alanlarını keşfedin.",
       `${base}/qr-kod`,
+      item.surfaces.qrHorizontal,
     ],
   ] as const;
   return (
@@ -486,8 +767,11 @@ function DigitalMemoryExperienceLinks({ item }: { item: CatalogItem }) {
         <h2>{item.name} koleksiyonunun tüm deneyimini inceleyin.</h2>
       </div>
       <div>
-        {pages.map(([Icon, title, text, href]) => (
+        {pages.map(([Icon, title, text, href, image]) => (
           <Link href={href} key={title}>
+            <span className={styles.memoryPageImage}>
+              <Image src={image!} alt="" fill sizes="220px" />
+            </span>
             <Icon />
             <span>
               <strong>{title}</strong>
@@ -507,17 +791,24 @@ function CategoryExperience({
   selectedImage,
   onSelectImage,
   qrFormats,
+  physicalOptions,
 }: {
   category: ProductCategory;
   item: CatalogItem;
   selectedImage: string;
   onSelectImage: (image: string) => void;
   qrFormats: QrFormat[];
+  physicalOptions: PhysicalInvitationOptions;
 }) {
   if (category === "dijital-davetiyeler")
     return <DigitalInvitationExperience item={item} />;
   if (category === "fiziksel-davetiyeler")
-    return <PhysicalInvitationExperience item={item} />;
+    return (
+      <PhysicalInvitationExperience
+        item={item}
+        purchaseOptions={physicalOptions}
+      />
+    );
   if (category === "qr-kod-tasarimlari")
     return (
       <QrExperience
@@ -818,14 +1109,22 @@ function DigitalInvitationExperience({ item }: { item: CatalogItem }) {
   );
 }
 
-function PhysicalInvitationExperience({ item }: { item: CatalogItem }) {
+function PhysicalInvitationExperience({
+  item,
+  purchaseOptions,
+}: {
+  item: CatalogItem;
+  purchaseOptions: PhysicalInvitationOptions;
+}) {
   const router = useRouter();
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [currentStep, setCurrentStep] = useState(0);
   const [form, setForm] = useState({
-    invitationPrint: "",
-    envelopePrint: "",
     eventType: "Düğün",
     brideName: "",
+    brideSurname: "",
     groomName: "",
+    groomSurname: "",
     brideFatherName: "",
     brideMotherName: "",
     groomFatherName: "",
@@ -835,12 +1134,31 @@ function PhysicalInvitationExperience({ item }: { item: CatalogItem }) {
     venue: "",
     venuePhone: "",
     address: "",
+    hennaDate: "",
+    hennaTime: "",
+    hennaVenue: "",
+    hennaPhone: "",
+    hennaAddress: "",
+    childName: "",
+    childMotherName: "",
+    childFatherName: "",
     invitationText: "",
-    quantity: "",
     orderNote: "",
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const invitationQuantity = Number(purchaseOptions.quantity) || 0;
+  const estimatedTotalCents =
+    invitationQuantity * PHYSICAL_INVITATION_UNIT_PRICE_CENTS;
+
+  useEffect(() => {
+    const openFromHash = () => {
+      if (window.location.hash === "#urun-deneyimi") setOnboardingOpen(true);
+    };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+  }, []);
 
   const update = (field: keyof typeof form, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -859,11 +1177,13 @@ function PhysicalInvitationExperience({ item }: { item: CatalogItem }) {
           product_category: "fiziksel-davetiyeler",
           product_slug: item.collection,
           collection_id: item.collection,
-          invitation_print: form.invitationPrint,
-          envelope_print: form.envelopePrint,
+          invitation_print: purchaseOptions.invitationPrint,
+          envelope_print: purchaseOptions.envelopePrint,
           event_type: form.eventType,
           bride_name: form.brideName,
+          bride_surname: form.brideSurname,
           groom_name: form.groomName,
+          groom_surname: form.groomSurname,
           bride_father_name: form.brideFatherName,
           bride_mother_name: form.brideMotherName,
           groom_father_name: form.groomFatherName,
@@ -873,8 +1193,16 @@ function PhysicalInvitationExperience({ item }: { item: CatalogItem }) {
           venue: form.venue,
           venue_phone: form.venuePhone,
           address: form.address,
+          henna_date: form.hennaDate,
+          henna_time: form.hennaTime,
+          henna_venue: form.hennaVenue,
+          henna_phone: form.hennaPhone,
+          henna_address: form.hennaAddress,
+          child_name: form.childName,
+          child_mother_name: form.childMotherName,
+          child_father_name: form.childFatherName,
           invitation_text: form.invitationText,
-          invitation_quantity: form.quantity ? Number(form.quantity) : null,
+          invitation_quantity: invitationQuantity || null,
           order_note: form.orderNote,
         }),
       });
@@ -882,123 +1210,434 @@ function PhysicalInvitationExperience({ item }: { item: CatalogItem }) {
       router.refresh();
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) {
-        router.push(`/auth?next=${encodeURIComponent(window.location.pathname)}`);
+        router.push(
+          `/auth?next=${encodeURIComponent(window.location.pathname)}`,
+        );
         return;
       }
-      setError(reason instanceof Error ? reason.message : "Fiziksel davetiye sepete eklenemedi.");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Fiziksel davetiye sepete eklenemedi.",
+      );
     } finally {
       setPending(false);
     }
   }
 
+  const closeOnboarding = () => {
+    setOnboardingOpen(false);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+  };
+
+  if (!onboardingOpen)
+    return <span className={styles.invitationModalAnchor} id="urun-deneyimi" />;
+
   return (
-    <section className={styles.invitationForm} id="urun-deneyimi">
-      <ExperienceHead
-        kicker="DAVETİYE BİLGİLERİ"
-        title="Baskı ve davet bilgilerini tek yerde tamamlayın."
-        text="Kapsamlı davetiye bilgileri, daha sade ve adım adım ilerleyen bir ShineQR formunda birleştirildi."
-      />
-      <form className={styles.formSteps} onSubmit={saveAndAddToCart}>
-        <FormStep number="01" title="Baskı tercihleri">
-          <div className={styles.formGrid}>
-            <SelectField
-              label="Davetiye iç baskı"
-              value={form.invitationPrint}
-              onChange={(value) => update("invitationPrint", value)}
-              options={[
-                "Tek renk ofset baskı",
-                "İki renk ofset baskı",
-                "Varak yaldız baskı",
-              ]}
-            />
-            <SelectField
-              label="Zarf isim baskısı"
-              value={form.envelopePrint}
-              onChange={(value) => update("envelopePrint", value)}
-              options={[
-                "İsim baskısız zarf",
-                "Tek renk ofset baskı",
-                "Varak yaldız baskı",
-                "Kabartma baskı",
-              ]}
-            />
+    <section
+      className={styles.invitationModalBackdrop}
+      id="urun-deneyimi"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="invitation-modal-title"
+    >
+      <div className={styles.invitationModal}>
+        <div className={styles.invitationModalTitle}>
+          <div>
+            <span>DAVETİYE BİLGİLERİ</span>
+            <h2 id="invitation-modal-title">Baskı bilgilerini gir</h2>
           </div>
-        </FormStep>
-        <FormStep number="02" title="Davet türü ve çift bilgileri">
-          <div className={styles.choiceRow} role="group" aria-label="Davet türü">
-            {["Düğün", "Nişan", "Sünnet", "Diğer"].map((eventType) => (
+          <button
+            type="button"
+            onClick={closeOnboarding}
+            aria-label="Davetiye bilgilerini kapat"
+          >
+            <X />
+          </button>
+        </div>
+        <form className={styles.formSteps} onSubmit={saveAndAddToCart}>
+          <header className={styles.onboardingHeader}>
+            <div>
+              <span>DAVETİYE BİLGİLERİ</span>
+              <strong>Adım {currentStep + 1} / 3</strong>
+            </div>
+            <ol aria-label="Form ilerleme durumu">
+              {["Kişiler", "Etkinlik", "Notlar"].map((label, index) => (
+                <li
+                  key={label}
+                  data-active={index === currentStep || undefined}
+                  data-complete={index < currentStep || undefined}
+                >
+                  <i>{index + 1}</i>
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ol>
+          </header>
+          {currentStep === 0 ? (
+            <FormStep number="01" title="Davet türü ve kişi bilgileri">
+              <div
+                className={styles.choiceRow}
+                role="group"
+                aria-label="Davet türü"
+              >
+                {["Düğün", "Nişan", "Sünnet", "Diğer"].map((eventType) => (
+                  <button
+                    type="button"
+                    key={eventType}
+                    data-active={form.eventType === eventType || undefined}
+                    aria-pressed={form.eventType === eventType}
+                    onClick={() => update("eventType", eventType)}
+                  >
+                    {eventType === "Düğün" ? "Düğün & Nikâh" : eventType}
+                  </button>
+                ))}
+              </div>
+              {form.eventType === "Düğün" || form.eventType === "Nişan" ? (
+                <div className={styles.formGrid}>
+                  <TextField
+                    label="Gelinin adı"
+                    placeholder="Adı"
+                    value={form.brideName}
+                    onChange={(value) => update("brideName", value)}
+                  />
+                  <TextField
+                    label="Gelinin soyadı"
+                    placeholder="Soyadı"
+                    value={form.brideSurname}
+                    onChange={(value) => update("brideSurname", value)}
+                  />
+                  <TextField
+                    label="Damadın adı"
+                    placeholder="Adı"
+                    value={form.groomName}
+                    onChange={(value) => update("groomName", value)}
+                  />
+                  <TextField
+                    label="Damadın soyadı"
+                    placeholder="Soyadı"
+                    value={form.groomSurname}
+                    onChange={(value) => update("groomSurname", value)}
+                  />
+                  <fieldset className={styles.familyGroup}>
+                    <legend>Gelin ailesi</legend>
+                    <TextField
+                      label="Baba adı"
+                      placeholder="Baba adı"
+                      value={form.brideFatherName}
+                      onChange={(value) => update("brideFatherName", value)}
+                    />
+                    <TextField
+                      label="Anne adı"
+                      placeholder="Anne adı"
+                      value={form.brideMotherName}
+                      onChange={(value) => update("brideMotherName", value)}
+                    />
+                  </fieldset>
+                  <fieldset className={styles.familyGroup}>
+                    <legend>Damat ailesi</legend>
+                    <TextField
+                      label="Baba adı"
+                      placeholder="Baba adı"
+                      value={form.groomFatherName}
+                      onChange={(value) => update("groomFatherName", value)}
+                    />
+                    <TextField
+                      label="Anne adı"
+                      placeholder="Anne adı"
+                      value={form.groomMotherName}
+                      onChange={(value) => update("groomMotherName", value)}
+                    />
+                  </fieldset>
+                </div>
+              ) : form.eventType === "Sünnet" ? (
+                <div className={styles.formGrid}>
+                  <TextField
+                    label="Çocuğun adı soyadı"
+                    placeholder="Adı ve soyadı"
+                    value={form.childName}
+                    onChange={(value) => update("childName", value)}
+                  />
+                  <TextField
+                    label="Çocuğun anne adı"
+                    placeholder="Anne adı"
+                    value={form.childMotherName}
+                    onChange={(value) => update("childMotherName", value)}
+                  />
+                  <TextField
+                    label="Çocuğun baba adı"
+                    placeholder="Baba adı"
+                    value={form.childFatherName}
+                    onChange={(value) => update("childFatherName", value)}
+                  />
+                </div>
+              ) : (
+                <label className={styles.fullField}>
+                  Metin
+                  <textarea
+                    value={form.invitationText}
+                    onChange={(event) =>
+                      update("invitationText", event.target.value)
+                    }
+                  />
+                </label>
+              )}
+            </FormStep>
+          ) : null}
+          {currentStep === 1 ? (
+            <FormStep number="02" title="Davet ve salon bilgileri">
+              {form.eventType === "Düğün" || form.eventType === "Nişan" ? (
+                <div className={styles.formGrid}>
+                  <label className={styles.fullField}>
+                    Davetiye metni
+                    <Link
+                      className={styles.exampleTextsLink}
+                      href="/davetiye-metinleri"
+                      target="_blank"
+                    >
+                      Örnek metinler için tıklayın <ArrowRight />
+                    </Link>
+                    <textarea
+                      placeholder="Davet metninizi yazın"
+                      value={form.invitationText}
+                      onChange={(event) =>
+                        update("invitationText", event.target.value)
+                      }
+                    />
+                  </label>
+                  <fieldset className={styles.eventDetailGroup}>
+                    <legend>Kına gecesi bilgileri</legend>
+                    <label>
+                      Kına gecesi tarihi
+                      <input
+                        type="date"
+                        value={form.hennaDate}
+                        onChange={(event) =>
+                          update("hennaDate", event.target.value)
+                        }
+                      />
+                    </label>
+                    <label>
+                      Kına gecesi saati
+                      <input
+                        type="time"
+                        value={form.hennaTime}
+                        onChange={(event) =>
+                          update("hennaTime", event.target.value)
+                        }
+                      />
+                    </label>
+                    <TextField
+                      label="Kına salonu adı"
+                      placeholder="Salon adı"
+                      value={form.hennaVenue}
+                      onChange={(value) => update("hennaVenue", value)}
+                    />
+                    <TextField
+                      label="Kına gecesi telefonu"
+                      placeholder="Telefon"
+                      type="tel"
+                      value={form.hennaPhone}
+                      onChange={(value) => update("hennaPhone", value)}
+                    />
+                    <label className={styles.fullField}>
+                      Kına gecesi adresi
+                      <textarea
+                        value={form.hennaAddress}
+                        onChange={(event) =>
+                          update("hennaAddress", event.target.value)
+                        }
+                      />
+                    </label>
+                  </fieldset>
+                  <fieldset className={styles.eventDetailGroup}>
+                    <legend>Düğün salonu bilgileri</legend>
+                    <label>
+                      Düğün tarihi
+                      <input
+                        type="date"
+                        value={form.eventDate}
+                        onChange={(event) =>
+                          update("eventDate", event.target.value)
+                        }
+                      />
+                    </label>
+                    <label>
+                      Düğün saati
+                      <input
+                        type="time"
+                        value={form.eventTime}
+                        onChange={(event) =>
+                          update("eventTime", event.target.value)
+                        }
+                      />
+                    </label>
+                    <TextField
+                      label="Düğün salonu adı"
+                      placeholder="Salon adı"
+                      value={form.venue}
+                      onChange={(value) => update("venue", value)}
+                    />
+                    <TextField
+                      label="Düğün salonu telefonu"
+                      placeholder="Telefon"
+                      type="tel"
+                      value={form.venuePhone}
+                      onChange={(value) => update("venuePhone", value)}
+                    />
+                    <label className={styles.fullField}>
+                      Düğün salonu adresi
+                      <textarea
+                        placeholder="Davet adresi"
+                        value={form.address}
+                        onChange={(event) =>
+                          update("address", event.target.value)
+                        }
+                      />
+                    </label>
+                  </fieldset>
+                </div>
+              ) : form.eventType === "Sünnet" ? (
+                <div className={styles.formGrid}>
+                  <label>
+                    Sünnet tarihi
+                    <input
+                      type="date"
+                      value={form.eventDate}
+                      onChange={(event) =>
+                        update("eventDate", event.target.value)
+                      }
+                    />
+                  </label>
+                  <label>
+                    Sünnet saati
+                    <input
+                      type="time"
+                      value={form.eventTime}
+                      onChange={(event) =>
+                        update("eventTime", event.target.value)
+                      }
+                    />
+                  </label>
+                  <TextField
+                    label="Sünnet salonu adı"
+                    placeholder="Salon adı"
+                    value={form.venue}
+                    onChange={(value) => update("venue", value)}
+                  />
+                  <TextField
+                    label="Sünnet salonu telefonu"
+                    placeholder="Telefon"
+                    type="tel"
+                    value={form.venuePhone}
+                    onChange={(value) => update("venuePhone", value)}
+                  />
+                  <label className={styles.fullField}>
+                    Sünnet salonu adresi
+                    <textarea
+                      value={form.address}
+                      onChange={(event) =>
+                        update("address", event.target.value)
+                      }
+                    />
+                  </label>
+                  <label className={styles.fullField}>
+                    Davetiye metni
+                    <Link
+                      className={styles.exampleTextsLink}
+                      href="/davetiye-metinleri"
+                      target="_blank"
+                    >
+                      Örnek metinler için tıklayın <ArrowRight />
+                    </Link>
+                    <textarea
+                      value={form.invitationText}
+                      onChange={(event) =>
+                        update("invitationText", event.target.value)
+                      }
+                    />
+                  </label>
+                </div>
+              ) : (
+                <label className={styles.fullField}>
+                  Metin
+                  <textarea
+                    value={form.invitationText}
+                    onChange={(event) =>
+                      update("invitationText", event.target.value)
+                    }
+                  />
+                </label>
+              )}
+            </FormStep>
+          ) : null}
+          {currentStep === 2 ? (
+            <FormStep number="03" title="Sipariş notları ve onay">
+              <label className={styles.fullField}>
+                Siparişiniz ile ilgili notlar
+                <textarea
+                  placeholder="Eklemek istediğiniz bilgiler"
+                  value={form.orderNote}
+                  onChange={(event) => update("orderNote", event.target.value)}
+                />
+              </label>
+              <p className={styles.approvalNote}>
+                <FileCheck2 /> Tasarım, üretim öncesinde onayınıza sunulacak
+                şekilde hazırlanır. Kesin üretim koşulları onaylı sipariş
+                içeriğinde gösterilir.
+              </p>
+              {invitationQuantity > 0 ? (
+                <div className={styles.invitationEstimate}>
+                  <span>
+                    {invitationQuantity} adet ×{" "}
+                    {memoryMoney.format(
+                      PHYSICAL_INVITATION_UNIT_PRICE_CENTS / 100,
+                    )}
+                  </span>
+                  <strong>
+                    {memoryMoney.format(estimatedTotalCents / 100)}
+                  </strong>
+                  <small>KDV dahil tahmini toplam</small>
+                </div>
+              ) : null}
+            </FormStep>
+          ) : null}
+          <div className={styles.onboardingActions}>
+            <button
+              type="button"
+              disabled={currentStep === 0}
+              onClick={() => setCurrentStep((step) => Math.max(0, step - 1))}
+            >
+              <ArrowLeft /> Geri
+            </button>
+            {currentStep < 2 ? (
               <button
                 type="button"
-                key={eventType}
-                data-active={form.eventType === eventType || undefined}
-                aria-pressed={form.eventType === eventType}
-                onClick={() => update("eventType", eventType)}
+                onClick={() => setCurrentStep((step) => Math.min(2, step + 1))}
               >
-                {eventType}
+                Devam et <ArrowRight />
               </button>
-            ))}
+            ) : null}
           </div>
-          <div className={styles.formGrid}>
-            <TextField label="Gelin adı" placeholder="Adı" value={form.brideName} onChange={(value) => update("brideName", value)} />
-            <TextField label="Damat adı" placeholder="Adı" value={form.groomName} onChange={(value) => update("groomName", value)} />
-            <fieldset className={styles.familyGroup}>
-              <legend>Gelin ailesi</legend>
-              <TextField label="Baba adı" placeholder="Baba adı" value={form.brideFatherName} onChange={(value) => update("brideFatherName", value)} />
-              <TextField label="Anne adı" placeholder="Anne adı" value={form.brideMotherName} onChange={(value) => update("brideMotherName", value)} />
-            </fieldset>
-            <fieldset className={styles.familyGroup}>
-              <legend>Damat ailesi</legend>
-              <TextField label="Baba adı" placeholder="Baba adı" value={form.groomFatherName} onChange={(value) => update("groomFatherName", value)} />
-              <TextField label="Anne adı" placeholder="Anne adı" value={form.groomMotherName} onChange={(value) => update("groomMotherName", value)} />
-            </fieldset>
-          </div>
-        </FormStep>
-        <FormStep number="03" title="Davet ve mekan bilgileri">
-          <div className={styles.formGrid}>
-            <label>
-              Tarih
-              <input type="date" value={form.eventDate} onChange={(event) => update("eventDate", event.target.value)} />
-            </label>
-            <label>
-              Saat
-              <input type="time" value={form.eventTime} onChange={(event) => update("eventTime", event.target.value)} />
-            </label>
-            <TextField label="Mekan adı" placeholder="Davet mekanı" value={form.venue} onChange={(value) => update("venue", value)} />
-            <TextField label="Mekan telefonu" placeholder="Telefon" type="tel" value={form.venuePhone} onChange={(value) => update("venuePhone", value)} />
-            <label className={styles.fullField}>
-              Adres
-              <textarea placeholder="Davet adresi" value={form.address} onChange={(event) => update("address", event.target.value)} />
-            </label>
-            <label className={styles.fullField}>
-              Davetiye metni
-              <textarea placeholder="Davet metninizi yazın" value={form.invitationText} onChange={(event) => update("invitationText", event.target.value)} />
-            </label>
-          </div>
-        </FormStep>
-        <FormStep number="04" title="Adet ve notlar">
-          <div className={styles.formGrid}>
-            <label>
-              Davetiye adedi
-              <input type="number" min="1" inputMode="numeric" placeholder="Adet" value={form.quantity} onChange={(event) => update("quantity", event.target.value)} />
-            </label>
-            <TextField
-              label="Sipariş notu"
-              placeholder="Eklemek istediğiniz bilgiler"
-              value={form.orderNote}
-              onChange={(value) => update("orderNote", value)}
-            />
-          </div>
-          <p className={styles.approvalNote}>
-            <FileCheck2 /> Tasarım, üretim öncesinde onayınıza sunulacak şekilde
-            hazırlanır. Kesin üretim koşulları onaylı sipariş içeriğinde
-            gösterilir.
-          </p>
-        </FormStep>
-        <div className={styles.formSubmit}>
-          <button type="submit" disabled={pending}><ShoppingBag /> {pending ? "Kaydediliyor…" : "Kaydet ve sepete ekle"}</button>
-          {error ? <p className={styles.formError} role="alert">{error}</p> : null}
-        </div>
-      </form>
+          {currentStep === 2 ? (
+            <div className={styles.formSubmit}>
+              <button type="submit" disabled={pending}>
+                <ShoppingBag />{" "}
+                {pending ? "Kaydediliyor…" : "Kaydet ve sepete ekle"}
+              </button>
+              {error ? (
+                <p className={styles.formError} role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </form>
+      </div>
     </section>
   );
 }
@@ -1090,11 +1729,26 @@ function TextField({
   return (
     <label>
       {label}
-      <input type={type} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} />
+      <input
+        type={type}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
     </label>
   );
 }
-function SelectField({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (value: string) => void }) {
+function SelectField({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
     <label>
       {label}

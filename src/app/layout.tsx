@@ -39,7 +39,9 @@ export const metadata: Metadata = {
       { url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/pwa/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [
+      { url: "/pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 export const viewport: Viewport = {
@@ -64,7 +66,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <Script id="shineqr-auth-theme" strategy="beforeInteractive">
           {authThemeScript}
         </Script>
-        <Providers>{children}</Providers>
+        <Providers>
+          <div className="site-theme-root">{children}</div>
+        </Providers>
         <ConsentManager />
         <PwaRegistrar />
       </body>

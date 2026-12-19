@@ -9,6 +9,7 @@ import {
   ChevronDown,
   FileClock,
   Images,
+  Heart,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -17,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  ShoppingBag,
   Sun,
   X,
   Users,
@@ -31,6 +33,7 @@ import {
   Share2,
   Store,
   Package,
+  ReceiptText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Account } from "@/lib/api";
@@ -127,95 +130,113 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               ]
             : []),
         ]
-      : me.data?.role === "owner"
+      : me.data?.role === "customer"
         ? [
-            { href: "/admin", label: "Etkinliğim", icon: Images },
-            ...(ownerEventId
-              ? [
-                  {
-                    href: `/admin/${ownerEventId}/design/qr`,
-                    label: "Tasarım",
-                    icon: Palette,
-                  },
-                  {
-                    href: `/admin/${ownerEventId}/invitation`,
-                    label: "Dijital davetiye",
-                    icon: Share2,
-                  },
-                  {
-                    href: `/admin/${ownerEventId}?section=share`,
-                    label: "Paylaşım ve QR",
-                    icon: QrCode,
-                  },
-                  {
-                    href: `/admin/${ownerEventId}?section=photographer`,
-                    label: "Fotoğrafçı talebi",
-                    icon: Camera,
-                  },
-                  {
-                    href: `/admin/${ownerEventId}?section=settings`,
-                    label: "Organizasyon ayarları",
-                    icon: Settings,
-                  },
-                ]
-              : []),
             {
-              href: "/admin/design-center",
-              label: "Tasarım Merkezi",
-              icon: Palette,
+              href: "/urunlerimiz/tum-urunler",
+              label: "Ürünleri keşfet",
+              icon: Package,
             },
+            { href: "/favoriler", label: "Favorilerim", icon: Heart },
+            { href: "/sepet", label: "Sepetim", icon: ShoppingBag },
+            { href: "/admin/orders", label: "Siparişlerim", icon: ReceiptText },
           ]
-        : me.data?.staff_role === "print_vendor"
+        : me.data?.role === "owner"
           ? [
-              {
-                href: "/admin/print-jobs",
-                label: "Baskı işlerim",
-                icon: Printer,
-              },
+              { href: "/admin", label: "Etkinliğim", icon: Images },
+              ...(ownerEventId
+                ? [
+                    {
+                      href: `/admin/${ownerEventId}/design/qr`,
+                      label: "Tasarım",
+                      icon: Palette,
+                    },
+                    {
+                      href: `/admin/${ownerEventId}/invitation`,
+                      label: "Dijital davetiye",
+                      icon: Share2,
+                    },
+                    {
+                      href: `/admin/${ownerEventId}?section=share`,
+                      label: "Paylaşım ve QR",
+                      icon: QrCode,
+                    },
+                    {
+                      href: `/admin/${ownerEventId}?section=photographer`,
+                      label: "Fotoğrafçı talebi",
+                      icon: Camera,
+                    },
+                    {
+                      href: `/admin/${ownerEventId}?section=settings`,
+                      label: "Organizasyon ayarları",
+                      icon: Settings,
+                    },
+                  ]
+                : []),
               {
                 href: "/admin/design-center",
                 label: "Tasarım Merkezi",
                 icon: Palette,
+              },
+              {
+                href: "/admin/orders",
+                label: "Siparişlerim",
+                icon: ReceiptText,
               },
             ]
-          : [
-              {
-                href: "/admin",
-                label:
-                  me.data?.staff_role === "photographer"
-                    ? "Atanmış işler"
-                    : "Organizasyonlarım",
-                icon: LayoutDashboard,
-              },
-              {
-                href: "/admin/design-center",
-                label: "Tasarım Merkezi",
-                icon: Palette,
-              },
-              ...(!me.data?.staff_role || me.data.staff_role === "partner_owner"
-                ? [
-                    {
-                      href: "/admin/crm",
-                      label: "CRM ve iş takibi",
-                      icon: Workflow,
-                    },
-                  ]
-                : []),
-              ...(!me.data?.staff_role || me.data.staff_role === "partner_owner"
-                ? [
-                    {
-                      href: "/admin/storefront",
-                      label: "Dijital mağaza",
-                      icon: Store,
-                    },
-                    {
-                      href: "/admin/finance-center",
-                      label: "Komisyon ve kazanç",
-                      icon: WalletCards,
-                    },
-                  ]
-                : []),
-            ];
+          : me.data?.staff_role === "print_vendor"
+            ? [
+                {
+                  href: "/admin/print-jobs",
+                  label: "Baskı işlerim",
+                  icon: Printer,
+                },
+                {
+                  href: "/admin/design-center",
+                  label: "Tasarım Merkezi",
+                  icon: Palette,
+                },
+              ]
+            : [
+                {
+                  href: "/admin",
+                  label:
+                    me.data?.staff_role === "photographer"
+                      ? "Atanmış işler"
+                      : "Organizasyonlarım",
+                  icon: LayoutDashboard,
+                },
+                {
+                  href: "/admin/design-center",
+                  label: "Tasarım Merkezi",
+                  icon: Palette,
+                },
+                ...(!me.data?.staff_role ||
+                me.data.staff_role === "partner_owner"
+                  ? [
+                      {
+                        href: "/admin/crm",
+                        label: "CRM ve iş takibi",
+                        icon: Workflow,
+                      },
+                    ]
+                  : []),
+                ...(!me.data?.staff_role ||
+                me.data.staff_role === "partner_owner"
+                  ? [
+                      {
+                        href: "/admin/storefront",
+                        label: "Dijital mağaza",
+                        icon: Store,
+                      },
+                      {
+                        href: "/admin/finance-center",
+                        label: "Komisyon ve kazanç",
+                        icon: WalletCards,
+                      },
+                    ]
+                  : []),
+              ];
   const current = navigation.find((item) => {
     const [hrefPath, hrefQuery] = item.href.split("?");
     const hrefSection = new URLSearchParams(hrefQuery || "").get("section");

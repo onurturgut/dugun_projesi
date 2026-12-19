@@ -5637,7 +5637,9 @@
   grid-template-columns: 268px minmax(0, 1fr);
   min-height: 100dvh;
   color: var(--admin-text);
-  background: var(--admin-bg);
+  background-color: var(--admin-bg);
+  background-image: var(--gradient-page);
+  background-attachment: fixed;
   color-scheme: light;
   transition: grid-template-columns 220ms ease;
 }

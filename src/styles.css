@@ -125,11 +125,18 @@ select {
   --input: #e7e3db;
   --ring: #ab8848;
 
-  --gradient-page: linear-gradient(180deg, #ffffff, #ffffff);
+  --gradient-page: linear-gradient(
+    160deg,
+    #fbfaf8 0%,
+    #f3f1ee 46%,
+    #e5e5e4 100%
+  );
   --gradient-card: linear-gradient(160deg, #ffffff, #f8f7f4);
   --gradient-gold: linear-gradient(120deg, var(--gold), var(--gold-light));
   --shadow-luxe: 0 24px 60px -24px oklch(0 0 0 / 85%);
-  --shadow-gold: 0 0 0 1px oklch(0.735 0.075 79 / 35%), 0 18px 40px -22px oklch(0.735 0.075 79 / 55%);
+  --shadow-gold:
+    0 0 0 1px oklch(0.735 0.075 79 / 35%),
+    0 18px 40px -22px oklch(0.735 0.075 79 / 55%);
   --ease-luxe: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -168,22 +175,99 @@ select {
     font-family: var(--font-display);
     font-weight: 300;
   }
+
+  .site-theme-root {
+    min-height: 100dvh;
+    color: var(--brand-ink);
+    background-color: var(--brand-canvas);
+    background-image: var(--gradient-page);
+    background-attachment: fixed;
+    font-family: var(--font-sans);
+  }
+
+  .site-theme-root
+    > :not([data-wedding-theme]):not([data-wedding-template]):not(
+      [data-invitation-theme]
+    ) {
+    background-color: transparent !important;
+    background-image: var(--gradient-page) !important;
+    background-attachment: fixed !important;
+  }
+
+  .site-theme-root :where(button, input, select, textarea) {
+    font-family: var(--font-sans);
+  }
+
+  .site-theme-root
+    :where(
+      [data-wedding-theme],
+      [data-wedding-template],
+      [data-invitation-theme]
+    )
+    :where(h1, h2, h3) {
+    font-family: inherit;
+  }
 }
 
 .event-page-background {
   min-height: 100dvh;
   display: flow-root;
-  background: radial-gradient(at 84.44523506486948% 89.59065356520502%, hsla(0, 71.76470588235293%, 50%, 1) 0%, hsla(0, 71.76470588235293%, 50%, 0) 100%),
-    radial-gradient(at 10.31588434540527% 14.885415437835615%, hsla(0, 0%, 7.8431372549019605%, 1) 0%, hsla(0, 0%, 7.8431372549019605%, 0) 100%),
-    radial-gradient(at 71.05192758320658% 12.746366199329518%, hsla(0, 99.2%, 49.01960784313725%, 1) 0%, hsla(0, 99.2%, 49.01960784313725%, 0) 100%),
-    radial-gradient(at 26.106391421716737% 36.84263603436959%, hsla(0, 0%, 1.9607843137254901%, 1) 0%, hsla(0, 0%, 1.9607843137254901%, 0) 100%),
-    radial-gradient(at 17.339985195486875% 36.88400973949841%, hsla(0, 71.76470588235293%, 50%, 1) 0%, hsla(0, 71.76470588235293%, 50%, 0) 100%),
-    radial-gradient(at 48.9944742422787% 80.4963886402881%, hsla(0, 0%, 7.8431372549019605%, 1) 0%, hsla(0, 0%, 7.8431372549019605%, 0) 100%),
-    radial-gradient(at 4.317734464630663% 1.4989254767351357%, hsla(0, 99.2%, 49.01960784313725%, 1) 0%, hsla(0, 99.2%, 49.01960784313725%, 0) 100%),
-    radial-gradient(at 33.277099082245876% 50.81387742142998%, hsla(0, 0%, 1.9607843137254901%, 1) 0%, hsla(0, 0%, 1.9607843137254901%, 0) 100%),
-    radial-gradient(at 88.66232175080756% 85.31451652240413%, hsla(0, 71.76470588235293%, 50%, 1) 0%, hsla(0, 71.76470588235293%, 50%, 0) 100%),
-    radial-gradient(at 76.45027074954382% 85.2788566640157%, hsla(0, 0%, 7.8431372549019605%, 1) 0%, hsla(0, 0%, 7.8431372549019605%, 0) 100%),
-    radial-gradient(at 50.93522511103923% 72.24746519095295%, hsla(0, 99.2%, 49.01960784313725%, 1) 0%, hsla(0, 99.2%, 49.01960784313725%, 0) 100%);
+  background:
+    radial-gradient(
+      at 84.44523506486948% 89.59065356520502%,
+      hsla(0, 71.76470588235293%, 50%, 1) 0%,
+      hsla(0, 71.76470588235293%, 50%, 0) 100%
+    ),
+    radial-gradient(
+      at 10.31588434540527% 14.885415437835615%,
+      hsla(0, 0%, 7.8431372549019605%, 1) 0%,
+      hsla(0, 0%, 7.8431372549019605%, 0) 100%
+    ),
+    radial-gradient(
+      at 71.05192758320658% 12.746366199329518%,
+      hsla(0, 99.2%, 49.01960784313725%, 1) 0%,
+      hsla(0, 99.2%, 49.01960784313725%, 0) 100%
+    ),
+    radial-gradient(
+      at 26.106391421716737% 36.84263603436959%,
+      hsla(0, 0%, 1.9607843137254901%, 1) 0%,
+      hsla(0, 0%, 1.9607843137254901%, 0) 100%
+    ),
+    radial-gradient(
+      at 17.339985195486875% 36.88400973949841%,
+      hsla(0, 71.76470588235293%, 50%, 1) 0%,
+      hsla(0, 71.76470588235293%, 50%, 0) 100%
+    ),
+    radial-gradient(
+      at 48.9944742422787% 80.4963886402881%,
+      hsla(0, 0%, 7.8431372549019605%, 1) 0%,
+      hsla(0, 0%, 7.8431372549019605%, 0) 100%
+    ),
+    radial-gradient(
+      at 4.317734464630663% 1.4989254767351357%,
+      hsla(0, 99.2%, 49.01960784313725%, 1) 0%,
+      hsla(0, 99.2%, 49.01960784313725%, 0) 100%
+    ),
+    radial-gradient(
+      at 33.277099082245876% 50.81387742142998%,
+      hsla(0, 0%, 1.9607843137254901%, 1) 0%,
+      hsla(0, 0%, 1.9607843137254901%, 0) 100%
+    ),
+    radial-gradient(
+      at 88.66232175080756% 85.31451652240413%,
+      hsla(0, 71.76470588235293%, 50%, 1) 0%,
+      hsla(0, 71.76470588235293%, 50%, 0) 100%
+    ),
+    radial-gradient(
+      at 76.45027074954382% 85.2788566640157%,
+      hsla(0, 0%, 7.8431372549019605%, 1) 0%,
+      hsla(0, 0%, 7.8431372549019605%, 0) 100%
+    ),
+    radial-gradient(
+      at 50.93522511103923% 72.24746519095295%,
+      hsla(0, 99.2%, 49.01960784313725%, 1) 0%,
+      hsla(0, 99.2%, 49.01960784313725%, 0) 100%
+    );
   background-attachment: fixed;
 }
 
@@ -203,7 +287,12 @@ select {
   pointer-events: none;
   background-color: #101810;
   background-image:
-    linear-gradient(180deg, rgb(5 12 8 / 30%), rgb(5 12 8 / 18%) 45%, rgb(5 12 8 / 48%)),
+    linear-gradient(
+      180deg,
+      rgb(5 12 8 / 30%),
+      rgb(5 12 8 / 18%) 45%,
+      rgb(5 12 8 / 48%)
+    ),
     url("/guest-garden-background.jpg");
   background-size: cover;
   background-position: center;
@@ -219,7 +308,9 @@ select {
 .guest-garden-background .card-share-gradient {
   border: 1px solid rgb(216 186 128 / 42%);
   background: linear-gradient(145deg, rgb(25 34 25 / 94%), rgb(14 23 17 / 92%));
-  box-shadow: 0 24px 64px -20px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  box-shadow:
+    0 24px 64px -20px rgb(0 0 0 / 65%),
+    inset 0 1px 0 rgb(255 255 255 / 8%);
 }
 
 .memory-upload-card {
@@ -230,7 +321,9 @@ select {
   background: linear-gradient(145deg, rgb(28 42 32 / 91%), rgb(12 23 17 / 94%));
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 28px 70px -24px rgb(0 0 0 / 75%), inset 0 1px 0 rgb(255 255 255 / 9%);
+  box-shadow:
+    0 28px 70px -24px rgb(0 0 0 / 75%),
+    inset 0 1px 0 rgb(255 255 255 / 9%);
 }
 
 [data-wedding-theme] .memory-upload-card {
@@ -243,7 +336,9 @@ select {
   color: var(--cream);
   border-color: var(--border);
 }
-[data-wedding-theme] .memory-dropzone { border-color: var(--gold); }
+[data-wedding-theme] .memory-dropzone {
+  border-color: var(--gold);
+}
 
 .memory-motif {
   position: absolute;
@@ -253,8 +348,16 @@ select {
   color: rgb(216 186 128 / 12%);
   pointer-events: none;
 }
-.memory-motif-top { top: -18px; right: -22px; transform: rotate(25deg); }
-.memory-motif-bottom { bottom: -26px; left: -24px; transform: rotate(-20deg); }
+.memory-motif-top {
+  top: -18px;
+  right: -22px;
+  transform: rotate(25deg);
+}
+.memory-motif-bottom {
+  bottom: -26px;
+  left: -24px;
+  transform: rotate(-20deg);
+}
 
 .memory-dropzone {
   display: flex;
@@ -265,11 +368,18 @@ select {
   padding: 28px 16px;
   border: 1px dashed rgb(216 186 128 / 50%);
   border-radius: 18px;
-  background: radial-gradient(ellipse at top, rgb(216 186 128 / 9%), transparent 75%);
+  background: radial-gradient(
+    ellipse at top,
+    rgb(216 186 128 / 9%),
+    transparent 75%
+  );
   cursor: pointer;
-  transition: background-color 180ms, border-color 180ms;
+  transition:
+    background-color 180ms,
+    border-color 180ms;
 }
-.memory-dropzone:hover, .memory-dropzone.is-dragging {
+.memory-dropzone:hover,
+.memory-dropzone.is-dragging {
   border-color: var(--gold);
   background-color: rgb(216 186 128 / 9%);
 }
@@ -298,8 +408,16 @@ select {
 [data-wedding-template="filmstrip"] .memory-upload-card {
   border-color: color-mix(in srgb, var(--wedding-accent) 62%, transparent);
   background:
-    radial-gradient(circle at 14% 2%, color-mix(in srgb, var(--wedding-accent) 28%, transparent), transparent 36%),
-    radial-gradient(circle at 94% 92%, color-mix(in srgb, var(--wedding-light) 20%, transparent), transparent 44%),
+    radial-gradient(
+      circle at 14% 2%,
+      color-mix(in srgb, var(--wedding-accent) 28%, transparent),
+      transparent 36%
+    ),
+    radial-gradient(
+      circle at 94% 92%,
+      color-mix(in srgb, var(--wedding-light) 20%, transparent),
+      transparent 44%
+    ),
     linear-gradient(
       145deg,
       color-mix(in srgb, var(--wedding-base) 78%, var(--wedding-light) 22%) 0%,
@@ -315,8 +433,16 @@ select {
 [data-wedding-template="filmstrip"] .memory-dropzone {
   border-color: color-mix(in srgb, var(--wedding-accent) 54%, transparent);
   background:
-    radial-gradient(ellipse at top, color-mix(in srgb, var(--wedding-accent) 16%, transparent), transparent 70%),
-    linear-gradient(145deg, color-mix(in srgb, var(--wedding-light) 8%, transparent), rgb(0 0 0 / 18%));
+    radial-gradient(
+      ellipse at top,
+      color-mix(in srgb, var(--wedding-accent) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--wedding-light) 8%, transparent),
+      rgb(0 0 0 / 18%)
+    );
 }
 
 [data-wedding-template="filmstrip"] .memory-dropzone:hover,
@@ -343,7 +469,9 @@ select {
   text-shadow: 0 2px 12px rgb(14 1 4 / 55%);
 }
 
-[data-wedding-template="filmstrip"] .memory-dropzone > span.font-display:last-child {
+[data-wedding-template="filmstrip"]
+  .memory-dropzone
+  > span.font-display:last-child {
   color: color-mix(in srgb, var(--wedding-ink) 72%, transparent);
 }
 
@@ -359,7 +487,8 @@ select {
     linear-gradient(
       135deg,
       color-mix(in srgb, var(--wedding-light) 70%, white 30%) 0%,
-      color-mix(in srgb, var(--wedding-accent) 64%, var(--wedding-light) 36%) 52%,
+      color-mix(in srgb, var(--wedding-accent) 64%, var(--wedding-light) 36%)
+        52%,
       var(--wedding-accent) 100%
     );
   color: var(--wedding-accent-ink);
@@ -369,8 +498,14 @@ select {
     0 0 18px color-mix(in srgb, var(--wedding-accent) 18%, transparent);
 }
 
-[data-wedding-template="filmstrip"] .memory-upload-card .memory-field input::placeholder,
-[data-wedding-template="filmstrip"] .memory-upload-card .memory-field textarea::placeholder {
+[data-wedding-template="filmstrip"]
+  .memory-upload-card
+  .memory-field
+  input::placeholder,
+[data-wedding-template="filmstrip"]
+  .memory-upload-card
+  .memory-field
+  textarea::placeholder {
   color: color-mix(in srgb, var(--wedding-accent-ink) 64%, transparent);
   opacity: 1;
 }
@@ -380,7 +515,11 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .memory-upload-card *, .memory-upload-card *::before { transition: none; animation: none; }
+  .memory-upload-card *,
+  .memory-upload-card *::before {
+    transition: none;
+    animation: none;
+  }
 }
 
 @media (min-width: 768px) {
@@ -436,7 +575,9 @@ select {
   text-shadow: 0 2px 14px rgb(216 174 94 / 32%);
 }
 
-[data-wedding-theme="cinematic-burgundy"] .memory-dropzone > span.font-display:last-child {
+[data-wedding-theme="cinematic-burgundy"]
+  .memory-dropzone
+  > span.font-display:last-child {
   color: rgb(239 211 157 / 78%);
 }
 
@@ -457,8 +598,14 @@ select {
   stroke-width: 1.4;
 }
 
-[data-wedding-theme="cinematic-burgundy"] .memory-upload-card .memory-field input,
-[data-wedding-theme="cinematic-burgundy"] .memory-upload-card .memory-field textarea {
+[data-wedding-theme="cinematic-burgundy"]
+  .memory-upload-card
+  .memory-field
+  input,
+[data-wedding-theme="cinematic-burgundy"]
+  .memory-upload-card
+  .memory-field
+  textarea {
   min-height: 70px;
   resize: none;
   border: 1px solid rgb(230 195 139 / 72%);
@@ -476,8 +623,14 @@ select {
     0 12px 32px rgb(104 54 9 / 34%);
 }
 
-[data-wedding-theme="cinematic-burgundy"] .memory-upload-card .memory-field input::placeholder,
-[data-wedding-theme="cinematic-burgundy"] .memory-upload-card .memory-field textarea::placeholder {
+[data-wedding-theme="cinematic-burgundy"]
+  .memory-upload-card
+  .memory-field
+  input::placeholder,
+[data-wedding-theme="cinematic-burgundy"]
+  .memory-upload-card
+  .memory-field
+  textarea::placeholder {
   color: rgb(59 27 16 / 64%);
   opacity: 1;
 }
@@ -496,8 +649,18 @@ select {
 @utility card-share-gradient {
   border: 1px solid transparent;
   background:
-    radial-gradient(ellipse at top left, rgb(255 204 112 / 28%), transparent 65%) padding-box,
-    radial-gradient(ellipse at bottom right, rgb(244 143 177 / 23%), transparent 65%) padding-box,
+    radial-gradient(
+        ellipse at top left,
+        rgb(255 204 112 / 28%),
+        transparent 65%
+      )
+      padding-box,
+    radial-gradient(
+        ellipse at bottom right,
+        rgb(244 143 177 / 23%),
+        transparent 65%
+      )
+      padding-box,
     linear-gradient(var(--surface), var(--surface)) padding-box,
     linear-gradient(135deg, #ffcc70, #f48fb1) border-box;
   box-shadow:
@@ -544,23 +707,161 @@ select {
 }
 
 @layer components {
-  .form-field { display:flex; flex-direction:column; gap:0.5rem; font-size:0.8rem; color:var(--muted-foreground); }
-  .form-field input, .form-field select, .form-field textarea { min-height:48px; width:100%; border:1px solid var(--border); border-radius:0.75rem; background:var(--surface); color:var(--cream); padding:0.75rem 1rem; font-size:0.9rem; }
-  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { outline:2px solid var(--ring); outline-offset:2px; }
-  .btn-primary, .btn-secondary { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:0.5rem; border-radius:0.75rem; padding:0.65rem 1rem; font-size:0.8rem; cursor:pointer; }
-  .btn-primary { background:var(--gradient-gold); color:var(--primary-foreground); }
-  .btn-secondary { border:1px solid var(--border); color:var(--cream); }
-  .btn-primary:disabled, .btn-secondary:disabled { opacity:0.5; cursor:wait; }
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+  }
+  .form-field input,
+  .form-field select,
+  .form-field textarea {
+    min-height: 48px;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    color: var(--cream);
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+  }
+  .form-field input:focus,
+  .form-field select:focus,
+  .form-field textarea:focus {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    padding: 0.65rem 1rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .btn-primary {
+    background: var(--gradient-gold);
+    color: var(--primary-foreground);
+  }
+  .btn-secondary {
+    border: 1px solid var(--border);
+    color: var(--cream);
+  }
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
 }
 
-.consent-panel { position:fixed; z-index:1000; right:20px; bottom:20px; left:20px; display:flex; align-items:center; justify-content:space-between; gap:24px; max-width:1100px; margin:auto; padding:20px 22px; border:1px solid color-mix(in srgb, #666968 45%, transparent); border-radius:18px; background:#171510f2; color:#f8f1e4; box-shadow:0 24px 70px #0008; backdrop-filter:blur(18px); }
-.consent-panel strong { display:block; margin-bottom:5px; font-size:1rem; }
-.consent-panel p { max-width:720px; margin:0; color:#d7cbb8; font-size:.82rem; line-height:1.55; }
-.consent-panel a { color:#f2cc8b; text-decoration:underline; text-underline-offset:3px; }
-.consent-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
-.consent-actions button,.consent-reopen { min-height:40px; border:1px solid #8b7049; border-radius:10px; background:#221e18; padding:8px 13px; color:#f8f1e4; cursor:pointer; }
-.consent-actions .primary { background:#666968; color:#17120b; }
-.consent-options { display:flex; gap:18px; margin-top:12px; font-size:.78rem; }
-.consent-options label { display:flex; align-items:center; gap:6px; }
-.consent-reopen { position:fixed; z-index:900; bottom:12px; left:12px; min-height:34px; font-size:.7rem; opacity:.82; }
-@media (max-width:720px) { .consent-panel { align-items:stretch; flex-direction:column; } .consent-actions { justify-content:stretch; } .consent-actions button { flex:1 1 130px; } .consent-reopen { right:10px; bottom:10px; left:auto; width:40px; min-height:40px; overflow:hidden; padding:0; border-radius:50%; font-size:0; white-space:nowrap; } .consent-reopen::before { content:"⚙"; font-size:1rem; line-height:1; } }
+.consent-panel {
+  position: fixed;
+  z-index: 1000;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1100px;
+  margin: auto;
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, #666968 45%, transparent);
+  border-radius: 18px;
+  background: #171510f2;
+  color: #f8f1e4;
+  box-shadow: 0 24px 70px #0008;
+  backdrop-filter: blur(18px);
+}
+.consent-panel strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 1rem;
+}
+.consent-panel p {
+  max-width: 720px;
+  margin: 0;
+  color: #d7cbb8;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.consent-panel a {
+  color: #f2cc8b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.consent-actions button,
+.consent-reopen {
+  min-height: 40px;
+  border: 1px solid #8b7049;
+  border-radius: 10px;
+  background: #221e18;
+  padding: 8px 13px;
+  color: #f8f1e4;
+  cursor: pointer;
+}
+.consent-actions .primary {
+  background: #666968;
+  color: #17120b;
+}
+.consent-options {
+  display: flex;
+  gap: 18px;
+  margin-top: 12px;
+  font-size: 0.78rem;
+}
+.consent-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.consent-reopen {
+  position: fixed;
+  z-index: 900;
+  bottom: 12px;
+  left: 12px;
+  min-height: 34px;
+  font-size: 0.7rem;
+  opacity: 0.82;
+}
+@media (max-width: 720px) {
+  .consent-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .consent-actions {
+    justify-content: stretch;
+  }
+  .consent-actions button {
+    flex: 1 1 130px;
+  }
+  .consent-reopen {
+    right: 10px;
+    bottom: 10px;
+    left: auto;
+    width: 40px;
+    min-height: 40px;
+    overflow: hidden;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    white-space: nowrap;
+  }
+  .consent-reopen::before {
+    content: "⚙";
+    font-size: 1rem;
+    line-height: 1;
+  }
+}

@@ -36,10 +36,16 @@ export default function CartPage() {
     setItems((current) => current.filter((item) => item.id !== id));
   }
   const total = items.reduce(
-    (sum, item) => sum + (item.product_category === "qr-wedding-paketleri" ? item.package_snapshot.gross_cents : 0),
+    (sum, item) =>
+      sum +
+      (item.product_category === "qr-wedding-paketleri"
+        ? item.package_snapshot.gross_cents
+        : 0),
     0,
   );
-  const hasQuoteOnlyItem = items.some((item) => item.product_category === "fiziksel-davetiyeler");
+  const hasQuoteOnlyItem = items.some(
+    (item) => item.product_category === "fiziksel-davetiyeler",
+  );
   return (
     <div className={styles.page}>
       <UnifiedHeader />
@@ -75,34 +81,102 @@ export default function CartPage() {
                     <Package />
                   </div>
                   <div>
-                    <small>{item.product_category === "qr-wedding-paketleri" ? item.package_snapshot.name : "Fiziksel Davetiye"}</small>
-                    <h2>{item.product_category === "fiziksel-davetiyeler" ? item.product_snapshot.name : item.collection_id.replace(/-v\d+$/, "").replaceAll("-", " ")}</h2>
-                    <p><CalendarDays /> {item.personalization.event_date ? new Intl.DateTimeFormat("tr-TR").format(new Date(`${item.personalization.event_date}T12:00:00`)) : "Tarih belirtilmedi"} · {item.personalization.event_type}</p>
-                    {item.product_category === "qr-wedding-paketleri" ? <ul>
-                      <li>
-                        {item.package_snapshot.qr_quantity} QR kart ·{" "}
-                        {item.personalization.qr_orientation === "horizontal"
-                          ? "Yatay"
-                          : "Dikey"}
-                      </li>
-                      <li>
-                        {item.package_snapshot.welcome_sign_quantity} karşılama
-                        tabelası
-                      </li>
-                      <li>
-                        {item.package_snapshot.upload_days} gün yükleme ·{" "}
-                        {item.package_snapshot.retention_months} ay saklama
-                      </li>
-                      <li>Loading Page + Wedding Page + toplu indirme</li>
-                    </ul> : <ul>
-                      <li>{[item.personalization.bride_name, item.personalization.groom_name].filter(Boolean).join(" & ") || "Çift isimleri belirtilmedi"}</li>
-                      <li>Gelin ailesi: {[item.personalization.bride_mother_name, item.personalization.bride_father_name].filter(Boolean).join(" & ") || "Belirtilmedi"}</li>
-                      <li>Damat ailesi: {[item.personalization.groom_mother_name, item.personalization.groom_father_name].filter(Boolean).join(" & ") || "Belirtilmedi"}</li>
-                      <li>{item.personalization.invitation_quantity ? `${item.personalization.invitation_quantity} adet` : "Adet belirtilmedi"} · {item.personalization.invitation_print || "Baskı seçilmedi"}</li>
-                    </ul>}
+                    <small>
+                      {item.product_category === "qr-wedding-paketleri"
+                        ? item.package_snapshot.name
+                        : "Fiziksel Davetiye"}
+                    </small>
+                    <h2>
+                      {item.product_category === "fiziksel-davetiyeler"
+                        ? item.product_snapshot.name
+                        : item.collection_id
+                            .replace(/-v\d+$/, "")
+                            .replaceAll("-", " ")}
+                    </h2>
+                    <p>
+                      <CalendarDays />{" "}
+                      {item.personalization.event_date
+                        ? new Intl.DateTimeFormat("tr-TR").format(
+                            new Date(
+                              `${item.personalization.event_date}T12:00:00`,
+                            ),
+                          )
+                        : "Tarih belirtilmedi"}{" "}
+                      · {item.personalization.event_type}
+                    </p>
+                    {item.product_category === "qr-wedding-paketleri" ? (
+                      <ul>
+                        <li>
+                          {item.package_snapshot.qr_quantity} QR kart ·{" "}
+                          {item.personalization.qr_orientation === "horizontal"
+                            ? "Yatay"
+                            : "Dikey"}
+                        </li>
+                        <li>
+                          {item.package_snapshot.welcome_sign_quantity}{" "}
+                          karşılama tabelası
+                        </li>
+                        <li>
+                          {item.package_snapshot.upload_days} gün yükleme ·{" "}
+                          {item.package_snapshot.retention_months} ay saklama
+                        </li>
+                        <li>Loading Page + Wedding Page + toplu indirme</li>
+                      </ul>
+                    ) : (
+                      <ul>
+                        <li>
+                          {[
+                            item.personalization.bride_name,
+                            item.personalization.groom_name,
+                          ]
+                            .filter(Boolean)
+                            .join(" & ") || "Çift isimleri belirtilmedi"}
+                        </li>
+                        <li>
+                          Gelin ailesi:{" "}
+                          {[
+                            item.personalization.bride_mother_name,
+                            item.personalization.bride_father_name,
+                          ]
+                            .filter(Boolean)
+                            .join(" & ") || "Belirtilmedi"}
+                        </li>
+                        <li>
+                          Damat ailesi:{" "}
+                          {[
+                            item.personalization.groom_mother_name,
+                            item.personalization.groom_father_name,
+                          ]
+                            .filter(Boolean)
+                            .join(" & ") || "Belirtilmedi"}
+                        </li>
+                        <li>
+                          {item.personalization.invitation_quantity
+                            ? `${item.personalization.invitation_quantity} adet`
+                            : "Adet belirtilmedi"}{" "}
+                          ·{" "}
+                          {item.personalization.invitation_print ||
+                            "Baskı seçilmedi"}
+                        </li>
+                      </ul>
+                    )}
                   </div>
                   <div className={styles.price}>
-                    {item.product_category === "qr-wedding-paketleri" ? <><strong>{money.format(item.package_snapshot.gross_cents / 100)}</strong><small>KDV dâhil</small></> : <><strong>Teklif</strong><small>Fiyat kapsam sonrası belirlenir</small></>}
+                    {item.product_category === "qr-wedding-paketleri" ? (
+                      <>
+                        <strong>
+                          {money.format(
+                            item.package_snapshot.gross_cents / 100,
+                          )}
+                        </strong>
+                        <small>KDV dâhil</small>
+                      </>
+                    ) : (
+                      <>
+                        <strong>Teklif</strong>
+                        <small>Fiyat kapsam sonrası belirlenir</small>
+                      </>
+                    )}
                     <button type="button" onClick={() => remove(item.id)}>
                       <Trash2 /> Kaldır
                     </button>
@@ -112,11 +186,21 @@ export default function CartPage() {
             </section>
             <aside>
               <span>Sepet toplamı</span>
-              <strong>{total > 0 ? money.format(total / 100) : "Teklif bekleniyor"}</strong>
-              <small>{hasQuoteOnlyItem ? (total > 0 ? "KDV dâhil tutar + teklifli ürün" : "Fiziksel ürün fiyatı kapsam sonrası belirlenir") : "KDV dâhil"}</small>
-              <button type="button" disabled>
-                Ödeme adımı yakında
-              </button>
+              <strong>
+                {total > 0 ? money.format(total / 100) : "Teklif bekleniyor"}
+              </strong>
+              <small>
+                {hasQuoteOnlyItem
+                  ? total > 0
+                    ? "KDV dâhil tutar + teklifli ürün"
+                    : "Fiziksel ürün fiyatı kapsam sonrası belirlenir"
+                  : "KDV dâhil"}
+              </small>
+              {hasQuoteOnlyItem ? (
+                <Link href="/iletisim">Teklif için iletişime geç</Link>
+              ) : (
+                <Link href="/checkout">Siparişi tamamla</Link>
+              )}
               <p>Sepet kaydınız hesabınıza bağlıdır.</p>
             </aside>
           </div>

@@ -20,10 +20,40 @@ const money = new Intl.NumberFormat("tr-TR", {
   maximumFractionDigits: 0,
 });
 
-export function QrWeddingPackageConfigurator({ item }: { item: CatalogItem }) {
+const packageGuidance: Record<
+  QrWeddingPackageCode,
+  { audience: string; description: string }
+> = {
+  essential: {
+    audience: "100 kişiye kadar",
+    description: "Küçük ve tek günlük etkinlikler için.",
+  },
+  celebration: {
+    audience: "100–250 kişi",
+    description: "Çoğu düğün için en dengeli seçim.",
+  },
+  signature: {
+    audience: "250+ kişi",
+    description: "Büyük organizasyonlar ve uzun paylaşım süresi için.",
+  },
+};
+
+export function QrWeddingPackageConfigurator({
+  item,
+  packageCode: controlledPackageCode,
+  onPackageCodeChange,
+  hidePackagePicker = false,
+}: {
+  item: CatalogItem;
+  packageCode?: QrWeddingPackageCode;
+  onPackageCodeChange?: (code: QrWeddingPackageCode) => void;
+  hidePackagePicker?: boolean;
+}) {
   const router = useRouter();
-  const [packageCode, setPackageCode] =
+  const [internalPackageCode, setInternalPackageCode] =
     useState<QrWeddingPackageCode>("celebration");
+  const packageCode = controlledPackageCode ?? internalPackageCode;
+  const setPackageCode = onPackageCodeChange ?? setInternalPackageCode;
   const [eventType, setEventType] =
     useState<(typeof eventTypes)[number]>("düğün");
   const [orientation, setOrientation] = useState<"horizontal" | "vertical">(
@@ -96,77 +126,93 @@ export function QrWeddingPackageConfigurator({ item }: { item: CatalogItem }) {
 
   return (
     <section className={styles.section} id="urun-deneyimi">
-      <div className={styles.heading}>
-        <p>PAKET KARŞILAŞTIRMASI</p>
-        <h2>Etkinliğinize uygun paketi seçin.</h2>
-        <span>
-          Tüm fiyatlar KDV dâhildir. Seçtiğiniz kapsam sipariş anında snapshot
-          olarak korunur.
-        </span>
-      </div>
-      <div
-        className={styles.packages}
-        role="radiogroup"
-        aria-label="Paket seçimi"
-      >
-        {qrWeddingPackages.map((pkg) => (
-          <button
-            type="button"
-            role="radio"
-            aria-checked={packageCode === pkg.code}
-            data-selected={packageCode === pkg.code || undefined}
-            key={pkg.code}
-            onClick={() => setPackageCode(pkg.code)}
-          >
-            {"featured" in pkg && pkg.featured ? (
-              <b>En çok tercih edilen</b>
-            ) : null}
-            <small>{pkg.name}</small>
-            <strong>{money.format(pkg.gross_cents / 100)}</strong>
-            <em>KDV dâhil</em>
-            <ul>
-              <li>
-                <Check />
-                {pkg.qr_quantity} QR kart
-              </li>
-              <li>
-                <Check />
-                {pkg.upload_days === 1
-                  ? "Etkinlik günü"
-                  : `${pkg.upload_days} gün`}{" "}
-                yükleme
-              </li>
-              <li>
-                <Check />
-                {pkg.retention_months} ay saklama
-              </li>
-              <li>
-                <Check />
-                Toplu indirme
-              </li>
-              <li>
-                <Check />
-                Loading Page + Wedding Page
-              </li>
-              <li>
-                <Check />
-                {pkg.welcome_sign_quantity
-                  ? `${pkg.welcome_sign_quantity} karşılama tabelası`
-                  : "Karşılama tabelası yok"}
-              </li>
-            </ul>
+      {!hidePackagePicker ? (
+        <>
+          <ol className={styles.progress} aria-label="Sipariş adımları">
+            <li data-complete="true">Tasarım</li>
+            <li aria-current="step">Paket</li>
+            <li>Bilgileriniz</li>
+            <li>Sipariş özeti</li>
+          </ol>
+          <div className={styles.heading}>
+            <p>2. ADIM · PAKETİNİZ</p>
+            <h2>Davetli sayınıza göre kolayca seçin.</h2>
             <span>
-              {packageCode === pkg.code ? "Seçili paket" : "Bu paketi seç"}
+              Kaç kişilik bir etkinlik planladığınızı düşünün; size en yakın
+              paketi seçin. Tüm fiyatlar KDV dâhildir.
             </span>
-          </button>
-        ))}
-      </div>
+          </div>
+          <div
+            className={styles.packages}
+            role="radiogroup"
+            aria-label="Paket seçimi"
+          >
+            {qrWeddingPackages.map((pkg) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={packageCode === pkg.code}
+                data-selected={packageCode === pkg.code || undefined}
+                key={pkg.code}
+                onClick={() => setPackageCode(pkg.code)}
+              >
+                {"featured" in pkg && pkg.featured ? (
+                  <b>En çok tercih edilen</b>
+                ) : null}
+                <small>{pkg.name}</small>
+                <p className={styles.audience}>
+                  {packageGuidance[pkg.code].audience}
+                </p>
+                <p className={styles.packageDescription}>
+                  {packageGuidance[pkg.code].description}
+                </p>
+                <strong>{money.format(pkg.gross_cents / 100)}</strong>
+                <em>KDV dâhil</em>
+                <ul>
+                  <li>
+                    <Check />
+                    {pkg.qr_quantity} QR kart
+                  </li>
+                  <li>
+                    <Check />
+                    {pkg.upload_days === 1
+                      ? "Etkinlik günü"
+                      : `${pkg.upload_days} gün`}{" "}
+                    yükleme
+                  </li>
+                  <li>
+                    <Check />
+                    {pkg.retention_months} ay saklama
+                  </li>
+                  <li>
+                    <Check />
+                    Toplu indirme
+                  </li>
+                  <li>
+                    <Check />
+                    Karşılama ekranı + dijital albüm
+                  </li>
+                  <li>
+                    <Check />
+                    {pkg.welcome_sign_quantity
+                      ? `${pkg.welcome_sign_quantity} karşılama tabelası`
+                      : "Karşılama tabelası yok"}
+                  </li>
+                </ul>
+                <span>
+                  {packageCode === pkg.code ? "Seçili paket" : "Bu paketi seç"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
 
       <form className={styles.form} action={submit}>
         <div className={styles.formHeading}>
           <div>
-            <p>KİŞİSELLEŞTİRME</p>
-            <h2>Bilgilerinizi tamamlayın.</h2>
+            <p>3. ADIM · ETKİNLİK BİLGİLERİ</p>
+            <h2>Siparişinizi hazırlayalım.</h2>
           </div>
           <strong>
             {selected.name}
@@ -236,12 +282,14 @@ export function QrWeddingPackageConfigurator({ item }: { item: CatalogItem }) {
           <input name="event_date" type="date" required />
         </label>
         <label>
-          5. QR kart ve karşılama tabelası metni
+          5. Kartların üzerinde hangi mesaj yazsın?
           <select
             value={copyMode}
             onChange={(event) => setCopyMode(event.target.value)}
           >
-            <option value="automatic">Boş bırak — otomatik metin kullan</option>
+            <option value="automatic">
+              ShineQR benim için uygun bir metin hazırlasın
+            </option>
             {copyOptions.map((option) => (
               <option value={option.id} key={option.id}>
                 {option.text}
