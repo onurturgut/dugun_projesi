@@ -64,6 +64,18 @@ export type DigitalInvitationContent = {
   cover_name_color?: string;
 };
 
+export type CustomerInvitationDraft = {
+  id: string;
+  content: DigitalInvitationContent;
+  updated_at: string;
+  order?: {
+    status: "awaiting_transfer" | "awaiting_3d" | "paid" | "cancelled";
+    organization_id?: string;
+  };
+};
+
+export const pendingInvitationDraftKey = "shineqr.pending-invitation-draft";
+
 export const defaultDigitalInvitationContent: DigitalInvitationContent = {
   theme_id: "botanical",
   bride_name: "Zeynep",

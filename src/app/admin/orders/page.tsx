@@ -122,6 +122,10 @@ export default function OrdersPage() {
                     </p>
                   </div>
                   <div className={styles.products}>
+                    {order.invitation_draft_id ? <div>
+                      <PackageOpen />
+                      <span><strong>Dijital davetiye</strong></span>
+                    </div> : null}
                     {order.cart_snapshot.map((item) => (
                       <div key={item.id}>
                         <PackageOpen />

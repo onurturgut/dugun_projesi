@@ -125,6 +125,18 @@
 .full {
   grid-column: 1/-1;
 }
+.reference {
+  display: grid;
+  gap: 8px;
+}
+.reference p {
+  margin: 0;
+  color: #6b6560;
+  font-size: 13px;
+}
+.reference p[role="alert"] {
+  color: #9e2e2e;
+}
 .typeChoice {
   display: grid;
   grid-template-columns: 1fr 1fr;

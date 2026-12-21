@@ -159,6 +159,18 @@ export default function AuthPage() {
           password: passwordValue,
         }),
       });
+      if (searchParams.get("returnTo") === "/admin/drafts?resume=1") {
+        try {
+          await api("/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password: passwordValue, remember: false }),
+          });
+          window.location.replace("/admin/drafts?resume=1");
+          return;
+        } catch {
+          // Keep the registration success screen available for manual sign-in.
+        }
+      }
       setRegistrationEmail(email);
       setView("registered");
     } catch (caught) {

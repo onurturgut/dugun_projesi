@@ -380,6 +380,7 @@ export interface QrWeddingCartItem {
   product_category: "qr-wedding-paketleri";
   product_slug: string;
   collection_id: string;
+  product_name?: string;
   package_snapshot: {
     catalog_version: number;
     code: string;
@@ -456,6 +457,12 @@ export interface PhysicalInvitationCartItem {
   updated_at: string;
 }
 export type CartItem = QrWeddingCartItem | PhysicalInvitationCartItem;
+export interface CheckoutPartnerReference {
+  code: string;
+  partner_id: string;
+  partner_name: string;
+}
+
 export interface CheckoutOrder {
   id: string;
   order_number: string;
@@ -469,6 +476,14 @@ export interface CheckoutOrder {
   vat_cents: number;
   net_cents: number;
   cart_snapshot: CartItem[];
+  partner_reference?: CheckoutPartnerReference;
+  invitation_draft_id?: string;
+  invitation_organization_id?: string;
+  transfer_confirmation?: {
+    reference: string;
+    confirmed_at: string;
+    confirmed_by: string;
+  };
   customer: {
     full_name: string;
     email: string;

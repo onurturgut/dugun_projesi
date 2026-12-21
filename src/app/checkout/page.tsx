@@ -12,11 +12,14 @@ import {
 } from "lucide-react";
 import { UnifiedHeader } from "@/components/marketing/UnifiedHeader";
 import { api, ApiError } from "@/lib/api";
-import type { CartItem, CheckoutOrder } from "@/lib/models";
+import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
+import type { CartItem, CheckoutOrder, CheckoutPartnerReference } from "@/lib/models";
 import styles from "./checkout.module.css";
 
 type Summary = {
   items: CartItem[];
+  invitation_draft?: CustomerInvitationDraft;
+  existing_order?: Result | null;
   pricing: {
     currency: "TRY";
     gross_cents: number;
@@ -54,13 +57,21 @@ export default function CheckoutPage() {
     "individual",
   );
   const idempotencyKey = useRef<string>("");
+  const [referenceCode, setReferenceCode] = useState("");
+  const [partnerReference, setPartnerReference] = useState<CheckoutPartnerReference | null>(null);
+  const [referenceError, setReferenceError] = useState("");
+  const [checkingReference, setCheckingReference] = useState(false);
 
   useEffect(() => {
-    api<Summary>("/checkout/summary")
-      .then(setSummary)
+    api<Summary>(`/checkout/summary${window.location.search}`)
+      .then((data) => {
+        setSummary(data);
+        if (data.existing_order) setResult(data.existing_order);
+      })
       .catch((reason) => {
         if (reason instanceof ApiError && reason.status === 401) {
-          window.location.replace("/auth?returnTo=%2Fcheckout");
+          const returnTo = `/checkout${window.location.search}`;
+          window.location.replace(`/auth?returnTo=${encodeURIComponent(returnTo)}`);
           return;
         }
         setError(
@@ -80,9 +91,41 @@ export default function CheckoutPage() {
     [summary],
   );
 
+  useEffect(() => {
+    const code = referenceCode.trim();
+    const controller = new AbortController();
+    setCheckingReference(Boolean(code));
+    setReferenceError("");
+    setPartnerReference(null);
+    if (!code) return;
+    const timer = window.setTimeout(() => {
+      void api<CheckoutPartnerReference>("/checkout/partner-reference", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+        signal: controller.signal,
+      }).then((reference) => {
+        if (!controller.signal.aborted) setPartnerReference(reference);
+      }).catch((reason) => {
+        if (!controller.signal.aborted)
+          setReferenceError(reason instanceof Error ? reason.message : "Referans kodu doğrulanamadı.");
+      }).finally(() => {
+        if (!controller.signal.aborted) setCheckingReference(false);
+      });
+    }, 400);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [referenceCode]);
+
   async function complete(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || checkingReference) return;
+    if (referenceCode.trim() && !partnerReference) {
+      setReferenceError("Geçerli bir referans kodu girin veya alanı boş bırakın.");
+      document.getElementById("checkout-partner-reference")?.focus();
+      return;
+    }
     const form = new FormData(event.currentTarget);
     idempotencyKey.current ||= window.crypto.randomUUID();
     setBusy(true);
@@ -93,6 +136,12 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           idempotency_key: idempotencyKey.current,
           payment_method: "bank_transfer",
+          ...(partnerReference ? {
+            partner_reference: {
+              code: partnerReference.code,
+              partner_id: partnerReference.partner_id,
+            },
+          } : {}),
           customer: {
             full_name: form.get("full_name"),
             email: form.get("email"),
@@ -107,14 +156,16 @@ export default function CheckoutPage() {
                 }
               : {}),
           },
-          organization: {
+          ...(summary?.invitation_draft ? {
+            invitation_draft_id: summary.invitation_draft.id,
+          } : { organization: {
             title: form.get("organization_title"),
             event_type: form.get("event_type"),
             event_date: form.get("event_date"),
             venue: form.get("venue"),
             city: form.get("city"),
             note: form.get("note"),
-          },
+          } }),
           consents: {
             preliminary_information:
               form.get("preliminary_information") === "on",
@@ -143,7 +194,7 @@ export default function CheckoutPage() {
           <p>GÜVENLİ ÖDEME</p>
           <h1>Siparişinizi tamamlayın</h1>
           <div className={styles.steps}>
-            <span data-active="true">1 Organizasyon</span>
+            <span data-active="true">{summary?.invitation_draft ? "1 Davetiye" : "1 Organizasyon"}</span>
             <span data-active="true">2 Fatura</span>
             <span data-active="true">3 Ödeme</span>
           </div>
@@ -183,11 +234,16 @@ export default function CheckoutPage() {
                 <div className={styles.cardTitle}>
                   <span>01</span>
                   <div>
-                    <h2>Organizasyon bilgileri</h2>
-                    <p>Satın alınan paket bu organizasyona bağlanacak.</p>
+                    <h2>{summary.invitation_draft ? "Dijital davetiye" : "Organizasyon bilgileri"}</h2>
+                    <p>{summary.invitation_draft
+                      ? "Ödeme onayından sonra Taslaklarım’dan organizasyonunuzu oluşturabilirsiniz."
+                      : "Satın alınan paket bu organizasyona bağlanacak."}</p>
                   </div>
                 </div>
                 <div className={styles.grid}>
+                  {summary.invitation_draft ? <p className={styles.full}>
+                    {summary.invitation_draft.content.bride_name} &amp; {summary.invitation_draft.content.groom_name}
+                  </p> : <>
                   <label className={styles.full}>
                     Organizasyon adı
                     <input
@@ -226,6 +282,32 @@ export default function CheckoutPage() {
                     Sipariş notu <small>İsteğe bağlı</small>
                     <textarea name="note" maxLength={600} />
                   </label>
+                  </>}
+                  <div className={`${styles.full} ${styles.reference}`}>
+                    <label htmlFor="checkout-partner-reference">
+                      Partner referans kodu <small>İsteğe bağlı</small>
+                      <input
+                        id="checkout-partner-reference"
+                        value={referenceCode}
+                        maxLength={100}
+                        autoComplete="off"
+                        disabled={busy}
+                        aria-describedby="checkout-reference-help"
+                        aria-invalid={Boolean(referenceError)}
+                        onChange={(event) => {
+                          setReferenceCode(event.target.value);
+                          setPartnerReference(null);
+                          setReferenceError("");
+                        }}
+                      />
+                    </label>
+                    <p id="checkout-reference-help">
+                      Bir partner işletme sizi yönlendirdiyse referans kodunu girin.
+                    </p>
+                    {checkingReference ? <p role="status">Referans kodu doğrulanıyor…</p> : null}
+                    {referenceError ? <p role="alert">{referenceError}</p> : null}
+                    {partnerReference ? <p role="status">Partner işletme · <strong>{partnerReference.partner_name}</strong></p> : null}
+                  </div>
                 </div>
               </section>
               <section className={styles.card}>
@@ -390,7 +472,8 @@ export default function CheckoutPage() {
             </div>
             <aside className={styles.summary}>
               <p>SİPARİŞ ÖZETİ</p>
-              <h2>{packageNames.join(", ")}</h2>
+              <h2>{summary.invitation_draft ? "Dijital davetiye" : packageNames.join(", ")}</h2>
+              {partnerReference ? <p>Partner işletme · {partnerReference.partner_name}</p> : null}
               {summary.items.map((item) => (
                 <div className={styles.line} key={item.id}>
                   <span>
@@ -418,7 +501,7 @@ export default function CheckoutPage() {
                   <b>{money.format(summary.pricing.gross_cents / 100)}</b>
                 </strong>
               </div>
-              <button type="submit" disabled={busy}>
+              <button type="submit" disabled={busy || checkingReference}>
                 {busy ? (
                   <>
                     <LoaderCircle /> Sipariş oluşturuluyor…
@@ -440,6 +523,7 @@ export default function CheckoutPage() {
 }
 
 function CheckoutResult({ result }: { result: Result }) {
+  const paid = result.order.payment_status === "paid";
   return (
     <div className={styles.page}>
       <UnifiedHeader />
@@ -447,13 +531,12 @@ function CheckoutResult({ result }: { result: Result }) {
         <div className={styles.resultIcon}>
           <Check />
         </div>
-        <p>SİPARİŞ ALINDI</p>
-        <h1>Ödemenizi bekliyoruz.</h1>
+        <h1>{paid ? "Ödemeniz onaylandı." : "Ödemenizi bekliyoruz."}</h1>
         <span>
           Sipariş numaranız <strong>{result.order.order_number}</strong>.
-          Havale/EFT açıklamasına bu numarayı yazın.
+          {paid ? " Hesabınızdan sonraki adıma geçebilirsiniz." : " Havale/EFT açıklamasına bu numarayı yazın."}
         </span>
-        <div className={styles.transfer}>
+        {!paid ? <div className={styles.transfer}>
           <div>
             <small>Ödenecek tutar</small>
             <strong>{money.format(result.order.gross_cents / 100)}</strong>
@@ -475,9 +558,11 @@ function CheckoutResult({ result }: { result: Result }) {
               ShineQR destek ekibiyle iletişime geçin.
             </p>
           )}
-        </div>
+        </div> : null}
         <div className={styles.resultActions}>
-          <Link href="/admin">Hesabıma git</Link>
+          {result.order.invitation_draft_id
+            ? <Link href="/admin/drafts">Taslaklarıma dön</Link>
+            : <Link href="/admin">Hesabıma git</Link>}
           <Link href="/iletisim">Destek</Link>
         </div>
       </main>

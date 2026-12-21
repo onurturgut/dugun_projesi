@@ -11,9 +11,9 @@ import { prepareAdminImage } from "@/components/admin/CoverUpload";
 import { InvitationRenderer } from "@/components/invitation/InvitationRenderer";
 import { invitationThemeCatalog as digitalInvitationThemes, invitationThemePreview, resolveInvitationTheme, themeKey } from "@/components/invitation/engine/themes";
 import type { InvitationTheme } from "@/components/invitation/engine/themes";
-import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, invitationCopyDefaults, type DigitalInvitationContent } from "@/lib/digital-invitation";
+import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, invitationCopyDefaults, pendingInvitationDraftKey, type DigitalInvitationContent } from "@/lib/digital-invitation";
 import type { Wedding } from "@/lib/models";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import styles from "./invitation-editor.module.css";
 
 type InvitationRecord = {
@@ -44,6 +44,7 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
   const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [busy, setBusy] = useState(false);
+  const customerDraftId = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [publishedNow, setPublishedNow] = useState(false);
@@ -169,7 +170,35 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
     setSaveState("dirty");
   };
 
+  async function saveCustomerDraft() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      customerDraftId.current ||= window.crypto.randomUUID();
+      const payload = {
+        id: customerDraftId.current,
+        content: demoTheme
+          ? { ...latestForm.current, theme_id: themeKey(demoTheme) }
+          : latestForm.current,
+      };
+      try {
+        await api("/admin/invitation-drafts", { method: "PUT", body: JSON.stringify(payload) });
+        window.location.assign("/admin/drafts");
+      } catch (reason) {
+        if (!(reason instanceof ApiError) || reason.status !== 401) throw reason;
+        window.sessionStorage.setItem(pendingInvitationDraftKey, JSON.stringify(payload));
+        window.location.assign("/auth?returnTo=%2Fadmin%2Fdrafts%3Fresume%3D1");
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Davetiye taslağı kaydedilemedi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function publish() {
+    if (demo) return saveCustomerDraft();
     if (!canEdit) return;
     setBusy(true);
     setError("");
@@ -310,12 +339,12 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
         <button className={styles.toolButton} type="button" onClick={() => selectSection("more")}><Layers3 size={16} /><span>Bölümler</span></button>
         <button className={styles.toolButton} type="button" onClick={() => { if (previewScroll.current) previewScroll.current.scrollTop = 0; setReplayKey((value) => value + 1); }}><RotateCcw size={16} /><span>Açılışı oynat</span></button>
         <div className={styles.status} data-state={saveState}><i /><span>{stateLabel}</span></div>
-        <button className={styles.saveButton} type="button" disabled={!canEdit || saveState === "saving" || saveState === "saved"} onClick={() => void persist(latestForm.current)}>{saveState === "saving" ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />} Kaydet</button>
+        <button className={styles.saveButton} type="button" disabled={demo ? busy : !canEdit || saveState === "saving" || saveState === "saved"} onClick={() => void (demo ? saveCustomerDraft() : persist(latestForm.current))}>{saveState === "saving" ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />} Kaydet</button>
         {isPublished && publicUrl ? <a className={styles.toolButton} href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} /><span>Görüntüle</span></a> : null}
-        <button className={styles.publishButton} type="button" disabled={!canEdit || busy || saveState === "saving"} onClick={() => void publish()}><Send size={15} /> Yayınla</button>
+        <button className={styles.publishButton} type="button" disabled={(!demo && !canEdit) || busy || saveState === "saving"} onClick={() => void publish()}><Send size={15} /> Yayınla</button>
       </div>
     </header>
-    {demo ? <section className={styles.upgradeNotice} aria-label="Örnek davetiye bilgisi"><div><Sparkles size={20} /><span><strong>Örnek davetiye</strong><p>Değişiklikler bu oturumda önizlenir; kaydedilmez ve yayınlanmaz.</p></span></div></section> : !canEdit ? <section className={styles.upgradeNotice} aria-label="Dijital davetiye ek ürün bilgisi"><div><Sparkles size={20} /><span><strong>Stüdyo önizleme modunda</strong><p>Düzenleme ve yayınlama için Dijital Davetiye ek ürünü gerekir.</p></span></div><a href={purchaseWhatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} /> İletişime geç</a></section> : null}
+    {demo ? <section className={styles.upgradeNotice} aria-label="Davetiye taslağı bilgisi"><div><Sparkles size={20} /><span><strong>Canlı davetiye önizlemesi</strong><p>Kaydet veya Yayınla ile davetiyeyi Taslaklarım’a ekleyin. Ödeme ve organizasyon adımlarını oradan tamamlayabilirsiniz.</p></span></div></section> : !canEdit ? <section className={styles.upgradeNotice} aria-label="Dijital davetiye ek ürün bilgisi"><div><Sparkles size={20} /><span><strong>Stüdyo önizleme modunda</strong><p>Düzenleme ve yayınlama için Dijital Davetiye ek ürünü gerekir.</p></span></div><a href={purchaseWhatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} /> İletişime geç</a></section> : null}
     {error ? <div className={styles.error} role="alert">{error}</div> : null}
     <div className={styles.mobileSwitch}><button type="button" aria-selected={mobileView === "edit"} onClick={() => setMobileView("edit")}>Düzenle</button><button type="button" aria-selected={mobileView === "preview"} onClick={() => setMobileView("preview")}>Önizle</button></div>
     <div className={styles.workspace}>

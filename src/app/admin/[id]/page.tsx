@@ -23,7 +23,6 @@ import {
   Check,
   X,
   Share2,
-  Palette,
   Camera,
   Rocket,
 } from "lucide-react";
@@ -910,11 +909,6 @@ export default function EventDetail() {
             </section>
           ) : null}
           <nav className="admin-tabs" aria-label="Organizasyon bölümleri">
-            {!isPhotographer && (
-              <Link href={`/admin/${id}/design/wedding`}>
-                <Palette size={18} /> Tasarım
-              </Link>
-            )}
             {!isPhotographer ? (
               <Link href={`/admin/${id}/invitation`}>
                 <Share2 size={18} /> Dijital davetiye

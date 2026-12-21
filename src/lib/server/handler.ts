@@ -1,8 +1,12 @@
 import "server-only";
-import { isInvitationThemeKey, resolveInvitationTheme } from "@/components/invitation/engine/themes";
+import { resolveInvitationTheme } from "@/components/invitation/engine/themes";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { invitationContentInput } from "./invitation-content-input";
+import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
+import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
+import { pendingCheckoutTransfer } from "@/lib/checkout-order";
 import { MongoServerError, type ClientSession, type Db } from "mongodb";
 import { z } from "zod";
 import {
@@ -166,6 +170,7 @@ import {
   currentPhotographerPackage,
   priceSnapshotForPackage,
   selectionsWithExtraQr,
+  DEFAULT_VAT_RATE_BPS,
 } from "./pricing";
 import {
   accountHasPermission,
@@ -481,6 +486,43 @@ const decodeCursor = (value: string | null): MediaCursor | null => {
     throw new HttpError(400, "Geçersiz sayfalama bilgisi.");
   }
 };
+const checkoutReferenceCode = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(businessStorefrontInput.shape.slug);
+
+const invitationCheckoutPricing = () => {
+  const gross_cents = DIGITAL_INVITATION_PRICE_CENTS;
+  const net_cents = netFromVatIncluded(gross_cents, DEFAULT_VAT_RATE_BPS);
+  return { currency: "TRY", gross_cents, net_cents, vat_cents: gross_cents - net_cents } as const;
+};
+
+function checkoutOrderResult(order: CheckoutOrder) {
+  return {
+    order,
+    bank_transfer: {
+      configured: Boolean(process.env.BANK_TRANSFER_IBAN && process.env.BANK_TRANSFER_ACCOUNT_NAME),
+      iban: process.env.BANK_TRANSFER_IBAN || null,
+      account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
+    },
+  };
+}
+
+async function resolveCheckoutReference(database: Db, code: string, session?: ClientSession) {
+  const partners = await database.collection<Partner>("partners")
+    .find(
+      { active: true, "storefront.slug": code },
+      { projection: { _id: 0, id: 1, name: 1 }, session },
+    )
+    .limit(2)
+    .toArray();
+  if (partners.length !== 1)
+    throw new HttpError(400, "Bu referans kodu kullanılamıyor.");
+  const [partner] = partners;
+  return { code, partner_id: partner.id, partner_name: partner.name };
+}
+
 const publishedDigitalInvitation = (w: Wedding) => {
   const invitation = w.digital_invitation;
   if (!invitation || invitation.status !== "published") return null;
@@ -1462,6 +1504,7 @@ export async function handle(
         product_category: "qr-wedding-paketleri",
         product_slug: input.product_slug,
         collection_id: input.collection_id,
+        product_name: catalogItem.name,
         package_snapshot: qrWeddingPackageSnapshot(
           input.package_code as QrWeddingPackageCode,
         ),
@@ -1496,7 +1539,258 @@ export async function handle(
       await audit(req, "cart.item_removed", user, { cart_item_id: path[1] });
       return json({ ok: true });
     }
+    if (route === "admin/invitation-drafts" && user) {
+      if (user.role !== "customer" && user.role !== "owner")
+        throw new HttpError(403, "Davetiye taslakları bireysel hesaplara açıktır.");
+      const drafts = database.collection<CustomerInvitationDraft & {
+        _id: string;
+        user_id: string;
+        checkout_order_id?: string;
+      }>("customer_invitation_drafts");
+      const projection = { _id: 0, user_id: 0, checkout_order_id: 0 };
+      if (method === "GET") {
+        const items = await drafts.find({ user_id: user.id }, { projection })
+          .sort({ updated_at: -1 }).limit(100).toArray();
+        const orders = await database.collection<CheckoutOrder>("checkout_orders")
+          .find({ user_id: user.id, invitation_draft_id: { $in: items.map((draft) => draft.id) } })
+          .toArray();
+        const byDraft = new Map(orders.map((order) => [order.invitation_draft_id, order]));
+        return json({ items: items.map((draft) => {
+          const order = byDraft.get(draft.id);
+          return order ? { ...draft, order: {
+            status: order.status,
+            organization_id: order.invitation_organization_id,
+          } } : draft;
+        }) });
+      }
+      if (method === "PUT") {
+        const draftInput = invitationContentInput.extend({
+          bride_name: z.string().trim().max(80),
+          groom_name: z.string().trim().max(80),
+          event_date: z.union([z.literal(""), z.string().date()]),
+          event_time: z.union([z.literal(""), invitationContentInput.shape.event_time]),
+          gallery_images: z.array(z.never()).max(0).optional(),
+          venue_image: z.literal("").optional(),
+        });
+        const input = z.object({ id: z.string().uuid(), content: draftInput })
+          .strict().parse(await req.json());
+        const draft: CustomerInvitationDraft = {
+          id: input.id,
+          content: { ...defaultDigitalInvitationContent, ...input.content },
+          updated_at: new Date().toISOString(),
+        };
+        try {
+          await drafts.updateOne(
+            { _id: input.id, user_id: user.id },
+            { $set: draft, $setOnInsert: { user_id: user.id } },
+            { upsert: true },
+          );
+        } catch (error) {
+          if (error instanceof MongoServerError && error.code === 11000)
+            throw new HttpError(409, "Taslak kaydedilemedi.");
+          throw error;
+        }
+        await audit(req, "digital_invitation.customer_draft_saved", user, { draft_id: draft.id });
+        return json(draft);
+      }
+    }
+    const invitationPaymentsRoute = route === "admin/invitation-payments";
+    const checkoutOrderDetail = path[0] === "admin" && path[1] === "checkout-orders" && path.length === 3;
+    const checkoutOrderList = route === "admin/checkout-orders";
+    if ((invitationPaymentsRoute || checkoutOrderDetail || checkoutOrderList) && user) {
+      requirePlatform(user);
+      requirePermission(user, method === "POST" ? "commission.manage" : "finance.view_all");
+      const orders = database.collection<CheckoutOrder>("checkout_orders");
+      if (method === "GET" && checkoutOrderList) {
+        const page = z.coerce.number().int().min(1).max(10_000)
+          .parse(req.nextUrl.searchParams.get("page") || 1);
+        const pageSize = 25;
+        const [items, total] = await Promise.all([
+          orders.find({}, { projection: { _id: 0, idempotency_key: 0 } })
+            .sort({ created_at: -1, id: -1 })
+            .skip((page - 1) * pageSize)
+            .limit(pageSize).toArray(),
+          orders.countDocuments(),
+        ]);
+        return json({ items, page, pages: Math.max(1, Math.ceil(total / pageSize)) });
+      }
+      if (method === "GET" && checkoutOrderDetail) {
+        const id = z.string().uuid().parse(path[2]);
+        const order = await orders.findOne({ id }, { projection: { _id: 0, idempotency_key: 0 } });
+        if (!order) throw new HttpError(404, "Sipariş bulunamadı.");
+        return json(order);
+      }
+      if (method === "GET" && invitationPaymentsRoute) {
+        const items = await orders.find(
+          { invitation_draft_id: { $exists: true }, ...pendingCheckoutTransfer },
+          { projection: { _id: 0, id: 1, order_number: 1, gross_cents: 1, organization: 1, partner_reference: 1 } },
+        ).sort({ created_at: -1 }).limit(100).toArray();
+        return json({ items });
+      }
+      if (method === "POST" && (invitationPaymentsRoute || checkoutOrderDetail)) {
+        const body = await req.json();
+        const input = z.object({
+          order_id: z.string().uuid(),
+          reference: z.string().trim().min(3).max(120),
+        }).strict().parse(checkoutOrderDetail ? { ...body, order_id: path[2] } : body);
+        const now = new Date().toISOString();
+        const transaction = (await mongoClient()).startSession();
+        try {
+          await transaction.withTransaction(async () => {
+            const updated = await orders.updateOne(
+              {
+                id: input.order_id,
+                ...(invitationPaymentsRoute ? { invitation_draft_id: { $exists: true } } : {}),
+                ...pendingCheckoutTransfer,
+              },
+              { $set: {
+                status: "paid", payment_status: "paid", updated_at: now,
+                transfer_confirmation: { reference: input.reference, confirmed_at: now, confirmed_by: user.id },
+              } },
+              { session: transaction },
+            );
+            if (!updated.matchedCount) throw new HttpError(409, "Sipariş ödeme onayı beklemiyor.");
+            await database.collection<{ _id: string; order_id: string }>("invitation_transfer_references")
+              .insertOne({ _id: input.reference.toUpperCase(), order_id: input.order_id }, { session: transaction });
+          });
+        } catch (error) {
+          if (error instanceof MongoServerError && error.code === 11000)
+            throw new HttpError(409, "Bu banka işlem referansı daha önce kullanılmış.");
+          throw error;
+        } finally {
+          await transaction.endSession();
+        }
+        await audit(req, invitationPaymentsRoute ? "checkout.invitation_payment_confirmed" : "checkout.payment_confirmed", user, { order_id: input.order_id });
+        return json({ ok: true });
+      }
+    }
+    if (route === "checkout/invitation-organization" && method === "POST" && user) {
+      if (user.role !== "customer" && user.role !== "owner")
+        throw new HttpError(403, "Bu işlem bireysel hesaplara açıktır.");
+      const input = z.object({
+        draft_id: z.string().uuid(),
+        title: z.string().trim().min(2).max(160),
+        event_date: z.string().date(),
+        event_time: invitationContentInput.shape.event_time,
+        bride_name: z.string().trim().min(1).max(80),
+        groom_name: z.string().trim().min(1).max(80),
+        venue: z.string().trim().max(200),
+      }).strict().parse(await req.json());
+      const transaction = (await mongoClient()).startSession();
+      try {
+        const organizationId = await transaction.withTransaction(async () => {
+          const orders = database.collection<CheckoutOrder>("checkout_orders");
+          const order = await orders.findOne({
+            invitation_draft_id: input.draft_id,
+            user_id: user.id,
+            status: "paid",
+            payment_status: "paid",
+          }, { session: transaction });
+          if (!order) throw new HttpError(409, "Önce davetiye ödemesinin onaylanması gerekiyor.");
+          if (order.invitation_organization_id) return order.invitation_organization_id;
+          const draft = await database.collection<CustomerInvitationDraft>("customer_invitation_drafts")
+            .findOne({ id: input.draft_id, user_id: user.id }, { session: transaction });
+          if (!draft) throw new HttpError(404, "Davetiye taslağı bulunamadı.");
+          const content = {
+            ...draft.content,
+            bride_name: input.bride_name,
+            groom_name: input.groom_name,
+            event_date: input.event_date,
+            event_time: input.event_time,
+            venue: input.venue,
+          };
+          invitationContentInput.parse(content);
+          const now = new Date().toISOString();
+          const access = order.transfer_confirmation;
+          if (!access) throw new HttpError(409, "Ödeme onay kaydı bulunamadı.");
+          const organization: Wedding = {
+            id: order.id,
+            slug: `davet-${order.id}`,
+            owner_id: user.id,
+            customer_account_id: user.id,
+            partner_id: user.partner_id || "__unassigned__",
+            title: input.title,
+            event_type: content.event_type,
+            venue: content.venue,
+            bride_name: content.bride_name,
+            groom_name: content.groom_name,
+            wedding_date: content.event_date,
+            customer_name: user.display_name,
+            customer_email: user.email,
+            customer_phone: user.phone,
+            lifecycle_status: "upcoming",
+            commercial_status: "payment_verified",
+            cover_images: [],
+            logo_url: "",
+            hero_message: content.message,
+            thank_you_message: "",
+            created_at: now,
+            upload_days: 0,
+            trash_days: 0,
+            uploads_open_at: now,
+            uploads_close_at: null,
+            expires_at: null,
+            upload_enabled: false,
+            purged_at: null,
+            digital_invitation_access: {
+              granted: true,
+              granted_at: access.confirmed_at,
+              granted_by: access.confirmed_by,
+              reason: `checkout_invitation:${order.id}`,
+            },
+            digital_invitation: {
+              template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
+              status: "draft",
+              theme_id: content.theme_id,
+              content,
+              event_date: content.event_date,
+              event_time: content.event_time,
+              venue: content.venue,
+              map_url: content.map_url,
+              message: content.message,
+              updated_at: now,
+              updated_by: user.id,
+            },
+          };
+          await orders.updateOne({ id: order.id, user_id: user.id }, { $set: { invitation_organization_id: organization.id, updated_at: now } }, { session: transaction });
+          await weddings.insertOne(organization, { session: transaction });
+          if (user.role === "customer")
+            await database.collection<Account>("users").updateOne(
+              { id: user.id, role: "customer" },
+              { $set: { role: "owner", staff_role: "organization_owner" } },
+              { session: transaction },
+            );
+          return organization.id;
+        });
+        invalidateSessionCache();
+        await audit(req, "digital_invitation.organization_created", user, { wedding_id: organizationId });
+        return json({ id: organizationId });
+      } finally {
+        await transaction.endSession();
+      }
+    }
     if (route === "checkout/summary" && method === "GET" && user) {
+      const draftId = req.nextUrl.searchParams.get("invitationDraft");
+      if (draftId) {
+        const id = z.string().uuid().parse(draftId);
+        const draft = await database.collection<CustomerInvitationDraft>("customer_invitation_drafts")
+          .findOne({ id, user_id: user.id }, { projection: { _id: 0, id: 1, content: 1, updated_at: 1 } });
+        if (!draft) throw new HttpError(404, "Davetiye taslağı bulunamadı.");
+        const order = await database.collection<CheckoutOrder>("checkout_orders")
+          .findOne({ invitation_draft_id: id, user_id: user.id }, { projection: { _id: 0 } });
+        return json({
+          items: [],
+          invitation_draft: draft,
+          existing_order: order ? checkoutOrderResult(order) : null,
+          pricing: invitationCheckoutPricing(),
+          customer: { full_name: user.display_name, email: user.email, phone: user.phone || "" },
+          blockers: { empty_cart: false, quote_only_items: false },
+          payment_methods: {
+            bank_transfer: { enabled: true },
+            credit_card_3ds: { enabled: false, provider_ready: false },
+          },
+        });
+      }
       const items = (await database
         .collection<CartItem>("cart_items")
         .find({ user_id: user.id }, { projection: { _id: 0 } })
@@ -1555,11 +1849,23 @@ export async function handle(
         .toArray();
       return json({ items: orders });
     }
+    if (route === "checkout/partner-reference" && method === "POST" && user) {
+      const { code } = z
+        .object({ code: checkoutReferenceCode })
+        .strict()
+        .parse(await req.json());
+      return json(await resolveCheckoutReference(database, code));
+    }
     if (route === "checkout/orders" && method === "POST" && user) {
       const input = z
         .object({
           idempotency_key: z.string().uuid(),
           payment_method: z.enum(["bank_transfer", "credit_card_3ds"]),
+          invitation_draft_id: z.string().uuid().optional(),
+          partner_reference: z.object({
+            code: checkoutReferenceCode,
+            partner_id: z.string().min(1).max(100),
+          }).strict().optional(),
           customer: z
             .object({
               full_name: z.string().trim().min(2).max(120),
@@ -1586,7 +1892,7 @@ export async function handle(
             venue: z.string().trim().max(160),
             city: z.string().trim().min(2).max(80),
             note: z.string().trim().max(600),
-          }),
+          }).optional(),
           consents: z.object({
             preliminary_information: z.literal(true),
             distance_sales: z.literal(true),
@@ -1600,23 +1906,41 @@ export async function handle(
           503,
           "3D Secure online ödeme sağlayıcısı henüz etkinleştirilmedi.",
         );
+      if (!input.invitation_draft_id && !input.organization)
+        throw new HttpError(400, "Organizasyon bilgilerini tamamlayın.");
       const existing = await database
         .collection<CheckoutOrder>("checkout_orders")
         .findOne(
           { user_id: user.id, idempotency_key: input.idempotency_key },
           { projection: { _id: 0 } },
         );
-      if (existing) return json(existing);
+      if (existing) return json(checkoutOrderResult(existing));
       const transaction = (await mongoClient()).startSession();
       let created: CheckoutOrder | null = null;
       try {
         await transaction.withTransaction(async () => {
-          const items = await database
+          const orders = database.collection<CheckoutOrder>("checkout_orders");
+          const draftId = input.invitation_draft_id;
+          const drafts = database.collection<CustomerInvitationDraft & { checkout_order_id?: string }>("customer_invitation_drafts");
+          const draft = draftId ? await drafts.findOne({ id: draftId, user_id: user.id }, { session: transaction }) : null;
+          if (draftId && !draft) throw new HttpError(404, "Davetiye taslağı bulunamadı.");
+          if (draft?.checkout_order_id) {
+            created = await orders.findOne({ id: draft.checkout_order_id, user_id: user.id }, { session: transaction, projection: { _id: 0 } });
+            if (!created) throw new HttpError(409, "Taslağın siparişi bulunamadı.");
+            return;
+          }
+          const reference = input.partner_reference;
+          const partnerReference = reference
+            ? await resolveCheckoutReference(database, reference.code, transaction)
+            : undefined;
+          if (reference && partnerReference?.partner_id !== reference.partner_id)
+            throw new HttpError(409, "Partner referans kodunu yeniden uygulayın.");
+          const items = draft ? [] : await database
             .collection<CartItem>("cart_items")
             .find({ user_id: user.id }, { session: transaction })
             .sort({ created_at: -1 })
             .toArray();
-          if (!items.length) throw new HttpError(400, "Sepetiniz boş.");
+          if (!draft && !items.length) throw new HttpError(400, "Sepetiniz boş.");
           if (
             items.some(
               (item) => item.product_category === "fiziksel-davetiyeler",
@@ -1627,11 +1951,11 @@ export async function handle(
               "Teklifli fiziksel davetiyeler online siparişle tamamlanamaz.",
             );
           const snapshots = items as QrWeddingCartItem[];
-          const grossCents = snapshots.reduce(
+          const grossCents = draft ? invitationCheckoutPricing().gross_cents : snapshots.reduce(
             (sum, item) => sum + item.package_snapshot.gross_cents,
             0,
           );
-          const netCents = snapshots.reduce(
+          const netCents = draft ? invitationCheckoutPricing().net_cents : snapshots.reduce(
             (sum, item) =>
               sum +
               netFromVatIncluded(
@@ -1656,7 +1980,16 @@ export async function handle(
             vat_cents: grossCents - netCents,
             cart_snapshot: snapshots.map(({ ...item }) => item),
             customer: input.customer,
-            organization: input.organization,
+            organization: draft ? {
+              title: [draft.content.bride_name, draft.content.groom_name].filter(Boolean).join(" & ") || "Dijital davetiye",
+              event_type: draft.content.event_type,
+              event_date: draft.content.event_date,
+              venue: draft.content.venue,
+              city: "",
+              note: "",
+            } : input.organization!,
+            ...(draft ? { invitation_draft_id: draft.id } : {}),
+            ...(partnerReference ? { partner_reference: partnerReference } : {}),
             consents: {
               ...input.consents,
               accepted_at: now,
@@ -1665,12 +1998,16 @@ export async function handle(
             created_at: now,
             updated_at: now,
           };
-          await database
-            .collection<CheckoutOrder>("checkout_orders")
-            .insertOne(created, { session: transaction });
-          await database
-            .collection<CartItem>("cart_items")
-            .deleteMany({ user_id: user.id }, { session: transaction });
+          if (draft)
+            await drafts.updateOne(
+              { id: draft.id, user_id: user.id },
+              { $set: { checkout_order_id: id } },
+              { session: transaction },
+            );
+          await orders.insertOne(created, { session: transaction });
+          if (!draft)
+            await database.collection<CartItem>("cart_items")
+              .deleteMany({ user_id: user.id }, { session: transaction });
         });
       } finally {
         await transaction.endSession();
@@ -1681,21 +2018,9 @@ export async function handle(
         order_id: completedOrder.id,
         payment_method: completedOrder.payment_method,
         gross_cents: completedOrder.gross_cents,
+        partner_id: completedOrder.partner_reference?.partner_id ?? null,
       });
-      return json(
-        {
-          order: completedOrder,
-          bank_transfer: {
-            configured: Boolean(
-              process.env.BANK_TRANSFER_IBAN &&
-              process.env.BANK_TRANSFER_ACCOUNT_NAME,
-            ),
-            iban: process.env.BANK_TRANSFER_IBAN || null,
-            account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
-          },
-        },
-        201,
-      );
+      return json(checkoutOrderResult(completedOrder), 201);
     }
     if (
       path[0] === "checkout" &&
@@ -10990,130 +11315,9 @@ export async function handle(
         }
         if (path.length === 4 && method === "PUT") {
           requirePermission(user, "organization.update");
-          const input = z
-            .object({
-              theme_id: z
-                .string().max(120).refine(isInvitationThemeKey)
-                .default(event.digital_invitation?.content?.theme_id ?? "botanical"),
-              bride_name: z.string().trim().min(1).max(80).optional(),
-              groom_name: z.string().trim().min(1).max(80).optional(),
-              event_type: z.string().trim().min(2).max(80).optional(),
-              event_date: z.string().date(),
-              event_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-              venue: z.string().trim().max(200),
-              venue_address: z.string().trim().max(500).optional(),
-              venue_image: z.string().trim().max(1000).optional(),
-              invitation_copy: z.object({
-                countdown_title: z.string().trim().max(100).optional(),
-                venue_title: z.string().trim().max(100).optional(),
-                reply_title: z.string().trim().max(100).optional(),
-                reply_message: z.string().trim().max(250).optional(),
-                reply_action: z.string().trim().max(60).optional(),
-                closing_message: z.string().trim().max(100).optional(),
-              }).strict().optional(),
-              map_url: z
-                .string()
-                .trim()
-                .refine(
-                  (value) =>
-                    !value ||
-                    (z.string().url().safeParse(value).success &&
-                      value.startsWith("https://")),
-                  {
-                    message: "Harita bağlantısı HTTPS olmalı.",
-                  },
-                ),
-              message: z.string().trim().max(500).default(""),
-              bride_family: z.string().trim().max(240).optional(),
-              groom_family: z.string().trim().max(240).optional(),
-              timeline: z
-                .array(
-                  z
-                    .object({
-                      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-                      title: z.string().trim().min(1).max(100),
-                      description: z.string().trim().max(200),
-                    })
-                    .strict(),
-                )
-                .max(12)
-                .optional(),
-              menu: z
-                .array(
-                  z
-                    .object({
-                      course: z.string().trim().min(1).max(100),
-                      items: z.array(z.string().trim().min(1).max(160)).max(12),
-                    })
-                    .strict(),
-                )
-                .max(10)
-                .optional(),
-              dress_code_title: z.string().trim().max(100).optional(),
-              dress_code_note: z.string().trim().max(300).optional(),
-              special_note: z.string().trim().max(600).optional(),
-              whatsapp_number: z
-                .string()
-                .trim()
-                .regex(/^$|^[0-9]{10,15}$/)
-                .optional(),
-              music_url: z
-                .string()
-                .trim()
-                .refine(
-                  (value) =>
-                    !value ||
-                    (z.string().url().safeParse(value).success &&
-                      value.startsWith("https://")),
-                  { message: "Müzik bağlantısı HTTPS olmalı." },
-                )
-                .optional(),
-              ceremony_title: z.string().trim().max(80).optional(),
-              ceremony_date: z
-                .union([z.literal(""), z.string().date()])
-                .optional(),
-              ceremony_time: z
-                .union([
-                  z.literal(""),
-                  z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-                ])
-                .optional(),
-              ceremony_venue: z.string().trim().max(200).optional(),
-              ceremony_address: z.string().trim().max(500).optional(),
-              ceremony_map_url: z
-                .string()
-                .trim()
-                .refine(
-                  (value) =>
-                    !value ||
-                    (z.string().url().safeParse(value).success &&
-                      value.startsWith("https://")),
-                  { message: "Nikâh harita bağlantısı HTTPS olmalı." },
-                )
-                .optional(),
-              show_countdown: z.boolean().optional(),
-              show_families: z.boolean().optional(),
-              show_gallery: z.boolean().optional(),
-              story_title: z.string().trim().max(120).optional(),
-              story_text: z.string().trim().max(1200).optional(),
-              show_story: z.boolean().optional(),
-              gallery_images: z
-                .array(z.string().trim().min(1).max(1000))
-                .max(20)
-                .optional(),
-              loading_style: z.enum(["theme", "minimal", "none"]).optional(),
-              loading_message: z.string().trim().max(120).optional(),
-              animation_intensity: z
-                .enum(["reduced", "rich", "cinematic"])
-                .optional(),
-              cover_name_order: z.enum(["bride-first", "groom-first"]).optional(),
-              cover_name_position: z.enum(["upper", "center", "lower"]).optional(),
-              cover_font_style: z.enum(["theme", "serif", "script", "sans"]).optional(),
-              cover_name_size: z.number().int().min(28).max(72).optional(),
-              cover_name_color: z.string().regex(/^$|^#[0-9a-fA-F]{6}$/).optional(),
-            })
-            .strict()
-            .parse(await req.json());
+          const input = invitationContentInput.extend({
+            theme_id: invitationContentInput.shape.theme_id.default(event.digital_invitation?.content?.theme_id ?? "botanical"),
+          }).parse(await req.json());
           if (
             !invitationGalleryBelongsToWedding(
               input.gallery_images ?? [],

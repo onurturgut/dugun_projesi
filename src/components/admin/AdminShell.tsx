@@ -119,6 +119,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             label: "Finans Merkezi",
             icon: WalletCards,
           },
+          ...(!me.data?.staff_role || ["platform_admin", "finance_manager"].includes(me.data.staff_role)
+            ? [{ href: "/admin/checkout-orders", label: "Siparişler", icon: ReceiptText }]
+            : []),
           { href: "/admin/audit", label: "İşlem kayıtları", icon: FileClock },
           ...(!me.data?.staff_role || me.data.staff_role === "platform_admin"
             ? [
@@ -139,18 +142,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             },
             { href: "/favoriler", label: "Favorilerim", icon: Heart },
             { href: "/sepet", label: "Sepetim", icon: ShoppingBag },
+            { href: "/admin/drafts", label: "Taslaklarım", icon: Images },
             { href: "/admin/orders", label: "Siparişlerim", icon: ReceiptText },
           ]
         : me.data?.role === "owner"
           ? [
               { href: "/admin", label: "Etkinliğim", icon: Images },
+              { href: "/admin/drafts", label: "Taslaklarım", icon: Images },
               ...(ownerEventId
                 ? [
-                    {
-                      href: `/admin/${ownerEventId}/design/qr`,
-                      label: "Tasarım",
-                      icon: Palette,
-                    },
                     {
                       href: `/admin/${ownerEventId}/invitation`,
                       label: "Dijital davetiye",
@@ -307,7 +307,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               ? pathname === "/admin" ||
                 (me.data?.role !== "owner" &&
                   /^\/admin\/[^/]+\/(design)(\/|$)/.test(pathname))
-              : pathname === hrefPath &&
+              : (pathname === hrefPath ||
+                  (hrefPath === "/admin/checkout-orders" &&
+                    pathname.startsWith(`${hrefPath}/`))) &&
                 (hrefSection
                   ? searchParams.get("section") === hrefSection
                   : !searchParams.get("section"));
