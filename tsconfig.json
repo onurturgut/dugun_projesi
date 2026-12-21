@@ -37,7 +37,9 @@
     ".next-test/types/**/*.ts",
     ".next-test/dev/types/**/*.ts",
     ".next-design-test/types/**/*.ts",
-    ".next-design-test/dev/types/**/*.ts"
+    ".next-design-test/dev/types/**/*.ts",
+    ".next-invitation-visual/types/**/*.ts",
+    ".next-invitation-visual/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

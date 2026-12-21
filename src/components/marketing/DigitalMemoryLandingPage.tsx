@@ -115,7 +115,7 @@ export function DigitalMemoryLandingPage({
               priority
               sizes="(max-width: 900px) 100vw, 48vw"
             />
-            {slug === "loading" ? (
+            {slug === "loading" && !item.loadingPreview ? (
               <small>
                 Canlı geçiş önizlemesi sonraki aşamada bu alanda çalışacak.
               </small>
@@ -139,7 +139,7 @@ export function DigitalMemoryLandingPage({
             <div className={styles.actions}>
               <Link href="#urun-deneyimi">
                 {slug === "loading"
-                  ? "Geçişi incele"
+                  ? (item.loadingPreview ? "Canlı önizlemeyi izle" : "Geçişi incele")
                   : slug === "wedding"
                     ? "Misafir deneyimi"
                     : "Kullanım alanları"}
@@ -157,7 +157,7 @@ export function DigitalMemoryLandingPage({
           </div>
         </section>
 
-        {slug === "loading" ? <LoadingExperience image={heroImage} /> : null}
+        {slug === "loading" ? <LoadingExperience image={heroImage} preview={item.loadingPreview} /> : null}
         {slug === "wedding" ? <WeddingExperience image={heroImage} /> : null}
         {slug === "qr-kod" ? (
           <QrExperience item={item} detailHref={detailHref} />
@@ -178,7 +178,13 @@ export function DigitalMemoryLandingPage({
   );
 }
 
-function LoadingExperience({ image }: { image: string }) {
+function LoadingExperience({
+  image,
+  preview,
+}: {
+  image: string;
+  preview?: CatalogItem["loadingPreview"];
+}) {
   const steps = [
     [
       "01",
@@ -202,23 +208,42 @@ function LoadingExperience({ image }: { image: string }) {
         <p>GEÇİŞ DENEYİMİ</p>
         <h2>Kısa, kişisel ve koleksiyonla tamamen uyumlu.</h2>
         <span>
-          Şimdilik koleksiyon görseli kullanılan bu alan, canlı önizleme hazır
-          olduğunda geçişi doğrudan oynatacak.
+          {preview
+            ? "Yükleme animasyonunu ve Wedding ekranına geçişi videoda izleyin."
+            : "Şimdilik koleksiyon görseli kullanılan bu alan, canlı önizleme hazır olduğunda geçişi doğrudan oynatacak."}
         </span>
       </header>
       <div className={styles.loadingGrid}>
-        <div className={styles.previewCard}>
-          <Image
-            src={image}
-            alt="Loading Page geçiş önizlemesi"
-            fill
-            sizes="(max-width: 800px) 90vw, 42vw"
-          />
-          <span>
-            <LoaderCircle />
-            Canlı önizleme yakında
-          </span>
-        </div>
+        {preview ? (
+          <div className={styles.videoPreview}>
+            <video
+              aria-label="Loading Page açılış videosu"
+              controls
+              playsInline
+              muted
+              preload="none"
+              poster={preview.poster}
+              width={preview.width}
+              height={preview.height}
+            >
+              <source src={preview.video} type="video/mp4" />
+              <a href={preview.video}>Açılış videosunu aç</a>
+            </video>
+          </div>
+        ) : (
+          <div className={styles.previewCard}>
+            <Image
+              src={image}
+              alt="Loading Page geçiş önizlemesi"
+              fill
+              sizes="(max-width: 800px) 90vw, 42vw"
+            />
+            <span>
+              <LoaderCircle />
+              Canlı önizleme yakında
+            </span>
+          </div>
+        )}
         <div className={styles.stepList}>
           {steps.map(([number, title, text]) => (
             <article key={number}>
@@ -331,6 +356,9 @@ function QrExperience({
         <span>
           Koleksiyonunuza ve mekândaki kullanım noktasına uygun formatı seçin.
         </span>
+        {item.conceptQr ? (
+          <span>Görsellerdeki QR kodları örnektir. Baskıda etkinliğe özel yükleme adresinin QR kodu kullanılır.</span>
+        ) : null}
       </header>
       <div className={styles.formatGrid}>
         {formats.map(([image, title, size, text]) => (

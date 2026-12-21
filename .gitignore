@@ -20,3 +20,16 @@ playwright-report/
 # Generated design exports and local work files
 output/
 tmp/
+
+# Private physical invitation supplier sources
+/invitation-references/
+/.physical-invitation-work/
+**/*.zip
+**/*.rar
+**/*.7z
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+**/*.tar.bz2
+**/*.tar.xz
+!/public/shineqr_qrkodlar/*.zip

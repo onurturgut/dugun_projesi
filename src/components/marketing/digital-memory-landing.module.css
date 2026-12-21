@@ -227,6 +227,20 @@
   border-radius: 26px;
   background: #ddd7d2;
 }
+.videoPreview {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+.videoPreview video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 720px;
+  border-radius: 22px;
+  background: #f3eadc;
+}
 .previewCard img,
 .phoneStage img {
   object-fit: contain;

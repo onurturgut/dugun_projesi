@@ -2130,6 +2130,9 @@
 .launchSection {
   background-color: #f8f7f4;
 }
+.section.audienceSection {
+  background-color: transparent;
+}
 .premiumHero h1,
 .hero h1,
 .sectionHeading h2,

@@ -16,7 +16,7 @@ import {
   isVideoIntro,
   videoIntroAssets,
 } from "@/lib/design";
-import { digitalInvitationThemes } from "@/lib/digital-invitation";
+import { invitationThemeCatalog as digitalInvitationThemes } from "@/components/invitation/engine/themes";
 import { weddingTemplates } from "@/lib/wedding-templates";
 import { weddingPhoneMockups } from "@/lib/wedding-phone-mockups";
 import type { AddOnProduct } from "@/lib/models";

@@ -1,4 +1,5 @@
 import "server-only";
+import { isInvitationThemeKey, resolveInvitationTheme } from "@/components/invitation/engine/themes";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -175,9 +176,12 @@ import { approvedPrintSource, canTransitionPrintJob } from "@/lib/print-jobs";
 import { sendPasswordResetEmail } from "./email";
 import { createPaymentQuote } from "./payment-quote";
 import { LEGAL_DOCUMENT_VERSION } from "@/lib/legal-documents";
+import { physicalQuoteEstimate, physicalQuoteSelectionValid } from "@/lib/physical-catalog";
+import { localPhysicalCatalog, physicalPreviewAllowed } from "./local-physical-catalog";
 import {
   catalogs,
   productSlug,
+  publicCatalogs,
   type ProductCategory,
 } from "@/lib/product-collections";
 import {
@@ -493,9 +497,9 @@ const publishedDigitalInvitation = (w: Wedding) => {
       message: invitation.message,
     };
   return {
-    template_version: invitation.template_version,
+    template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
     status: invitation.status,
-    theme_id: invitation.theme_id || "botanical",
+    theme_id: content.theme_id,
     content,
     event_date: content.event_date,
     event_time: content.event_time,
@@ -1322,11 +1326,23 @@ export async function handle(
           })
           .strict()
           .parse(body);
-        const catalogItem = catalogs["fiziksel-davetiyeler"].items.find(
-          (item) => item.collection === input.collection_id,
+        const legacy = catalogs["fiziksel-davetiyeler"].items.find(
+          (item) => item.collection === input.collection_id && item.collection === input.product_slug,
         );
-        if (!catalogItem || input.product_slug !== catalogItem.collection)
+        const preview = !legacy && physicalPreviewAllowed(req.headers.get("host"))
+          ? await localPhysicalCatalog.find(input.product_slug)
+          : null;
+        const catalogItem = legacy ?? (preview?.collection === input.collection_id
+          ? { name: preview.name, image: preview.cover }
+          : undefined);
+        if (!catalogItem)
           throw new HttpError(404, "Fiziksel davetiye ürünü bulunamadı.");
+        if (preview && !physicalQuoteSelectionValid(preview, input)) {
+          throw new HttpError(400, "Seçilen adet veya baskı seçeneği bu davetiye için geçerli değil.");
+        }
+        const estimate = preview ? physicalQuoteEstimate(preview, input) : null;
+        if (preview?.salePriceCents != null && !estimate)
+          throw new HttpError(409, "Davetiye fiyatı yeniden hesaplanamadı.");
         const now = new Date().toISOString();
         const cartItem: PhysicalInvitationCartItem = {
           id: randomUUID(),
@@ -1340,6 +1356,7 @@ export async function handle(
             name: catalogItem.name,
             image: catalogItem.image,
             price_mode: "quote_only",
+            ...(estimate ? { estimate } : {}),
           },
           personalization: {
             invitation_print: input.invitation_print,
@@ -1414,7 +1431,7 @@ export async function handle(
         .parse(body);
       if (!qrWeddingPackage(input.package_code))
         throw new HttpError(400, "Paket bulunamadı.");
-      const catalogItem = catalogs["qr-wedding-paketleri"].items.find(
+      const catalogItem = publicCatalogs["qr-wedding-paketleri"].items.find(
         (item) => item.collection === input.collection_id,
       );
       if (!catalogItem || input.product_slug !== catalogItem.collection)
@@ -10976,8 +10993,8 @@ export async function handle(
           const input = z
             .object({
               theme_id: z
-                .enum(["botanical", "bluebell-timeless", "altin-damask"])
-                .default("botanical"),
+                .string().max(120).refine(isInvitationThemeKey)
+                .default(event.digital_invitation?.content?.theme_id ?? "botanical"),
               bride_name: z.string().trim().min(1).max(80).optional(),
               groom_name: z.string().trim().min(1).max(80).optional(),
               event_type: z.string().trim().min(2).max(80).optional(),
@@ -10985,6 +11002,15 @@ export async function handle(
               event_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
               venue: z.string().trim().max(200),
               venue_address: z.string().trim().max(500).optional(),
+              venue_image: z.string().trim().max(1000).optional(),
+              invitation_copy: z.object({
+                countdown_title: z.string().trim().max(100).optional(),
+                venue_title: z.string().trim().max(100).optional(),
+                reply_title: z.string().trim().max(100).optional(),
+                reply_message: z.string().trim().max(250).optional(),
+                reply_action: z.string().trim().max(60).optional(),
+                closing_message: z.string().trim().max(100).optional(),
+              }).strict().optional(),
               map_url: z
                 .string()
                 .trim()
@@ -11080,15 +11106,19 @@ export async function handle(
               animation_intensity: z
                 .enum(["reduced", "rich", "cinematic"])
                 .optional(),
+              cover_name_order: z.enum(["bride-first", "groom-first"]).optional(),
+              cover_name_position: z.enum(["upper", "center", "lower"]).optional(),
+              cover_font_style: z.enum(["theme", "serif", "script", "sans"]).optional(),
+              cover_name_size: z.number().int().min(28).max(72).optional(),
+              cover_name_color: z.string().regex(/^$|^#[0-9a-fA-F]{6}$/).optional(),
             })
             .strict()
             .parse(await req.json());
           if (
-            input.gallery_images &&
             !invitationGalleryBelongsToWedding(
-              input.gallery_images,
+              input.gallery_images ?? [],
               event.cover_images || [],
-            )
+            ) || (input.venue_image && !invitationGalleryBelongsToWedding([input.venue_image], event.cover_images || []))
           )
             throw new HttpError(
               403,
@@ -11132,7 +11162,7 @@ export async function handle(
             legacyPublishedContent ||
             null;
           const invitation: NonNullable<Wedding["digital_invitation"]> = {
-            template_version: 1,
+            template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
             status: publishedContent ? "published" : "draft",
             theme_id: content.theme_id,
             content,
@@ -11148,13 +11178,19 @@ export async function handle(
             published_at: event.digital_invitation?.published_at || null,
             published_by: event.digital_invitation?.published_by || null,
           };
-          await weddings.updateOne(
-            { id, ...weddingScope(user) },
+          const saved = await weddings.updateOne(
+            {
+              id,
+              ...weddingScope(user),
+              "digital_invitation.updated_at": event.digital_invitation?.updated_at ?? null,
+              "digital_invitation.published_at": event.digital_invitation?.published_at ?? null,
+            },
             { $set: { digital_invitation: invitation } },
           );
+          if (!saved.matchedCount) throw new HttpError(409, "Davetiye başka bir oturumda değiştirildi.");
           await audit(req, "digital_invitation.draft_saved", user, {
             wedding_id: id,
-            template_version: 1,
+            template_version: invitation.template_version,
           });
           return json(invitation);
         }

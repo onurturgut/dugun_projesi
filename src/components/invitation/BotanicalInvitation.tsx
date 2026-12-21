@@ -29,6 +29,9 @@ function useCountdown(date: string, time: string) {
 }
 
 export function BotanicalInvitation({ content }: { content: DigitalInvitationContent }) {
+  const firstName = content.cover_name_order === "groom-first" ? content.groom_name : content.bride_name;
+  const secondName = content.cover_name_order === "groom-first" ? content.bride_name : content.groom_name;
+  const coverFont = content.cover_font_style === "serif" ? 'Georgia, "Times New Roman", serif' : content.cover_font_style === "sans" ? 'Arial, sans-serif' : content.cover_font_style === "script" ? '"Brush Script MT", "Segoe Script", cursive' : undefined;
   const labels = invitationDateLabels(content.event_date, content.event_time);
   const countdown = useCountdown(content.event_date, content.event_time);
   const timeline = content.timeline.filter((item) =>
@@ -57,10 +60,10 @@ export function BotanicalInvitation({ content }: { content: DigitalInvitationCon
         <div className={styles.heroArt}>
           <img className={styles.floral} src={asset("floral-oval.png")} alt="" />
           <img className={styles.ribbon} src={asset("ribbon.png")} alt="" />
-          <div className={styles.heroCopy}>
+          <div className={styles.heroCopy} style={{ inset: content.cover_name_position === "upper" ? "12% 20% 29%" : content.cover_name_position === "lower" ? "30% 20% 11%" : undefined }}>
             {invitationTextPresent(content.event_type) ? <p className={styles.eyebrow}>{content.event_type} davetiyesi</p> : null}
             <h1 className={styles.names}>
-              {content.bride_name}<span className={styles.ampersand}>&amp;</span>{content.groom_name}
+              <span className={styles.coverNamePart} style={{ fontFamily: coverFont, fontSize: content.cover_name_size ? `${content.cover_name_size}px` : undefined, color: content.cover_name_color || undefined }}>{firstName}</span><span className={styles.ampersand}>&amp;</span><span className={styles.coverNamePart} style={{ fontFamily: coverFont, fontSize: content.cover_name_size ? `${content.cover_name_size}px` : undefined, color: content.cover_name_color || undefined }}>{secondName}</span>
             </h1>
             <div className={styles.rule} />
             {invitationTextPresent(content.message) ? <p className={styles.message}>{content.message}</p> : null}

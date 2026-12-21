@@ -9,8 +9,18 @@ export type InvitationMenuGroup = {
   items: string[];
 };
 
+export const invitationCopyDefaults = {
+  countdown_title: "Büyük güne doğru",
+  venue_title: "Buluştuğumuz yer",
+  reply_title: "Birlikte kutlayalım",
+  reply_message: "Katılım durumunuzu bildirmenizi rica ederiz.",
+  reply_action: "Yanıtı gönder",
+  closing_message: "Sevgiyle bekliyoruz",
+};
+export type InvitationCopy = Partial<Record<keyof typeof invitationCopyDefaults, string>>;
+
 export type DigitalInvitationContent = {
-  theme_id: "botanical" | "bluebell-timeless" | "altin-damask";
+  theme_id: string;
   bride_name: string;
   groom_name: string;
   event_type: string;
@@ -19,6 +29,8 @@ export type DigitalInvitationContent = {
   message: string;
   venue: string;
   venue_address: string;
+  venue_image?: string;
+  invitation_copy?: InvitationCopy;
   map_url: string;
   bride_family: string;
   groom_family: string;
@@ -45,6 +57,11 @@ export type DigitalInvitationContent = {
   loading_style: "theme" | "minimal" | "none";
   loading_message: string;
   animation_intensity: "reduced" | "rich" | "cinematic";
+  cover_name_order?: "bride-first" | "groom-first";
+  cover_name_position?: "upper" | "center" | "lower";
+  cover_font_style?: "theme" | "serif" | "script" | "sans";
+  cover_name_size?: number;
+  cover_name_color?: string;
 };
 
 export const defaultDigitalInvitationContent: DigitalInvitationContent = {
@@ -94,6 +111,11 @@ export const defaultDigitalInvitationContent: DigitalInvitationContent = {
   loading_style: "theme",
   loading_message: "Davetiyemiz hazırlanıyor",
   animation_intensity: "rich",
+  cover_name_order: "bride-first",
+  cover_name_position: "center",
+  cover_font_style: "theme",
+  cover_name_size: 48,
+  cover_name_color: "",
 };
 
 export const digitalInvitationThemes = [

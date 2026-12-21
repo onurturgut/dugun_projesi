@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type FormEvent,
@@ -45,6 +46,14 @@ import {
   type CatalogItem,
   type ProductCategory,
 } from "@/lib/product-collections";
+import {
+  physicalPurchaseOptions,
+  physicalQuoteEstimate,
+  type PhysicalPurchaseProduct,
+} from "@/lib/physical-catalog";
+import { formatPhysicalCents } from "@/lib/physical-invitation-pricing";
+import { DigitalInvitationEditor } from "@/app/admin/[id]/invitation/DigitalInvitationEditor";
+import { resolveInvitationTheme } from "@/components/invitation/engine/themes";
 import { InvitationRenderer } from "@/components/invitation/InvitationRenderer";
 import { defaultDigitalInvitationContent } from "@/lib/digital-invitation";
 import styles from "./product-detail.module.css";
@@ -214,10 +223,18 @@ type PhysicalInvitationOptions = {
 export function ProductDetail({
   category,
   item,
+  physicalProduct,
 }: {
   category: ProductCategory;
   item: CatalogItem;
+  physicalProduct?: PhysicalPurchaseProduct;
 }) {
+  const galleryDialog = useRef<HTMLDialogElement>(null);
+  const touchStart = useRef<number | null>(null);
+  const purchase = physicalPurchaseOptions(physicalProduct);
+  const unitPriceCents = physicalProduct
+    ? physicalProduct.salePriceCents
+    : (item.unitPriceCents ?? PHYSICAL_INVITATION_UNIT_PRICE_CENTS);
   const [favorite, setFavorite] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const digitalMemoryGallery = [
@@ -232,7 +249,12 @@ export function ProductDetail({
     category === "qr-wedding-paketleri"
       ? digitalMemoryGallery
       : category === "fiziksel-davetiyeler"
-        ? [physicalInvitationImage]
+        ? [
+            ...new Set([
+              physicalInvitationImage,
+              ...(physicalProduct ? item.gallery : []),
+            ]),
+          ]
         : item.gallery.slice(0, 7);
   const defaultSelectedImage =
     category === "qr-wedding-paketleri"
@@ -247,24 +269,39 @@ export function ProductDetail({
   const [physicalOptions, setPhysicalOptions] =
     useState<PhysicalInvitationOptions>({
       invitationPrint: "",
-      envelopePrint: "İsim baskısız zarf",
-      quantity: "50",
+      envelopePrint: purchase.envelopes[0] ?? "",
+      quantity: String(purchase.quantities[0]),
     });
   const selectedMemoryPackage = qrWeddingPackages.find(
     (pkg) => pkg.code === memoryPackageCode,
   )!;
-  const physicalInvitationTotal =
-    (Number(physicalOptions.quantity) || 0) *
-    PHYSICAL_INVITATION_UNIT_PRICE_CENTS;
+  const physicalInvitationTotal = physicalProduct
+    ? (physicalQuoteEstimate(physicalProduct, {
+        invitation_quantity: Number(physicalOptions.quantity),
+        invitation_print: physicalOptions.invitationPrint,
+        envelope_print: physicalOptions.envelopePrint,
+      })?.totalCents ?? null)
+    : Number(physicalOptions.quantity) * (unitPriceCents ?? 0);
+  const formatPhysicalPrice = physicalProduct
+    ? formatPhysicalCents
+    : (cents: number) => memoryMoney.format(cents / 100);
+  const selectedPhotoIndex = galleryImages.indexOf(selectedImage);
+  function movePhoto(offset: number) {
+    const image = galleryImages[selectedPhotoIndex + offset];
+    if (image) {
+      setSelectedAspectRatio(undefined);
+      setSelectedImage(image);
+    }
+  }
   const meta = categoryMeta[category];
   const slug = productSlug(item.name);
   const categoryHref =
     category === "qr-wedding-paketleri"
       ? "/urunlerimiz"
       : `/urunlerimiz/${category}`;
-  const availableSurfaces = surfaceNav.filter(([, , key]) =>
-    Boolean(item.surfaces[key]),
-  );
+  const availableSurfaces = physicalProduct
+    ? []
+    : surfaceNav.filter(([, , key]) => Boolean(item.surfaces[key]));
   const qrFormats = useMemo(
     () =>
       [
@@ -326,26 +363,28 @@ export function ProductDetail({
           <ChevronRight />
           <strong>{item.name}</strong>
         </nav>
-        <nav
-          className={styles.surfaceNav}
-          aria-label={`${item.name} ürün seçenekleri`}
-        >
-          <div>
-            <span>KOLEKSİYON PARÇALARI</span>
-            <strong>{item.name}</strong>
-          </div>
-          <div className={styles.surfaceLinks}>
-            {availableSurfaces.map(([surfaceCategory, label]) => (
-              <Link
-                data-active={category === surfaceCategory || undefined}
-                href={`/urunlerimiz/${surfaceCategory}/${slug}`}
-                key={surfaceCategory}
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
-        </nav>
+        {availableSurfaces.length > 0 && (
+          <nav
+            className={styles.surfaceNav}
+            aria-label={`${item.name} ürün seçenekleri`}
+          >
+            <div>
+              <span>KOLEKSİYON PARÇALARI</span>
+              <strong>{item.name}</strong>
+            </div>
+            <div className={styles.surfaceLinks}>
+              {availableSurfaces.map(([surfaceCategory, label]) => (
+                <Link
+                  data-active={category === surfaceCategory || undefined}
+                  href={`/urunlerimiz/${surfaceCategory}/${slug}`}
+                  key={surfaceCategory}
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        )}
         {category === "qr-kod-tasarimlari" && (
           <section
             className={styles.qrChooser}
@@ -383,6 +422,7 @@ export function ProductDetail({
                 {galleryImages.map((image, index) => (
                   <button
                     data-active={image === selectedImage || undefined}
+                    aria-pressed={image === selectedImage}
                     key={image}
                     type="button"
                     onClick={() => {
@@ -391,7 +431,13 @@ export function ProductDetail({
                     }}
                     aria-label={`${item.name} görünüm ${index + 1}`}
                   >
-                    <Image src={image} alt="" fill sizes="72px" />
+                    <Image
+                      src={physicalProduct ? image + "&size=thumb" : image}
+                      alt=""
+                      fill
+                      sizes="72px"
+                      unoptimized={!!physicalProduct}
+                    />
                   </button>
                 ))}
               </div>
@@ -399,7 +445,24 @@ export function ProductDetail({
             <div
               className={styles.stage}
               data-zoom={category === "fiziksel-davetiyeler" || undefined}
+              data-swipe={
+                (!!physicalProduct && galleryImages.length > 1) || undefined
+              }
               style={{ aspectRatio: selectedAspectRatio || 1.2 }}
+              onTouchStart={(event) => {
+                if (physicalProduct)
+                  touchStart.current = event.touches[0].clientX;
+              }}
+              onTouchCancel={() => {
+                touchStart.current = null;
+              }}
+              onTouchEnd={(event) => {
+                if (touchStart.current === null) return;
+                const distance =
+                  event.changedTouches[0].clientX - touchStart.current;
+                touchStart.current = null;
+                if (Math.abs(distance) > 45) movePhoto(distance < 0 ? 1 : -1);
+              }}
               onMouseMove={(event) => {
                 if (category !== "fiziksel-davetiyeler") return;
                 const bounds = event.currentTarget.getBoundingClientRect();
@@ -414,7 +477,12 @@ export function ProductDetail({
               }}
             >
               <Image
-                src={selectedImage}
+                src={
+                  physicalProduct
+                    ? selectedImage + "&size=detail"
+                    : selectedImage
+                }
+                unoptimized={!!physicalProduct}
                 alt={`${item.name} ${categoryLabels[category]} önizlemesi`}
                 fill
                 priority
@@ -427,11 +495,66 @@ export function ProductDetail({
                     );
                 }}
               />
+              {physicalProduct && (
+                <button
+                  className={styles.galleryExpand}
+                  type="button"
+                  onClick={() => galleryDialog.current?.showModal()}
+                >
+                  Büyük görseli aç
+                </button>
+              )}
               {category !== "fiziksel-davetiyeler" ? (
                 <span className={styles.stageBadge}>{item.style}</span>
               ) : null}
             </div>
           </div>
+          {physicalProduct && (
+            <dialog
+              ref={galleryDialog}
+              className={styles.galleryDialog}
+              aria-label="Ürün görseli"
+            >
+              <div className={styles.galleryDialogToolbar}>
+                {galleryImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={selectedPhotoIndex <= 0}
+                      onClick={() => movePhoto(-1)}
+                    >
+                      Önceki
+                    </button>
+                    <span>
+                      {selectedPhotoIndex + 1} / {galleryImages.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={selectedPhotoIndex >= galleryImages.length - 1}
+                      onClick={() => movePhoto(1)}
+                    >
+                      Sonraki
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => galleryDialog.current?.close()}
+                >
+                  Kapat
+                </button>
+              </div>
+              <div className={styles.galleryDialogImage}>
+                <Image
+                  src={selectedImage + "&size=detail"}
+                  alt={item.name}
+                  fill
+                  unoptimized
+                  sizes="90vw"
+                />
+              </div>
+            </dialog>
+          )}
           <div className={styles.summary}>
             <div className={styles.summaryTop}>
               <span>{meta.eyebrow}</span>
@@ -468,16 +591,22 @@ export function ProductDetail({
                   <div>
                     <span>Birim fiyat</span>
                     <strong>
-                      {memoryMoney.format(
-                        PHYSICAL_INVITATION_UNIT_PRICE_CENTS / 100,
-                      )}{" "}
-                      <small>/ adet</small>
+                      {unitPriceCents === null ? (
+                        "Fiyat onayı bekliyor"
+                      ) : (
+                        <>
+                          {formatPhysicalPrice(unitPriceCents)}{" "}
+                          <small>/ adet</small>
+                        </>
+                      )}
                     </strong>
                   </div>
                   <div>
                     <span>Toplam</span>
                     <strong>
-                      {memoryMoney.format(physicalInvitationTotal / 100)}
+                      {physicalInvitationTotal === null
+                        ? "Teklif ile belirlenir"
+                        : formatPhysicalPrice(physicalInvitationTotal)}
                     </strong>
                   </div>
                 </div>
@@ -493,28 +622,29 @@ export function ProductDetail({
                     }
                   >
                     <option value="">Lütfen seçim yapınız</option>
-                    <option>Tek renk ofset baskı</option>
-                    <option>İki renk ofset baskı</option>
-                    <option>Varak yaldız baskı</option>
+                    {purchase.prints.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
                   </select>
                 </label>
-                <label>
-                  <b>Zarf isim baskısı</b>
-                  <select
-                    value={physicalOptions.envelopePrint}
-                    onChange={(event) =>
-                      setPhysicalOptions((current) => ({
-                        ...current,
-                        envelopePrint: event.target.value,
-                      }))
-                    }
-                  >
-                    <option>İsim baskısız zarf</option>
-                    <option>Tek renk ofset baskı</option>
-                    <option>Varak yaldız baskı</option>
-                    <option>Kabartma baskı</option>
-                  </select>
-                </label>
+                {purchase.envelopes.length > 0 && (
+                  <label>
+                    <b>Zarf isim baskısı</b>
+                    <select
+                      value={physicalOptions.envelopePrint}
+                      onChange={(event) =>
+                        setPhysicalOptions((current) => ({
+                          ...current,
+                          envelopePrint: event.target.value,
+                        }))
+                      }
+                    >
+                      {purchase.envelopes.map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <a className={styles.physicalFormTrigger} href="#urun-deneyimi">
                   Davetiye bilgilerini gir
                 </a>
@@ -529,10 +659,7 @@ export function ProductDetail({
                       }))
                     }
                   >
-                    {Array.from(
-                      { length: 20 },
-                      (_, index) => (index + 1) * 50,
-                    ).map((quantity) => (
+                    {purchase.quantities.map((quantity) => (
                       <option key={quantity} value={quantity}>
                         {quantity}
                       </option>
@@ -649,15 +776,23 @@ export function ProductDetail({
             onSelectImage={setSelectedImage}
             qrFormats={qrFormats}
             physicalOptions={physicalOptions}
+            physicalProduct={physicalProduct}
+            unitPriceCents={unitPriceCents}
+            estimatedTotalCents={physicalInvitationTotal}
           />
         )}
         <section className={styles.detailPanel}>
           <div className={styles.about}>
             <p className={styles.kicker}>TASARIM HAKKINDA</p>
-            <h2>Tek koleksiyon, bütünlüklü bir davet deneyimi.</h2>
+            <h2>
+              {physicalProduct
+                ? "Fiziksel davetiye tasarımı"
+                : "Tek koleksiyon, bütünlüklü bir davet deneyimi."}
+            </h2>
             <p>
-              {item.description} Tasarım; fiziksel ve dijital temas noktalarında
-              aynı renk, tipografi ve kompozisyon dilini korur.
+              {item.description}{" "}
+              {!physicalProduct &&
+                "Tasarım; fiziksel ve dijital temas noktalarında aynı renk, tipografi ve kompozisyon dilini korur."}
             </p>
             <ul>
               <li>
@@ -668,10 +803,12 @@ export function ProductDetail({
                 <Check />
                 İsim, tarih ve içerik alanları kişiselleştirilebilir
               </li>
-              <li>
-                <Check />
-                ShineQR koleksiyon parçalarıyla eşleşir
-              </li>
+              {!physicalProduct && (
+                <li>
+                  <Check />
+                  ShineQR koleksiyon parçalarıyla eşleşir
+                </li>
+              )}
             </ul>
           </div>
           <div className={styles.collectionGrid}>
@@ -792,6 +929,9 @@ function CategoryExperience({
   onSelectImage,
   qrFormats,
   physicalOptions,
+  physicalProduct,
+  unitPriceCents,
+  estimatedTotalCents,
 }: {
   category: ProductCategory;
   item: CatalogItem;
@@ -799,14 +939,26 @@ function CategoryExperience({
   onSelectImage: (image: string) => void;
   qrFormats: QrFormat[];
   physicalOptions: PhysicalInvitationOptions;
+  physicalProduct?: PhysicalPurchaseProduct;
+  unitPriceCents: number | null;
+  estimatedTotalCents: number | null;
 }) {
-  if (category === "dijital-davetiyeler")
-    return <DigitalInvitationExperience item={item} />;
+  if (category === "dijital-davetiyeler") {
+    const theme = resolveInvitationTheme(item.invitationThemeKey ?? "");
+    return theme ? (
+      <section id="urun-deneyimi" aria-label="Canlı davetiye önizlemesi">
+        <DigitalInvitationEditor demo demoTheme={theme} />
+      </section>
+    ) : <DigitalInvitationExperience item={item} />;
+  }
   if (category === "fiziksel-davetiyeler")
     return (
       <PhysicalInvitationExperience
         item={item}
         purchaseOptions={physicalOptions}
+        physicalProduct={physicalProduct}
+        unitPriceCents={unitPriceCents}
+        estimatedTotalCents={estimatedTotalCents}
       />
     );
   if (category === "qr-kod-tasarimlari")
@@ -1112,9 +1264,15 @@ function DigitalInvitationExperience({ item }: { item: CatalogItem }) {
 function PhysicalInvitationExperience({
   item,
   purchaseOptions,
+  physicalProduct,
+  unitPriceCents,
+  estimatedTotalCents,
 }: {
   item: CatalogItem;
   purchaseOptions: PhysicalInvitationOptions;
+  physicalProduct?: PhysicalPurchaseProduct;
+  unitPriceCents: number | null;
+  estimatedTotalCents: number | null;
 }) {
   const router = useRouter();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -1148,8 +1306,9 @@ function PhysicalInvitationExperience({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const invitationQuantity = Number(purchaseOptions.quantity) || 0;
-  const estimatedTotalCents =
-    invitationQuantity * PHYSICAL_INVITATION_UNIT_PRICE_CENTS;
+  const formatPhysicalPrice = physicalProduct
+    ? formatPhysicalCents
+    : (cents: number) => memoryMoney.format(cents / 100);
 
   useEffect(() => {
     const openFromHash = () => {
@@ -1175,7 +1334,7 @@ function PhysicalInvitationExperience({
         method: "POST",
         body: JSON.stringify({
           product_category: "fiziksel-davetiyeler",
-          product_slug: item.collection,
+          product_slug: physicalProduct?.slug ?? item.collection,
           collection_id: item.collection,
           invitation_print: purchaseOptions.invitationPrint,
           envelope_print: purchaseOptions.envelopePrint,
@@ -1592,16 +1751,28 @@ function PhysicalInvitationExperience({
               </p>
               {invitationQuantity > 0 ? (
                 <div className={styles.invitationEstimate}>
-                  <span>
-                    {invitationQuantity} adet ×{" "}
-                    {memoryMoney.format(
-                      PHYSICAL_INVITATION_UNIT_PRICE_CENTS / 100,
-                    )}
-                  </span>
-                  <strong>
-                    {memoryMoney.format(estimatedTotalCents / 100)}
-                  </strong>
-                  <small>KDV dahil tahmini toplam</small>
+                  {unitPriceCents === null || estimatedTotalCents === null ? (
+                    <>
+                      <span>{invitationQuantity} adet</span>
+                      <strong>Teklif ile belirlenir</strong>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {invitationQuantity} adet ×{" "}
+                        {formatPhysicalPrice(unitPriceCents)}
+                      </span>
+                      <strong>
+                        {formatPhysicalPrice(estimatedTotalCents)}
+                      </strong>
+                      <small>
+                        {!physicalProduct ||
+                        physicalProduct.saleVatIncluded === true
+                          ? "KDV dahil tahmini toplam"
+                          : "Tahmini toplam"}
+                      </small>
+                    </>
+                  )}
                 </div>
               ) : null}
             </FormStep>

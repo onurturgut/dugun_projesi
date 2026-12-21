@@ -88,7 +88,7 @@
 .screen { position: absolute; z-index: 1; left: 32.1%; top: 9.2%; width: 35.9%; height: 79.6%; border-radius: 7.6% / 3.8%; overflow: hidden; background: #fffaf8; box-shadow: 0 0 0 2px #1d1d1d; }
 .screenScroll { width: 100%; height: 100%; overflow-y: auto; scrollbar-width: none; }
 .screenScroll::-webkit-scrollbar { display: none; }
-.screenScale { width: 430px; min-height: 100%; transform-origin: top left; transform: scale(.493); }
+.screenScale { width: 430px; min-height: 0; transform-origin: top left; }
 .phoneFrame { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; object-fit: contain; }
 .fullscreenButton { position: absolute; z-index: 5; top: 16px; right: 18px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border: 1px solid #d7d2ca; background: rgba(255,255,255,.88); color: #251f1b; font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; backdrop-filter: blur(10px); }
 .fullscreenButton:focus-visible { outline: 3px solid #bf8a31; outline-offset: 3px; }
@@ -153,4 +153,108 @@
   .sharePanel > img { display: none; }
   .shareActions { display: grid; grid-template-columns: 1fr; }
   .shareActions :global(.admin-button) { width: 100%; justify-content: center; }
+}
+
+/* Full-viewport invitation editor, isolated from the surrounding admin chrome. */
+.studioShell { position: fixed; z-index: 1200; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: #f7f5f0; color: #282522; }
+.studioShell .topbar { position: relative; inset: auto; flex: 0 0 62px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0; padding: 0 20px; border: 0; border-bottom: 1px solid #e5e0d7; border-radius: 0; background: #fff; backdrop-filter: none; }
+.toolbarStart,.toolbarActions { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.toolbarActions { flex: 1; justify-content: flex-end; gap: 7px; }
+.iconButton { display: grid; width: 38px; height: 38px; flex: none; place-items: center; color: #655d54; text-decoration: none; }
+.iconButton:hover { color: #171411; background: #f5f2ed; }
+.toolbarDivider { width: 1px; height: 25px; background: #e3ded6; }
+.studioShell .titleGroup p { margin: 0 0 2px; color: #8d7857; font-size: 9px; letter-spacing: .15em; }
+.studioShell .titleGroup h1 { max-width: 260px; color: #322c26; font: 500 15px/1.2 Georgia,serif; }
+.toolButton,.saveButton,.publishButton { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent; color: #57524b; font: inherit; font-size: 11px; font-weight: 600; line-height: 1.1; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.toolButton:hover { background: #f5f2ec; color: #24211e; }
+.saveButton { border: 1px solid #d9d3c9; background: #fff; color: #514a42; }
+.saveButton:disabled { opacity: .55; cursor: default; }
+.publishButton { min-width: 84px; background: #9b7948; color: #fff; }
+.publishButton:hover:not(:disabled) { background: #795b32; }
+.publishButton:disabled { opacity: .52; cursor: not-allowed; }
+.studioShell .status { min-width: 0; font-size: 10px; white-space: nowrap; }
+.studioShell .status i { width: 7px; height: 7px; }
+.studioShell .workspace { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(330px,24vw) minmax(0,1fr); align-items: stretch; border: 0; overflow: hidden; background: #f1eee8; }
+.studioShell .panel { position: relative; top: auto; height: 100%; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); border: 0; border-right: 1px solid #e5e0d7; background: #fff; overflow: hidden; }
+.studioShell .tabs { display: flex; flex-wrap: nowrap; gap: 2px; padding: 8px 10px 0; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid #eeeae4; background: #fff; }
+.studioShell .tabs button { min-width: max-content; min-height: 43px; padding: 0 11px; border-radius: 0; color: #817a72; font-size: 11px; font-weight: 600; }
+.studioShell .tabs button[aria-selected="true"] { position: relative; background: #fff; color: #382f25; box-shadow: none; }
+.studioShell .tabs button[aria-selected="true"]::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2px; background: #aa8551; content: ""; }
+.studioShell .lockedControls { min-height: 0; height: 100%; overflow: hidden; }
+.studioShell .lockedControls .form { height: 100%; padding: 22px clamp(18px,2.1vw,34px) 40px; overflow: auto; scrollbar-color: #d4cbbd transparent; scrollbar-width: thin; }
+.studioShell .sectionHeading { margin: 0 0 22px; }
+.studioShell .sectionHeading span { color: #a18050; font-size: 9px; }
+.studioShell .sectionHeading h2 { margin: 5px 0 6px; color: #292520; font: 500 22px/1.18 Georgia,serif; }
+.studioShell .sectionHeading p { max-width: 340px; color: #847d73; font-size: 11px; }
+.studioShell .field { gap: 6px; margin-bottom: 15px; color: #47423c; font-size: 11px; font-weight: 600; }
+.studioShell .field input,.studioShell .field textarea,.studioShell .field select { min-height: 41px; padding: 9px 11px; border-color: #e8e4dd; border-radius: 4px; background: #fff; font-size: 12px; }
+.studioShell .field textarea { min-height: 90px; }
+.studioShell .field :is(input,textarea,select):focus { border-color: #ac8b5e; box-shadow: 0 0 0 2px #ac8b5e20; }
+.studioShell .grid2 { gap: 11px; }
+.coverSettings { min-width: 0; margin: 23px 0 0; padding: 14px 13px 4px; border: 1px solid #eeeae4; }
+.coverSettings legend { padding: 0 6px; color: #74644e; font: 500 13px Georgia,serif; }
+.coverSettings .field input[type="range"] { min-height: 28px; padding: 0; accent-color: #997747; }
+.colorControl { display: flex; align-items: center; gap: 10px; }
+.colorControl input { width: 42px; height: 38px; padding: 3px; }
+.colorControl button { min-height: 36px; border: 0; background: transparent; color: #81694a; font-size: 11px; cursor: pointer; }
+.studioShell .repeatCard { padding: 13px; border-radius: 5px; background: #faf9f6; }
+.studioShell .repeatCard button { border-radius: 4px; }
+.studioShell .addButton { border-radius: 4px; background: #fff; font-size: 11px; }
+.studioShell .toggle { min-height: 44px; border-color: #eeeae4; border-radius: 4px; background: #fff; font-size: 11px; }
+.studioShell .previewStage { position: relative; top: auto; height: 100%; min-height: 0; padding: 0; background: radial-gradient(ellipse at 50% 43%,#f7f4ef 0,#eeeae3 72%,#e8e4dc 100%); overflow: hidden; }
+.studioShell .previewStage:fullscreen { height: 100svh; min-height: 100svh; }
+.studioShell .phone { position: relative; left: auto; width: min(70svh,660px,58vw); max-width: none; aspect-ratio: 1; transform: none; filter: drop-shadow(0 16px 17px #30271c20); }
+.studioShell .screen { left: 31.1%; top: 9.1%; width: 38.1%; height: 81.8%; border: 0; border-radius: 10% / 5%; background: #fff; box-shadow: none; }
+.studioShell .screenScroll { width: 100%; height: 100%; border-radius: inherit; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.studioShell .screenScroll::-webkit-scrollbar { display: none; }
+.studioShell .screenScale { width: 430px; min-height: 0; transform-origin: top left; }
+.studioShell .phoneFrame { z-index: 3; }
+.studioShell .fullscreenButton { top: 18px; right: 21px; border-color: #e2ddd4; border-radius: 4px; }
+.studioShell .previewHint { right: auto; bottom: 22px; left: 50%; transform: translateX(-50%); padding: 7px 10px; border: 1px solid #e4dfd6; border-radius: 4px; background: #fbfaf7; font-size: 10px; box-shadow: none; white-space: nowrap; }
+.studioShell .mobileSwitch { display: none; }
+.helpBackdrop { position: fixed; z-index: 1300; inset: 0; display: grid; place-items: center; padding: 20px; background: #19171480; }
+.helpDialog { position: relative; width: min(440px,100%); padding: 28px; background: #fff; box-shadow: 0 24px 80px #0003; }
+.helpDialog > span { color: #9b7948; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.helpDialog h2 { margin: 9px 30px 18px 0; color: #322a22; font: 500 25px/1.1 Georgia,serif; }
+.helpDialog ol { display: grid; gap: 11px; margin: 0; padding-left: 20px; color: #625c54; font-size: 12px; line-height: 1.55; }
+.helpClose { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; background: transparent; color: #6b6259; font-size: 24px; cursor: pointer; }
+.helpDone { min-height: 42px; margin-top: 22px; padding: 0 16px; border: 0; background: #927044; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+@media (max-width: 1100px) and (min-width: 821px) {
+  .studioShell .workspace { grid-template-columns: minmax(320px,34vw) minmax(0,1fr); }
+  .studioShell .phone { width: min(66svh,570px,64vw); }
+  .studioShell .toolbarActions { gap: 3px; }
+  .studioShell .toolButton { padding-inline: 8px; }
+}
+@media (max-width: 820px) {
+  .studioShell .topbar { flex-basis: 58px; padding: 0 10px; gap: 5px; }
+  .studioShell .toolbarStart { gap: 5px; }
+  .studioShell .titleGroup p { display: none; }
+  .studioShell .titleGroup h1 { max-width: 125px; font-size: 13px; }
+  .studioShell .toolbarActions { flex: 1; justify-content: flex-end; gap: 3px; overflow-x: auto; scrollbar-width: none; }
+  .studioShell .toolButton { min-width: 36px; padding: 0 8px; }
+  .studioShell .toolButton span { display: none; }
+  .studioShell .status { display: none; }
+  .studioShell .saveButton,.studioShell .publishButton { min-height: 36px; padding-inline: 9px; font-size: 10px; }
+  .studioShell .mobileSwitch { display: grid; flex: 0 0 43px; grid-template-columns: 1fr 1fr; margin: 0; padding: 3px 16px; border: 0; border-bottom: 1px solid #e5e0d7; border-radius: 0; background: #fff; }
+  .studioShell .mobileSwitch button { min-height: 36px; border-radius: 2px; font-size: 11px; }
+  .studioShell .workspace { display: block; }
+  .studioShell .panel,.studioShell .previewStage { display: none; }
+  .studioShell .panel[data-mobile-active="true"] { display: grid; position: absolute; inset: 101px 0 0; height: auto; min-height: 0; border: 0; }
+  .studioShell .panel[data-mobile-active="true"] .lockedControls { height: 100%; overflow: hidden; }
+  .studioShell .previewStage[data-mobile-active="true"] { position: absolute; inset: 101px 0 0; display: grid; height: auto; min-height: 0; }
+  .studioShell .phone { width: min(77svh,680px,82vw); }
+  .studioShell .previewHint { bottom: 14px; }
+  .studioShell .fullscreenButton { top: 10px; right: 10px; }
+  .studioShell .upgradeNotice { position: absolute; z-index: 4; top: 58px; right: 0; left: 0; margin: 0; border-radius: 0; }
+}
+@media (max-width: 520px) {
+  .studioShell .toolbarDivider,.studioShell .titleGroup { display: none; }
+  .studioShell .toolbarActions { gap: 1px; }
+  .studioShell .toolButton { min-width: 34px; padding-inline: 6px; }
+  .studioShell .publishButton { min-width: 66px; }
+  .studioShell .tabs { padding-inline: 4px; }
+  .studioShell .tabs button { min-height: 40px; padding-inline: 10px; font-size: 10px; }
+  .studioShell .lockedControls .form { padding: 19px 16px 34px; }
+  .studioShell .grid2 { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .studioShell .field input,.studioShell .field textarea,.studioShell .field select { min-width: 0; font-size: 11px; }
 }

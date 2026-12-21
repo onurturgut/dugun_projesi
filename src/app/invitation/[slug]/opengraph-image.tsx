@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { resolveInvitationTheme } from "@/components/invitation/engine/themes";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import { digitalInvitationAccessEnabled } from "@/lib/digital-invitation";
@@ -40,15 +41,16 @@ export default async function OpenGraphImage({
       wedding.digital_invitation?.content
     : null;
   const theme = content?.theme_id || wedding?.digital_invitation?.theme_id;
-  const asset =
+  const manifest = content && resolveInvitationTheme(content.theme_id);
+  const asset = manifest ? manifest.design?.shareImage?.slice(1) :
     theme === "bluebell-timeless"
       ? "digital-invitation/bluebell/bluebell-watercolor.png"
       : "digital-invitation/botanical/gallery-1.jpg";
-  const image = await readFile(path.join(process.cwd(), "public", asset));
-  const mime = asset.endsWith(".png") ? "image/png" : "image/jpeg";
-  const background = `data:${mime};base64,${image.toString("base64")}`;
-  const bride = published ? wedding?.bride_name || "Gelin" : "Dijital";
-  const groom = published ? wedding?.groom_name || "Damat" : "Davetiye";
+  const image = asset && await readFile(path.join(process.cwd(), "public", asset));
+  const mime = asset?.endsWith(".png") ? "image/png" : asset?.endsWith(".webp") ? "image/webp" : "image/jpeg";
+  const background = image && `data:${mime};base64,${image.toString("base64")}`;
+  const bride = published ? content?.bride_name || wedding?.bride_name || "Gelin" : "Dijital";
+  const groom = published ? content?.groom_name || wedding?.groom_name || "Damat" : "Davetiye";
   const loadingMessage =
     content?.loading_message || "Davetiyemiz hazırlanıyor";
 
@@ -62,10 +64,10 @@ export default async function OpenGraphImage({
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
-        background: theme === "bluebell-timeless" ? "#f5f1e7" : "#f8e9e8",
+        background: manifest ? manifest.paper : theme === "bluebell-timeless" ? "#f5f1e7" : "#f8e9e8",
       }}
     >
-      <img
+      {background && <img
         src={background}
         alt=""
         style={{
@@ -76,7 +78,7 @@ export default async function OpenGraphImage({
           objectFit: "cover",
           opacity: theme === "bluebell-timeless" ? 0.72 : 0.58,
         }}
-      />
+      />}
       <div
         style={{
           position: "absolute",
@@ -99,7 +101,7 @@ export default async function OpenGraphImage({
           borderRadius: 72,
           background: "rgba(250,248,243,.86)",
           boxShadow: "0 28px 90px rgba(38,63,99,.18)",
-          color: "#263f63",
+          color: manifest ? manifest.ink : "#263f63",
           textAlign: "center",
         }}
       >

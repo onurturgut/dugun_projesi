@@ -24,6 +24,8 @@ Bir fiziksel davetiye referansından ShineQR QR kartı, karşılama tabelası, m
 
 ## Dijital davetiye standardı
 
+Her yeni dijital davetiye veya görsel revizyon çalışmasına başlamadan önce `prompts/digital-invitation/production-v1.md` dosyasının tamamını oku ve üretim promptu olarak uygula. Fiziksel referansı ve SKU'yu bu prompta girdi olarak ver. Görsel panoları kullanıcıya sun ve görsel onay gelene kadar tema uygulamasına geçme. Yerel üretim akışı ve promptu ürün girdileriyle alma komutu `DIGITAL_INVITATION_WORKFLOW.md` içinde tanımlıdır.
+
 Yeni bir dijital davetiye teması, canlı kişiselleştirme formu veya yayınlanan davetiye görünümü oluşturulacağı ya da değiştirileceği zaman çalışmaya başlamadan önce kökteki `dijital_davetiye_standardı.md` dosyasının tamamını oku ve uygula. Fiziksel bir davetiye referans alınıyorsa iki standart birlikte uygulanır. Kullanıcının açık güncel talebi bu standarttan farklıysa kullanıcı talebi önceliklidir ve sapma teslim raporunda belirtilir.
 
 Agents must not deploy, merge, access production secrets, mutate production data, make payments, submit legal or tax filings, or delete the previous approved version. Those actions require explicit human authorization. Approval of a report is not authorization for deployment or deletion.

@@ -35,7 +35,7 @@ export async function generateMetadata({
       wedding.digital_invitation?.content
     : null;
   const couple = wedding
-    ? `${wedding.bride_name || ""} & ${wedding.groom_name || ""}`.trim()
+    ? `${content?.bride_name || wedding.bride_name || ""} & ${content?.groom_name || wedding.groom_name || ""}`.trim()
     : "Dijital Davetiye";
   const title = published ? `${couple} · Dijital Davetiye` : "Dijital Davetiye";
   const description =

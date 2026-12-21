@@ -177,6 +177,7 @@ select {
   }
 
   .site-theme-root {
+    isolation: isolate;
     min-height: 100dvh;
     color: var(--brand-ink);
     background-color: var(--brand-canvas);
@@ -190,8 +191,7 @@ select {
       [data-invitation-theme]
     ) {
     background-color: transparent !important;
-    background-image: var(--gradient-page) !important;
-    background-attachment: fixed !important;
+    background-image: none !important;
   }
 
   .site-theme-root :where(button, input, select, textarea) {
@@ -206,6 +206,40 @@ select {
     )
     :where(h1, h2, h3) {
     font-family: inherit;
+  }
+}
+
+.site-theme-root::before,
+.site-theme-root::after {
+  position: fixed;
+  z-index: -1;
+  inset-block: 0;
+  width: min(36%, 576px);
+  background-image: url("/marketing/catalog-floral-frame.webp");
+  background-size: 278% auto;
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: .5;
+  pointer-events: none;
+  content: "";
+}
+
+.site-theme-root::before {
+  left: 0;
+  background-position: left top;
+  mask-image: linear-gradient(to right, #000 82%, transparent);
+}
+
+.site-theme-root::after {
+  right: 0;
+  background-position: right top;
+  mask-image: linear-gradient(to left, #000 82%, transparent);
+}
+
+@media (max-width: 760px) {
+  .site-theme-root::before,
+  .site-theme-root::after {
+    opacity: .32;
   }
 }
 

@@ -12,6 +12,11 @@ export const DIGITAL_INVITATION_PRICE_CENTS = 250_000;
 export const PHYSICAL_INVITATION_UNIT_PRICE_CENTS = 1_008;
 
 export type CatalogItem = {
+  productCode?: string;
+  invitationThemeKey?: string;
+  conceptQr?: boolean;
+  loadingPreview?: { video: string; poster: string; width: number; height: number };
+  unitPriceCents?: number;
   name: string;
   collection: string;
   image: string;
@@ -42,6 +47,8 @@ type CollectionDefinition = {
   qr?: string | null;
   physical?: string;
   presentation?: string;
+  productCode?: string;
+  unitPriceCents?: number;
 };
 
 const asset = (id: string, file: string) => `/design-concepts/${id}/${file}`;
@@ -274,6 +281,8 @@ function filesFor(collection: CollectionDefinition) {
         ? "existing-welcome-sign-50x70-reference.webp"
         : "welcome-board-50x70-concept.png";
   return {
+    productCode: collection.productCode,
+    unitPriceCents: collection.unitPriceCents,
     wedding: asset(collection.id, wedding),
     invitation: asset(collection.id, "digital-invitation-screen-concept.png"),
     loading: asset(collection.id, "loading-screen-concept.png"),
@@ -347,6 +356,8 @@ function itemFor(
     .filter((value, index, all) => all.indexOf(value) === index);
   return {
     name: collection.name,
+    productCode: collection.productCode,
+    unitPriceCents: collection.unitPriceCents,
     collection: collection.id,
     image,
     gallery,
@@ -437,6 +448,137 @@ export const catalogs: Record<
     items: packageItems,
   },
 };
+
+/**
+ * Mevcut ürünler silinmeden arşivde tutulur. Yönetim, veri taşıma ve ileride
+ * yeniden yayınlama işlemleri için `catalogs` kullanılmaya devam eder.
+ * Ziyaretçiye açık mağaza yüzeyleri yalnızca `publicCatalogs` okumalıdır.
+ */
+export const archivedCatalogs = catalogs;
+
+const fildisiMuhurImage = "/digital-invitation/eko-40301-v2/product-phone.png";
+
+export const fildisiMuhurProduct: CatalogItem = {
+  name: "Fildişi Mühür",
+  collection: "eko-40301-v2",
+  invitationThemeKey: "eko-40301-v2",
+  image: fildisiMuhurImage,
+  gallery: [fildisiMuhurImage],
+  style: "Minimal",
+  description: "Sedefli kâğıt, altın botanik detaylar ve tarih mühürlü zarf açılışı.",
+  tags: ["Canlı önizleme", "Mobil uyumlu"],
+  accent: "#84622f",
+  surfaces: { invitation: fildisiMuhurImage, wedding: "", loading: "", presentation: "" },
+};
+
+const gumusZambakImage = "/digital-invitation/eko-40302-v2/product-phone-cover.png";
+
+const gumusZambakProduct: CatalogItem = {
+  name: "Gümüş Zambak",
+  collection: "eko-40302-v2",
+  invitationThemeKey: "eko-40302-v2",
+  image: gumusZambakImage,
+  gallery: [gumusZambakImage],
+  style: "Botanik",
+  description: "Mürdüm cep zarfı, gümüş zambak gravürü ve zarftan yükselen sedefli kart.",
+  tags: ["Canlı önizleme", "Mobil uyumlu"],
+  accent: "#5a4354",
+  surfaces: { invitation: gumusZambakImage, wedding: "", loading: "", presentation: "" },
+};
+
+const eucalyptusImage = "/digital-invitation/eko-40303-v2/product-phone-cover.png";
+const eucalyptusProduct: CatalogItem = {
+  name: "Okaliptüs",
+  collection: "eko-40303-v2",
+  invitationThemeKey: "eko-40303-v2",
+  image: eucalyptusImage,
+  gallery: [eucalyptusImage],
+  style: "Botanik",
+  description: "Kırık beyaz zemin, suluboya okaliptüs dalı ve zarif serif tipografisi.",
+  tags: ["Canlı önizleme", "Mobil uyumlu"],
+  accent: "#52624c",
+  surfaces: { invitation: eucalyptusImage, wedding: "", loading: "", presentation: "" },
+};
+
+export const digitalInvitationProducts = [fildisiMuhurProduct, gumusZambakProduct, eucalyptusProduct];
+
+function digitalMemoryConcept(
+  invitation: CatalogItem,
+  collection: string,
+  description: string,
+  loadingPreview?: CatalogItem["loadingPreview"],
+): CatalogItem {
+  const directory = `/design-concepts/${collection}`;
+  const surfaces = {
+    presentation: `${directory}/collection-presentation-concept.png`,
+    invitation: `${directory}/digital-invitation-screen-concept.png`,
+    wedding: `${directory}/wedding-upload-screen-concept.png`,
+    loading: `${directory}/loading-screen-concept.png`,
+    qrHorizontal: `${directory}/qr-horizontal-9x16-concept.png`,
+    qrVertical: `${directory}/qr-vertical-10x16-concept.png`,
+    welcome: `${directory}/welcome-board-50x70-concept.png`,
+  };
+
+  return {
+    name: invitation.name,
+    collection,
+    conceptQr: true,
+    loadingPreview,
+    image: surfaces.presentation,
+    gallery: Object.values(surfaces),
+    style: invitation.style,
+    accent: invitation.accent,
+    description,
+    tags: ["QR kartları", "Wedding Page", "Loading Page"],
+    surfaces,
+  };
+}
+
+const publicItems: Partial<Record<ProductCategory, CatalogItem[]>> = {
+  "dijital-davetiyeler": digitalInvitationProducts,
+  "qr-wedding-paketleri": [
+    digitalMemoryConcept(
+      gumusZambakProduct,
+      "gumus-zambak-sunum-v2",
+      "Mürdüm, sedef ve gümüş zambak motifleriyle tasarlanan QR kartları, karşılama tabelası ve misafir ekranları.",
+      {
+        video: "/design-concepts/gumus-zambak-sunum-v2/loading-opening.mp4",
+        poster: "/design-concepts/gumus-zambak-sunum-v2/loading-screen-concept.png",
+        width: 1024,
+        height: 1536,
+      },
+    ),
+    digitalMemoryConcept(
+      fildisiMuhurProduct,
+      "fildisi-muhur-sunum-v1",
+      "Fildişi kâğıt ve altın tomurcuklu monogramla tasarlanan QR kartları, karşılama tabelası ve misafir ekranları.",
+      {
+        video: "/design-concepts/fildisi-muhur-sunum-v1/loading-opening-v2.mp4",
+        poster: "/design-concepts/fildisi-muhur-sunum-v1/loading-screen-concept.png",
+        width: 1254,
+        height: 1254,
+      },
+    ),
+    digitalMemoryConcept(
+      eucalyptusProduct,
+      "okaliptus-sunum-v1",
+      "Kırık beyaz kâğıt ve tek suluboya okaliptüs dalıyla tasarlanan QR kartları, karşılama tabelası ve misafir ekranları.",
+      {
+        video: "/design-concepts/okaliptus-sunum-v1/loading-opening.mp4",
+        poster: "/design-concepts/okaliptus-sunum-v1/loading-screen-concept.png",
+        width: 768,
+        height: 1152,
+      },
+    ),
+  ],
+};
+
+export const publicCatalogs: typeof catalogs = Object.fromEntries(
+  Object.entries(catalogs).map(([category, catalog]) => [
+    category,
+    { ...catalog, items: publicItems[category as ProductCategory] ?? [] },
+  ]),
+) as unknown as typeof catalogs;
 
 export function productSlug(name: string) {
   return name

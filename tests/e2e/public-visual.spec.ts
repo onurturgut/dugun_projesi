@@ -4,7 +4,6 @@ import { expect, test } from "@playwright/test";
 const pages = [
   { name: "home", path: "/" },
   { name: "business-directory", path: "/isletmeler" },
-  { name: "digital-invitations", path: "/dijital-davetiyeler" },
   { name: "photographer-package", path: "/fotografci-paketi" },
   { name: "business-onboarding", path: "/isletmeler-icin" },
 ] as const;

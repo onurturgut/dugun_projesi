@@ -2,7 +2,6 @@
   --gold: #9b742d;
   --gold-light: #caa45b;
   --ink: #2f2018;
-  min-height: 100%;
   overflow-x: clip;
   color: var(--ink);
   background: #f7f0e5;

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, CalendarDays, Camera, Layers3, Leaf, MapPin, Search, Sparkles } from "lucide-react";
+import { ArrowRight, BadgeCheck, Building2, CalendarDays, Camera, Layers3, Leaf, Search, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -58,8 +58,35 @@ export function BusinessDirectory() {
     <section className={styles.discoveryBenefits} aria-label="Keşif avantajları">{benefits.map(({ Icon, title, copy }) => <div key={title}><Icon /><span><strong>{title}</strong><small>{copy}</small></span></div>)}</section>
     <section className={styles.discoveryCategories}><header><p>KATEGORİLERE GÖRE KEŞFET</p><h2>Hayalinizdeki Güne Uygun Hizmetleri Bulun</h2></header><div>{categories.map(({ type: categoryType, title, Icon }) => <button key={categoryType} type="button" aria-pressed={type === categoryType} onClick={() => selectCategory(categoryType)}><span className={styles.categoryIcon}><Icon aria-hidden="true" /></span><strong>{title}</strong></button>)}</div></section>
     <section className={styles.discoveryDirectory} aria-labelledby="business-heading"><header><p>YAYINLANAN İŞLETMELER</p><h2 id="business-heading">Dijital Mağazalar</h2><span>Hizmetlerini ve iletişim bilgilerini yayınlamış ShineQR işletmelerini inceleyin.</span></header>
-      {businesses.isLoading && !visible.length ? <div className={styles.state}>İşletmeler yükleniyor…</div> : businesses.error && !visible.length ? <div className={styles.state} role="alert">İşletmeler şu anda yüklenemedi. Lütfen daha sonra yeniden deneyin.</div> : visible.length ? <div className={styles.discoveryGrid}>{visible.map((business) => <article className={styles.discoveryCard} key={business.id}><div className={styles.discoveryMedia}><Image src={imageFor(business)} alt={`${business.name} hizmet alanı`} fill sizes="(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 33vw" /></div>
-        <div className={styles.discoveryCardBody}><div className={styles.discoveryTitle}><div><h3>{business.name}</h3><small>{business.business_types.map((item) => BUSINESS_TYPE_LABELS[item]).join(" · ")}</small></div></div><p className={styles.discoveryLocation}><MapPin />{business.service_cities.length ? business.service_cities.join(", ") : "Hizmet bölgesi belirtilmedi"}</p><p>{business.short_description || "İşletmenin yayınladığı hizmetleri ve dijital mağazasını inceleyin."}</p><Link href={`/isletmeler/${business.slug}`}>Dijital mağazayı incele <ArrowRight /></Link></div></article>)}</div> : <div className={styles.state}>Bu arama ve kategoriyle eşleşen yayınlanmış bir işletme bulunamadı. <button type="button" onClick={() => { setSearch(""); setType("all"); }}>Tüm işletmeleri göster</button></div>}
+      {businesses.isLoading && !visible.length ? <div className={styles.state}>İşletmeler yükleniyor…</div> : businesses.error && !visible.length ? <div className={styles.state} role="alert">İşletmeler şu anda yüklenemedi. Lütfen daha sonra yeniden deneyin.</div> : visible.length ? <div className={styles.discoveryGrid}>
+        {visible.map((business) => (
+          <article className={styles.discoveryCard} key={business.id}>
+            <div className={styles.discoveryMedia}>
+              <Image
+                src={imageFor(business)}
+                alt=""
+                fill
+                sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 900px) 47vw, (max-width: 1540px) 18vw, 275px"
+              />
+            </div>
+            <div className={styles.discoveryCardBody}>
+              <p className={styles.discoveryMeta}>
+                {[
+                  ...business.business_types.map((item) => BUSINESS_TYPE_LABELS[item]),
+                  business.service_cities.join(", ") || "Hizmet bölgesi belirtilmedi",
+                ].join(" · ")}
+              </p>
+              <h3>{business.name}</h3>
+              <Link className={styles.discoveryLink} href={`/isletmeler/${business.slug}`}>
+                Dijital mağazayı incele
+                <span className={styles.discoveryArrow} aria-hidden="true">
+                  <ArrowRight />
+                </span>
+              </Link>
+            </div>
+          </article>
+        ))}
+      </div> : <div className={styles.state}>Bu arama ve kategoriyle eşleşen yayınlanmış bir işletme bulunamadı. <button type="button" onClick={() => { setSearch(""); setType("all"); }}>Tüm işletmeleri göster</button></div>}
     </section>
   </>;
 }

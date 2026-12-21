@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { InvitationRenderer } from "@/components/invitation/InvitationRenderer";
 import {
   defaultDigitalInvitationContent,
-  digitalInvitationThemes,
 } from "@/lib/digital-invitation";
+
+import { invitationThemeCatalog as digitalInvitationThemes } from "@/components/invitation/engine/themes";
 
 type ThemeId = (typeof digitalInvitationThemes)[number]["id"];
 

@@ -2271,3 +2271,39 @@
     margin-bottom: 40px;
   }
 }
+
+.stage[data-swipe] { touch-action: pan-y; }
+.galleryExpand {
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: white;
+  color: #1d2529;
+  font-size: 12px;
+  font-weight: 700;
+}
+.galleryDialog {
+  width: min(94vw, 1120px);
+  margin: auto;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  padding: 12px;
+}
+.galleryDialog::backdrop { background: rgb(29 37 41 / 75%); }
+.galleryDialogToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 0 0 12px;
+  font-size: 13px;
+}
+.galleryDialogToolbar button { padding: 8px; }
+.galleryDialogToolbar button:disabled { opacity: .4; }
+.galleryDialogImage { position: relative; height: min(74vh, 760px); }
+.galleryDialogImage img { object-fit: contain; }

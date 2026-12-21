@@ -29,6 +29,9 @@ function SectionHeading({ kicker, title }: { kicker: string; title: string }) {
 }
 
 export function AltinDamaskInvitation({ content }: { content: DigitalInvitationContent }) {
+  const firstName = content.cover_name_order === "groom-first" ? content.groom_name : content.bride_name;
+  const secondName = content.cover_name_order === "groom-first" ? content.bride_name : content.groom_name;
+  const coverFont = content.cover_font_style === "serif" ? 'Georgia, "Times New Roman", serif' : content.cover_font_style === "sans" ? 'Arial, sans-serif' : content.cover_font_style === "script" ? '"Brush Script MT", "Segoe Script", cursive' : undefined;
   const labels = invitationDateLabels(content.event_date, content.event_time);
   const ceremonyLabels = invitationTextPresent(content.ceremony_date) ? invitationDateLabels(content.ceremony_date, content.ceremony_time) : null;
   const countdown = useCountdown(content.event_date, content.event_time);
@@ -46,9 +49,9 @@ export function AltinDamaskInvitation({ content }: { content: DigitalInvitationC
     <section className={styles.hero}>
       <img className={styles.background} src="/digital-invitation/altin-damask/invitation-background.png" alt="" />
       <div className={styles.brand}><strong>SHINEQR</strong><span>Dijital Davetiye</span></div>
-      <div className={styles.heroCopy}>
+      <div className={styles.heroCopy} style={{ inset: content.cover_name_position === "upper" ? "17% 7% 16%" : content.cover_name_position === "lower" ? "38% 7% 5.5%" : undefined }}>
         <span className={styles.monogram}>{initials(content)}</span>
-        <h1><b>{content.bride_name}</b><span>&amp;</span><b>{content.groom_name}</b></h1>
+        <h1 style={{ fontFamily: coverFont, fontSize: content.cover_name_size ? `${content.cover_name_size}px` : undefined, color: content.cover_name_color || undefined }}><b>{firstName}</b><span>&amp;</span><b>{secondName}</b></h1>
         {invitationTextPresent(content.message) ? <p className={styles.message}>{content.message}</p> : null}
         <div className={styles.facts}>
           {invitationTextPresent(content.event_date) ? <p><CalendarDays aria-hidden="true" /><strong>{labels.dateLabel}</strong></p> : null}

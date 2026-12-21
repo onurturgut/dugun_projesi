@@ -250,6 +250,51 @@ try {
   }
   assert.ok(ready, "Test server did not start");
   console.log(`Test server ready: ${base}`);
+
+  await db.collection("users").insertOne({
+    id: randomUUID(),
+    email: "memory-cart@example.com",
+    salt,
+    passwordHash: scryptSync(initial, salt, 64).toString("hex"),
+    role: "customer",
+    partner_id: null,
+    display_name: "Dijital Anı Sepet Testi",
+    disabled: false,
+    must_change_password: false,
+  });
+  const cartCustomer = await login("memory-cart@example.com");
+  const personalization = {
+    package_code: "celebration",
+    qr_orientation: "horizontal",
+    event_type: "düğün",
+    bride_name: "Deniz",
+    groom_name: "Eren",
+    event_date: "2030-06-15",
+  };
+  const memoryCollections = ["gumus-zambak-sunum-v2", "fildisi-muhur-sunum-v1"];
+  const cartPayload = (collectionId) => ({
+    ...personalization,
+    product_slug: collectionId,
+    collection_id: collectionId,
+  });
+  await call("/cart", "POST", cartPayload(memoryCollections[0]), undefined, 401);
+  await call("/cart", "POST", cartPayload("altin-damask-v1"), cartCustomer, 404);
+  await call("/cart", "POST", {
+    ...cartPayload(memoryCollections[0]),
+    product_slug: memoryCollections[1],
+  }, cartCustomer, 404);
+  for (const collectionId of memoryCollections) {
+    const { data } = await call("/cart", "POST", cartPayload(collectionId), cartCustomer, 201);
+    assert.equal(data.collection_id, collectionId);
+    assert.equal(data.package_snapshot.code, personalization.package_code);
+    assert.equal(data.personalization.bride_name, personalization.bride_name);
+    assert.equal(data.personalization.event_date, personalization.event_date);
+  }
+  const { data: cartItems } = await call("/cart", "GET", undefined, cartCustomer);
+  assert.deepEqual(cartItems.map((item) => item.collection_id).sort(), memoryCollections.toSorted());
+  console.log("PASS: published Digital Memory collections can be personalized and added to the customer cart.");
+  if (process.argv.includes("--digital-memory-cart-only")) break integration;
+
   // Allow the browser verification to inspect the running server as well.
   await new Promise((r) => setTimeout(r, 15000));
   const platform = await login("platform-test");
@@ -722,6 +767,7 @@ try {
       `/admin/weddings/${premiumInvitationEvent.id}/digital-invitation`,
       "PUT",
       {
+        theme_id: "kraft-muhur-v1",
         event_date: today,
         event_time: "19:30",
         venue: "Test Davet Alanı",
@@ -779,6 +825,7 @@ try {
       `/admin/weddings/${premiumInvitationEvent.id}/digital-invitation`,
       "PUT",
       {
+        theme_id: "kraft-muhur-v2",
         event_date: today,
         event_time: "19:30",
         venue: "Test Davet Alanı",
@@ -788,6 +835,10 @@ try {
       platform,
     )
   ).data;
+  assert.equal(changedDraft.template_version, 2);
+  const pinned = (await call(`/weddings/slug/${premiumInvitationEvent.slug}`, "GET")).data.digital_invitation;
+  assert.equal(pinned.content.theme_id, "kraft-muhur-v1");
+  assert.equal(pinned.template_version, 1);
   assert.equal(changedDraft.status, "published");
   assert.equal(changedDraft.has_unpublished_changes, true);
   assert.equal(
@@ -795,6 +846,23 @@ try {
     "Davetlisiniz.",
     "Taslak değişikliği yeniden yayınlanmadan canlı davetiyeyi değiştirmemeli",
   );
+  if (process.argv.includes("--digital-invitation-only")) {
+    const url = `${base}/invitation/${premiumInvitationEvent.slug}`;
+    const { chromium } = await import("@playwright/test");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await page.goto(url);
+      const theme = page.locator('[data-theme="kraft-muhur-v1"]');
+      await theme.waitFor({ state: "visible" });
+      assert.equal(await theme.getAttribute("data-art-direction"), null);
+      const openGraph = await page.request.get(`${url}/opengraph-image`);
+      assert.equal(openGraph.status(), 200);
+      assert.match(openGraph.headers()["content-type"], /^image\/png/);
+    } finally {
+      await browser.close();
+    }
+  }
   await db
     .collection("weddings")
     .updateOne(
@@ -826,6 +894,10 @@ try {
       (await call(`/weddings/slug/${premiumInvitationEvent.slug}`, "GET")).data,
     false,
   );
+  if (process.argv.includes("--digital-invitation-only")) {
+    console.log("PASS: versioned invitation draft, local publication and pinned public snapshot");
+    break integration;
+  }
   const automaticSaleDraft = await db
     .collection("sales")
     .findOne({ wedding_id: eventA.id });

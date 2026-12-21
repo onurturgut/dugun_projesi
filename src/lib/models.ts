@@ -1,3 +1,4 @@
+import type { PhysicalQuoteEstimate } from "./physical-catalog";
 import type { WeddingDesign } from "./design";
 import type { QrProductId } from "./qr-products";
 import type { DigitalInvitationContent } from "./digital-invitation";
@@ -420,6 +421,7 @@ export interface PhysicalInvitationCartItem {
     name: string;
     image: string;
     price_mode: "quote_only";
+    estimate?: PhysicalQuoteEstimate;
   };
   personalization: {
     invitation_print: string;
@@ -962,9 +964,9 @@ export interface Wedding {
     notes: string;
   };
   digital_invitation?: {
-    template_version: 1;
+    template_version: number;
     status: "draft" | "published";
-    theme_id?: "botanical" | "bluebell-timeless" | "altin-damask";
+    theme_id?: DigitalInvitationContent["theme_id"];
     content?: DigitalInvitationContent;
     published_content?: DigitalInvitationContent | null;
     has_unpublished_changes?: boolean;

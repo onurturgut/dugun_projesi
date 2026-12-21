@@ -4,7 +4,10 @@ import {
   DigitalMemoryLandingPage,
   type DigitalMemoryLandingSlug,
 } from "@/components/marketing/DigitalMemoryLandingPage";
-import { catalogs, productSlug } from "@/lib/product-collections";
+import {
+  publicCatalogs as catalogs,
+  productSlug,
+} from "@/lib/product-collections";
 
 const experiences = ["loading", "wedding", "qr-kod"] as const;
 

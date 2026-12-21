@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "review/shineqr-workspace-updates": false
+    }
+  },
   "crons": [
     {
       "path": "/api/maintenance",

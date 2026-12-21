@@ -21,6 +21,9 @@ function useCountdown(date: string, time: string) {
 }
 
 export function BluebellInvitation({ content, preview = false }: { content: DigitalInvitationContent; preview?: boolean }) {
+  const firstName = content.cover_name_order === "groom-first" ? content.groom_name : content.bride_name;
+  const secondName = content.cover_name_order === "groom-first" ? content.bride_name : content.groom_name;
+  const coverFont = content.cover_font_style === "serif" ? 'Georgia, "Times New Roman", serif' : content.cover_font_style === "sans" ? 'Arial, sans-serif' : content.cover_font_style === "script" ? '"Brush Script MT", "Segoe Script", cursive' : undefined;
   const rootRef = useRef<HTMLElement>(null);
   const labels = invitationDateLabels(content.event_date, content.event_time);
   const ceremonyLabels = content.ceremony_date && content.ceremony_time
@@ -74,9 +77,9 @@ export function BluebellInvitation({ content, preview = false }: { content: Digi
 
   return <article ref={rootRef} className={styles.theme} data-preview={preview} data-motion={content.animation_intensity}>
     <section className={styles.hero}>
-      <div className={styles.heroCopy} data-reveal>
+      <div className={styles.heroCopy} data-reveal style={{ marginTop: content.cover_name_position === "upper" ? "clamp(120px,18vh,180px)" : content.cover_name_position === "lower" ? "clamp(330px,48vh,430px)" : undefined }}>
         {invitationTextPresent(content.event_type) ? <p className={styles.eyebrow}>{content.event_type} davetiyesi</p> : null}
-        <h1>{content.bride_name}<span>&amp;</span>{content.groom_name}</h1>
+        <h1 style={{ fontFamily: coverFont, fontSize: content.cover_name_size ? `${content.cover_name_size}px` : undefined, color: content.cover_name_color || undefined }}>{firstName}<span>&amp;</span>{secondName}</h1>
         {invitationTextPresent(content.message) ? <p className={styles.message}>{content.message}</p> : null}
         {(invitationTextPresent(content.event_date) || invitationTextPresent(content.event_time)) ? <div className={styles.date}>{invitationTextPresent(content.event_date) ? <><small>{labels.weekdayLabel}</small><strong>{labels.dateLabel}</strong></> : null}{invitationTextPresent(content.event_time) ? <small>Saat {labels.timeLabel}</small> : null}</div> : null}
       </div>

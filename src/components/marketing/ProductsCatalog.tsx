@@ -10,7 +10,6 @@ import {
   Clock3,
   FileCheck2,
   Grid2X2,
-  Heart,
   ImageIcon,
   Layers3,
   LockKeyhole,
@@ -26,15 +25,15 @@ import {
   Type,
   UploadCloud,
 } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
-  catalogs,
-  DIGITAL_INVITATION_PRICE_CENTS,
-  PHYSICAL_INVITATION_UNIT_PRICE_CENTS,
+  archivedCatalogs,
+  publicCatalogs as catalogs,
   productSlug,
   type ProductCategory,
 } from "@/lib/product-collections";
 import styles from "./products-catalog.module.css";
+import { ProductCard } from "./ProductCard";
 import { UnifiedHeader } from "./UnifiedHeader";
 import { api, ApiError } from "@/lib/api";
 import { qrWeddingPackages } from "@/lib/qr-wedding-packages";
@@ -191,8 +190,10 @@ const heroContent = {
 
 export function ProductsCatalog({
   category = "qr-wedding-paketleri",
+  preview,
 }: {
   category?: ProductCategory;
+  preview?: { total: number; results: ReactNode };
 }) {
   const catalog = catalogs[category];
   const styleOptions = useMemo(
@@ -210,10 +211,13 @@ export function ProductsCatalog({
     [catalog.items, selectedStyles],
   );
   const hero = heroContent[category];
-  const featured = catalog.items[0];
-  const heroPreviews = catalog.items.slice(1, 3);
+  const heroItems = preview ? archivedCatalogs[category].items : catalog.items;
+  const [featured, ...heroPreviews] = heroItems.slice(0, 3);
+  const heroHref = (name: string) =>
+    preview ? "#tasarimlar" : `/urunlerimiz/${category}/${productSlug(name)}`;
 
   useEffect(() => {
+    if (preview) return;
     api<Array<{ product_key: string }>>("/favorites")
       .then((items) => {
         setFavorites(new Set(items.map((item) => item.product_key)));
@@ -223,7 +227,7 @@ export function ProductsCatalog({
         if (!(reason instanceof ApiError && reason.status === 401))
           console.error(reason);
       });
-  }, []);
+  }, [preview]);
 
   async function toggleFavorite(product: string) {
     if (!favoritesAvailable) {
@@ -317,7 +321,7 @@ export function ProductsCatalog({
             {featured && (
               <Link
                 className={styles.featuredPreview}
-                href={`/urunlerimiz/${category}/${productSlug(featured.name)}`}
+                href={heroHref(featured.name)}
               >
                 <span className={styles.visualLabel}>{hero.visualLabel}</span>
                 <Image
@@ -337,23 +341,20 @@ export function ProductsCatalog({
               </Link>
             )}
             <div className={styles.previewStack}>
-              {heroPreviews.map((preview) => (
-                <Link
-                  href={`/urunlerimiz/${category}/${productSlug(preview.name)}`}
-                  key={preview.name}
-                >
+              {heroPreviews.map((item) => (
+                <Link href={heroHref(item.name)} key={item.name}>
                   <Image
-                    src={preview.image}
-                    alt={`${preview.name} önizlemesi`}
+                    src={item.image}
+                    alt={`${item.name} önizlemesi`}
                     fill
                     sizes="150px"
                   />
-                  <span>{preview.name}</span>
+                  <span>{item.name}</span>
                 </Link>
               ))}
             </div>
             <p className={styles.collectionCount}>
-              <strong>{catalog.items.length}</strong>
+              <strong>{preview?.total ?? catalog.items.length}</strong>
               <span>
                 tasarım
                 <br />
@@ -427,39 +428,50 @@ export function ProductsCatalog({
                 href={href}
                 key={slug}
               >
-                {label} <span>({catalogs[slug].items.length})</span>
+                {label}{" "}
+                <span>
+                  (
+                  {preview && slug === category
+                    ? preview.total
+                    : catalogs[slug].items.length}
+                  )
+                </span>
               </Link>
             ))}
-            <div className={styles.filterGroup}>
-              <div className={styles.filterTitle}>
-                <h2>Tema Rengi</h2>
-                <ChevronDown />
-              </div>
-              <div className={styles.swatches} aria-label="Tema renkleri">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </div>
-            </div>
-            <div className={styles.filterGroup}>
-              <div className={styles.filterTitle}>
-                <h2>Tasarım Stili</h2>
-                <ChevronDown />
-              </div>
-              {styleOptions.map((style) => (
-                <label key={style}>
-                  <input
-                    checked={selectedStyles.includes(style)}
-                    onChange={() => toggleStyle(style)}
-                    type="checkbox"
-                  />{" "}
-                  {style}
-                </label>
-              ))}
-            </div>
+            {!preview && (
+              <>
+                <div className={styles.filterGroup}>
+                  <div className={styles.filterTitle}>
+                    <h2>Tema Rengi</h2>
+                    <ChevronDown />
+                  </div>
+                  <div className={styles.swatches} aria-label="Tema renkleri">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                </div>
+                <div className={styles.filterGroup}>
+                  <div className={styles.filterTitle}>
+                    <h2>Tasarım Stili</h2>
+                    <ChevronDown />
+                  </div>
+                  {styleOptions.map((style) => (
+                    <label key={style}>
+                      <input
+                        checked={selectedStyles.includes(style)}
+                        onChange={() => toggleStyle(style)}
+                        type="checkbox"
+                      />{" "}
+                      {style}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
           </aside>
 
           <div className={styles.results}>
@@ -468,113 +480,44 @@ export function ProductsCatalog({
                 <h2>{catalog.title}</h2>
                 <p>{catalog.description}</p>
               </div>
-              <select aria-label="Sıralama">
-                <option>Önerilen Sıralama</option>
-                <option>İsme göre A-Z</option>
-              </select>
+              {!preview && (
+                <select aria-label="Sıralama">
+                  <option>Önerilen Sıralama</option>
+                  <option>İsme göre A-Z</option>
+                </select>
+              )}
             </div>
-            <div className={styles.grid}>
-              {filteredThemes.map((theme) => (
-                <article
-                  className={styles.card}
-                  data-category={category}
-                  key={theme.name}
-                >
-                  <div className={styles.cardImage}>
-                    <Image
-                      src={theme.image}
-                      alt={`${theme.name} ${catalog.label} önizlemesi`}
-                      fill
-                      sizes="(max-width: 700px) 82vw, (max-width: 1100px) 40vw, 22vw"
-                    />
-                    <button
-                      className={styles.favoriteButton}
-                      type="button"
-                      aria-label={`${theme.name} tasarımını ${favorites.has(`${category}:${productSlug(theme.name)}`) ? "favorilerden kaldır" : "favorilere ekle"}`}
-                      aria-pressed={favorites.has(
-                        `${category}:${productSlug(theme.name)}`,
-                      )}
-                      onClick={() => toggleFavorite(productSlug(theme.name))}
-                    >
-                      <Heart
-                        fill={
-                          favorites.has(
-                            `${category}:${productSlug(theme.name)}`,
-                          )
-                            ? "currentColor"
-                            : "none"
-                        }
-                      />
-                    </button>
-                    <Link
-                      href={`/urunlerimiz/${category}/${productSlug(theme.name)}`}
-                    >
-                      Detayları İncele <ArrowRight />
-                    </Link>
+            {preview ? (
+              preview.results
+            ) : (
+              <div className={styles.grid}>
+                {filteredThemes.length === 0 ? (
+                  <div className={styles.archivedEmpty}>
+                    <Package />
+                    <h3>Yeni koleksiyonlar hazırlanıyor.</h3>
+                    <p>
+                      Mevcut ürünler arşivlendi. Yeni tasarımlar yayınlandığında
+                      bu alanda listelenecek.
+                    </p>
                   </div>
-                  <div className={styles.cardBody}>
-                    <div className={styles.cardTitle}>
-                      <h3>{theme.name}</h3>
-                    </div>
-                    <p>{theme.description}</p>
-                    {category === "qr-wedding-paketleri" ? (
-                      <ul className={styles.memoryIncludes}>
-                        <li>
-                          <QrCode /> QR masa kartları
-                        </li>
-                        <li>
-                          <Smartphone /> Misafir yükleme sayfası
-                        </li>
-                        <li>
-                          <ImageIcon /> Size özel dijital albüm
-                        </li>
-                      </ul>
-                    ) : (
-                      <div className={styles.tags}>
-                        {(
-                          theme.tags || [
-                            "Foto/Video Yükleme",
-                            "Galeri",
-                            "Kişiselleştirilebilir",
-                          ]
-                        ).map((tag) => (
-                          <span key={tag}>{tag}</span>
-                        ))}
-                      </div>
+                ) : null}
+                {filteredThemes.map((theme) => (
+                  <ProductCard
+                    key={theme.name}
+                    theme={theme}
+                    category={category}
+                    catalogLabel={catalog.label}
+                    href={`/urunlerimiz/${category}/${productSlug(theme.name)}`}
+                    favorite={favorites.has(
+                      `${category}:${productSlug(theme.name)}`,
                     )}
-                    {category === "qr-wedding-paketleri" ? (
-                      <p className={styles.cardPrice}>
-                        {money.format(startingPackage.gross_cents / 100)}'den
-                        başlayan paketlerle
-                      </p>
-                    ) : null}
-                    {category === "dijital-davetiyeler" ? (
-                      <p className={styles.cardPrice}>
-                        {money.format(DIGITAL_INVITATION_PRICE_CENTS / 100)} ·
-                        KDV dahil
-                      </p>
-                    ) : null}
-                    {category === "fiziksel-davetiyeler" ? (
-                      <p className={styles.cardPrice}>
-                        {money.format(
-                          PHYSICAL_INVITATION_UNIT_PRICE_CENTS / 100,
-                        )}{" "}
-                        / adet · KDV dahil
-                      </p>
-                    ) : null}
-                    <Link
-                      className={styles.customize}
-                      href={`/urunlerimiz/${category}/${productSlug(theme.name)}`}
-                    >
-                      {category === "paketler"
-                        ? "Paketi İncele"
-                        : "Tasarımı İncele"}{" "}
-                      <ArrowRight />
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
+                    onToggleFavorite={() =>
+                      toggleFavorite(productSlug(theme.name))
+                    }
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </section>
       </main>
