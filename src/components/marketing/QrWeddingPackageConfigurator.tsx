@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import type { CatalogItem } from "@/lib/product-collections";
 import {
   eventTypes,
+  eventTypeLabel,
   qrWeddingPackages,
   type QrWeddingPackageCode,
 } from "@/lib/qr-wedding-packages";
@@ -81,39 +82,44 @@ export function QrWeddingPackageConfigurator({
   async function submit(formData: FormData) {
     setPending(true);
     setError("");
+    const requestId = crypto.randomUUID?.();
+    const body = JSON.stringify({
+      request_id: requestId,
+      product_slug: item.collection,
+      collection_id: item.collection,
+      package_code: packageCode,
+      qr_orientation: orientation,
+      event_type: eventType,
+      bride_name: coupleEvent
+        ? String(formData.get("bride_name") || "")
+        : undefined,
+      groom_name: coupleEvent
+        ? String(formData.get("groom_name") || "")
+        : undefined,
+      participant_name: coupleEvent
+        ? undefined
+        : String(formData.get("participant_name") || ""),
+      event_date: String(formData.get("event_date") || ""),
+      copy_option_id:
+        copyMode !== "automatic" && copyMode !== "custom"
+          ? copyMode
+          : undefined,
+      custom_copy: copyMode === "custom" ? customCopy : undefined,
+    });
     try {
-      await api("/cart", {
-        method: "POST",
-        body: JSON.stringify({
-          product_slug: item.collection,
-          collection_id: item.collection,
-          package_code: packageCode,
-          qr_orientation: orientation,
-          event_type: eventType,
-          bride_name: coupleEvent
-            ? String(formData.get("bride_name") || "")
-            : undefined,
-          groom_name: coupleEvent
-            ? String(formData.get("groom_name") || "")
-            : undefined,
-          participant_name: coupleEvent
-            ? undefined
-            : String(formData.get("participant_name") || ""),
-          event_date: String(formData.get("event_date") || ""),
-          copy_option_id:
-            copyMode !== "automatic" && copyMode !== "custom"
-              ? copyMode
-              : undefined,
-          custom_copy: copyMode === "custom" ? customCopy : undefined,
-        }),
-      });
+      await api("/cart", { method: "POST", body });
       router.push("/sepet");
       router.refresh();
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) {
-        router.push(
-          `/auth?next=${encodeURIComponent(window.location.pathname)}`,
-        );
+        try {
+          if (!requestId) throw new Error("Güvenli bağlantı gerekli.");
+          sessionStorage.setItem(`shineqr:cart:${requestId}`, body);
+          const destination = `/sepet?resume=${requestId}`;
+          router.push(`/auth?next=${encodeURIComponent(destination)}`);
+        } catch {
+          setError("Form bilgileri saklanamadı. Güvenli bağlantıyı ve tarayıcı depolama iznini kontrol edin.");
+        }
         return;
       }
       setError(
@@ -208,7 +214,13 @@ export function QrWeddingPackageConfigurator({
         </>
       ) : null}
 
-      <form className={styles.form} action={submit}>
+      <form
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!pending) void submit(new FormData(event.currentTarget));
+        }}
+      >
         <div className={styles.formHeading}>
           <div>
             <p>3. ADIM · ETKİNLİK BİLGİLERİ</p>
@@ -252,7 +264,7 @@ export function QrWeddingPackageConfigurator({
           >
             {eventTypes.map((type) => (
               <option value={type} key={type}>
-                {type[0].toLocaleUpperCase("tr-TR") + type.slice(1)}
+                {eventTypeLabel(type)}
               </option>
             ))}
           </select>

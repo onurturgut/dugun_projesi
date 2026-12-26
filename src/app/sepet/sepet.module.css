@@ -71,6 +71,7 @@
 }
 .items ul {
   display: grid;
+  overflow-wrap: anywhere;
   gap: 5px;
   padding-left: 18px;
   color: #5f5650;

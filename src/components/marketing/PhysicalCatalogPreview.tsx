@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useProductFavorites } from "./useProductFavorites";
 import { formatPhysicalCents } from "@/lib/physical-invitation-pricing";
 import { ProductCard } from "./ProductCard";
 import catalogStyles from "./products-catalog.module.css";
@@ -12,7 +12,6 @@ import {
 } from "@/lib/physical-catalog";
 import styles from "./physical-catalog.module.css";
 
-const favoriteStorageKey = "shineqr:physical-catalog-preview:favorites";
 export function PhysicalCatalogPreview({
   query,
   result,
@@ -20,29 +19,7 @@ export function PhysicalCatalogPreview({
   query: PhysicalCatalogQuery;
   result: PhysicalCatalogPage | null;
 }) {
-  const [favorites, setFavorites] = useState<string[]>([]);
-  useEffect(() => {
-    const saved = window.localStorage.getItem(favoriteStorageKey);
-    if (saved) {
-      try {
-        const ids: unknown = JSON.parse(saved);
-        if (Array.isArray(ids))
-          setFavorites(
-            ids.filter((id): id is string => typeof id === "string"),
-          );
-      } catch {
-        // An invalid preview preference can be replaced by the next selection.
-      }
-    }
-  }, []);
-
-  function toggleFavorite(id: string) {
-    const next = favorites.includes(id)
-      ? favorites.filter((favorite) => favorite !== id)
-      : [...favorites, id];
-    setFavorites(next);
-    window.localStorage.setItem(favoriteStorageKey, JSON.stringify(next));
-  }
+  const favorites = useProductFavorites({ preview: true });
 
   function href(
     page: number,
@@ -117,8 +94,9 @@ export function PhysicalCatalogPreview({
                     ],
                   }}
                   href={physicalCatalogPath + "/" + item.slug}
-                  favorite={favorites.includes(item.id)}
-                  onToggleFavorite={() => toggleFavorite(item.id)}
+                  favorite={favorites.has("fiziksel-davetiyeler", item.slug)}
+                  favoritePending={favorites.pending}
+                  onToggleFavorite={() => favorites.toggle("fiziksel-davetiyeler", item.slug)}
                   physicalPriceLabel={
                     item.salePriceCents === null
                       ? "Fiyat onayı bekliyor"

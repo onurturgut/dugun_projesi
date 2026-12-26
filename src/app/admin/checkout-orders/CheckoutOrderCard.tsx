@@ -28,6 +28,8 @@ export function CheckoutOrderCard({
   actions?: ReactNode;
 }) {
   const { customer, organization } = order;
+  const organizationId =
+    order.digital_memory_organization_id || order.invitation_organization_id;
   return (
     <article className={styles.order}>
       <header>
@@ -49,10 +51,8 @@ export function CheckoutOrderCard({
               .join(" · ")}
           </p>
           {organization.note ? <p>{organization.note}</p> : null}
-          {order.invitation_organization_id ? (
-            <Link href={`/admin/${order.invitation_organization_id}`}>
-              Organizasyonu aç
-            </Link>
+          {organizationId ? (
+            <Link href={`/admin/${organizationId}`}>Organizasyonu aç</Link>
           ) : null}
         </div>
         <div className={styles.organization}>

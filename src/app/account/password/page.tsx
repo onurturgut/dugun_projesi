@@ -7,7 +7,7 @@ import { Notice, PasswordField } from "@/components/admin/Fields";
 import { SecurityPanel } from "@/components/admin/SecurityPanel";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AccountRoleCenter } from "@/components/admin/AccountRoleCenter";
-import { Eye, LockKeyhole, MonitorSmartphone, UserRound, Workflow } from "lucide-react";
+import { Eye, Heart, LockKeyhole, MonitorSmartphone, UserRound, Workflow } from "lucide-react";
 
 type SettingsView = "profile" | "security" | "appearance" | "sessions" | "workspace";
 export default function AccountSettingsPage() {
@@ -73,6 +73,9 @@ export default function AccountSettingsPage() {
             ["appearance", "Görünüm", Eye], ["sessions", "Oturumlar", MonitorSmartphone],
             ["workspace", "Çalışma alanı", Workflow],
           ] as const).map(([id, label, Icon]) => <button key={id} type="button" className={activeView === id ? "active" : ""} onClick={() => setActiveView(id)}><Icon size={17}/><span>{label}</span></button>)}
+          <button type="button" onClick={() => router.push("/favoriler")}>
+            <Heart size={17} /><span>Favorilerim</span>
+          </button>
         </aside>
         <main className="account-settings-content">
           {activeView === "profile" ? <SecurityPanel view="profile" /> : null}

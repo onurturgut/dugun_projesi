@@ -6,7 +6,9 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { invitationContentInput } from "./invitation-content-input";
 import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
 import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
-import { pendingCheckoutTransfer } from "@/lib/checkout-order";
+import { isDigitalMemoryOrder, pendingCheckoutTransfer } from "@/lib/checkout-order";
+import { ensureDigitalMemoryOrganization } from "./digital-memory-organization";
+import { bindCheckoutOwner, checkoutOwner } from "./checkout-owner";
 import { MongoServerError, type ClientSession, type Db } from "mongodb";
 import { z } from "zod";
 import {
@@ -35,6 +37,7 @@ import {
   accountInput,
   loginName,
   passwordSchema,
+  registrationPassword,
   mediaIds,
   uploadInput,
   uploadCompleteInput,
@@ -187,7 +190,6 @@ import {
   catalogs,
   productSlug,
   publicCatalogs,
-  type ProductCategory,
 } from "@/lib/product-collections";
 import {
   defaultQrCopy,
@@ -564,6 +566,12 @@ const publicEvent = (w: Wedding) => ({
   hero_message: w.hero_message,
   thank_you_message: w.thank_you_message,
   design: w.design,
+  ...(w.digital_memory ? {
+    venue: w.venue,
+    digital_memory_collection: w.digital_memory.items.find(
+      (item) => item.id === w.digital_memory?.primary_item_id,
+    )?.collection_id,
+  } : {}),
   can_upload: uploadsOpenForRuntime(w),
   uploads_close_at: w.uploads_close_at,
   ...(digitalInvitationAccessEnabled(w) &&
@@ -1040,13 +1048,6 @@ export async function handle(
       });
     }
     if (route === "auth/register" && method === "POST") {
-      const registrationPassword = z
-        .string()
-        .min(12)
-        .max(64)
-        .regex(/[a-z]/, "Parola en az bir küçük harf içermeli.")
-        .regex(/[A-Z]/, "Parola en az bir büyük harf içermeli.")
-        .regex(/[0-9]/, "Parola en az bir rakam içermeli.");
       const input = z
         .object({
           account_type: z.enum(["business", "individual"]),
@@ -1174,6 +1175,7 @@ export async function handle(
         .object({
           category: z.enum([
             "tum-urunler",
+            "qr-wedding-paketleri",
             "wedding-ekranlari",
             "dijital-davetiyeler",
             "loading-ekranlari",
@@ -1185,11 +1187,19 @@ export async function handle(
         })
         .strict()
         .parse(await req.json());
-      const exists = catalogs[input.category as ProductCategory].items.some(
+      const exists = publicCatalogs[input.category].items.some(
         (item) => productSlug(item.name) === input.product_slug,
       );
-      if (!exists) throw new HttpError(404, "Ürün bulunamadı.");
+      const physicalPreview =
+        input.category === "fiziksel-davetiyeler" &&
+        physicalPreviewAllowed(req.headers.get("host")) &&
+        (await localPhysicalCatalog.find(input.product_slug));
+      if (!exists && !physicalPreview) throw new HttpError(404, "Ürün bulunamadı.");
       const productKey = `${input.category}:${input.product_slug}`;
+      const favorites = database.collection<ProductFavorite & { _id: string }>("product_favorites");
+      const key = { user_id: user.id, product_key: productKey };
+      const existing = await favorites.findOne(key, { projection: { _id: 0 } });
+      if (existing) return json(existing);
       const favorite: ProductFavorite = {
         id: randomUUID(),
         user_id: user.id,
@@ -1198,12 +1208,13 @@ export async function handle(
         created_at: new Date().toISOString(),
       };
       try {
-        await database
-          .collection<ProductFavorite>("product_favorites")
-          .insertOne(favorite);
+        await favorites.insertOne({ ...favorite, _id: `${user.id}:${productKey}` });
       } catch (reason) {
         if (!(reason instanceof MongoServerError && reason.code === 11000))
           throw reason;
+        const saved = await favorites.findOne(key, { projection: { _id: 0 } });
+        if (!saved) throw reason;
+        return json(saved);
       }
       await audit(req, "favorite.added", user, { product_key: productKey });
       return json(favorite, 201);
@@ -1215,7 +1226,7 @@ export async function handle(
         .parse(await req.json());
       await database
         .collection<ProductFavorite>("product_favorites")
-        .deleteOne({ user_id: user.id, product_key: input.product_key });
+        .deleteMany({ user_id: user.id, product_key: input.product_key });
       await audit(req, "favorite.removed", user, {
         product_key: input.product_key,
       });
@@ -1444,6 +1455,7 @@ export async function handle(
         .object({
           product_slug: z.string().regex(/^[a-z0-9-]{2,120}$/),
           collection_id: z.string().regex(/^[a-z0-9-]{2,120}$/),
+          request_id: z.string().uuid().optional(),
           package_code: z.enum(["essential", "celebration", "signature"]),
           qr_orientation: z.enum(["horizontal", "vertical"]),
           event_type: z.enum(eventTypes),
@@ -1522,13 +1534,38 @@ export async function handle(
         created_at: now,
         updated_at: now,
       };
-      await database.collection<CartItem>("cart_items").insertOne(cartItem);
+      let savedItem = cartItem;
+      if (input.request_id) {
+        // MongoDB's unique _id makes concurrent retries atomic per account.
+        const items = database.collection<QrWeddingCartItem & { _id: string }>("cart_items");
+        const key = { _id: `memory:${user.id}:${input.request_id}`, user_id: user.id };
+        const result = await items.findOneAndUpdate(
+          key,
+          { $setOnInsert: cartItem },
+          {
+            upsert: true,
+            returnDocument: "after",
+            includeResultMetadata: true,
+            projection: { _id: 0 },
+          },
+        ).catch(async (error: unknown) => {
+          if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
+          const existing = await items.findOne(key, { projection: { _id: 0 } });
+          if (!existing) throw error;
+          return { value: existing, lastErrorObject: { updatedExisting: true } };
+        });
+        if (result.lastErrorObject?.updatedExisting)
+          return json(result.value);
+        if (result.value) savedItem = result.value;
+      } else {
+        await database.collection<CartItem>("cart_items").insertOne(cartItem);
+      }
       await audit(req, "cart.item_added", user, {
         cart_item_id: cartItem.id,
         package_code: cartItem.package_snapshot.code,
         catalog_version: cartItem.package_snapshot.catalog_version,
       });
-      return json(cartItem, 201);
+      return json(savedItem, 201);
     }
     if (path[0] === "cart" && path[1] && method === "DELETE" && user) {
       const result = await database
@@ -1597,6 +1634,29 @@ export async function handle(
     const invitationPaymentsRoute = route === "admin/invitation-payments";
     const checkoutOrderDetail = path[0] === "admin" && path[1] === "checkout-orders" && path.length === 3;
     const checkoutOrderList = route === "admin/checkout-orders";
+    if (path[0] === "admin" && path[1] === "checkout-orders" && path.length === 4 &&
+        path[3] === "organization" && method === "POST" && user) {
+      requirePlatform(user);
+      requirePermission(user, "commission.manage");
+      requirePermission(user, "organization.create");
+      const id = z.string().uuid().parse(path[2]);
+      const transaction = (await mongoClient()).startSession();
+      try {
+        const result = await transaction.withTransaction(async () => {
+          const order = await database.collection<CheckoutOrder>("checkout_orders")
+            .findOne({ id, status: "paid", payment_status: "paid" }, { session: transaction });
+          if (!order || !isDigitalMemoryOrder(order))
+            throw new HttpError(409, "Ödemesi onaylanmış bir Dijital Anı siparişi gerekli.");
+          return ensureDigitalMemoryOrganization(database, transaction, order, new Date().toISOString());
+        });
+        if (result.created) {
+          await audit(req, "wedding.created_from_checkout", user, { order_id: id, wedding_id: result.id });
+        }
+        return json({ organization_id: result.id });
+      } finally {
+        await transaction.endSession();
+      }
+    }
     if ((invitationPaymentsRoute || checkoutOrderDetail || checkoutOrderList) && user) {
       requirePlatform(user);
       requirePermission(user, method === "POST" ? "commission.manage" : "finance.view_all");
@@ -1634,29 +1694,57 @@ export async function handle(
           reference: z.string().trim().min(3).max(120),
         }).strict().parse(checkoutOrderDetail ? { ...body, order_id: path[2] } : body);
         const now = new Date().toISOString();
+        const referenceKey = input.reference.toUpperCase();
+        const references = database.collection<{ _id: string; order_id: string }>("invitation_transfer_references");
+        const target = {
+          id: input.order_id,
+          ...(invitationPaymentsRoute ? { invitation_draft_id: { $exists: true } } : {}),
+        };
         const transaction = (await mongoClient()).startSession();
         try {
-          await transaction.withTransaction(async () => {
-            const updated = await orders.updateOne(
-              {
-                id: input.order_id,
-                ...(invitationPaymentsRoute ? { invitation_draft_id: { $exists: true } } : {}),
-                ...pendingCheckoutTransfer,
-              },
+          const result = await transaction.withTransaction(async () => {
+            const updated = await orders.findOneAndUpdate(
+              { ...target, ...pendingCheckoutTransfer },
               { $set: {
                 status: "paid", payment_status: "paid", updated_at: now,
                 transfer_confirmation: { reference: input.reference, confirmed_at: now, confirmed_by: user.id },
               } },
-              { session: transaction },
+              { session: transaction, returnDocument: "after" },
             );
-            if (!updated.matchedCount) throw new HttpError(409, "Sipariş ödeme onayı beklemiyor.");
-            await database.collection<{ _id: string; order_id: string }>("invitation_transfer_references")
-              .insertOne({ _id: input.reference.toUpperCase(), order_id: input.order_id }, { session: transaction });
+            if (!updated) {
+              const paid = await orders.findOne(
+                { ...target, status: "paid", payment_status: "paid", payment_method: "bank_transfer" },
+                { session: transaction, projection: { transfer_confirmation: 1 } },
+              );
+              if (paid?.transfer_confirmation?.reference.toUpperCase() === referenceKey)
+                return { alreadyConfirmed: true, organization: null };
+              if (paid) throw new HttpError(409, "Bu sipariş daha önce farklı bir referansla onaylandı.");
+              throw new HttpError(409, "Sipariş ödeme onayı beklemiyor.");
+            }
+            await references.insertOne({ _id: referenceKey, order_id: input.order_id }, { session: transaction });
+            const organization = isDigitalMemoryOrder(updated)
+              ? await ensureDigitalMemoryOrganization(database, transaction, updated, now)
+              : null;
+            return { alreadyConfirmed: false, organization };
           });
+          if (result.alreadyConfirmed) return json({ ok: true, already_confirmed: true });
+          if (result.organization) {
+            invalidateSessionCache();
+            await audit(req, "wedding.created_from_checkout", user, { order_id: input.order_id, wedding_id: result.organization.id });
+          }
         } catch (error) {
-          if (error instanceof MongoServerError && error.code === 11000)
-            throw new HttpError(409, "Bu banka işlem referansı daha önce kullanılmış.");
-          throw error;
+          if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
+          const used = await references.findOne({ _id: referenceKey });
+          if (!used)
+            throw new HttpError(409, "Organizasyon kaydıyla çakışma var. Ödeme onaylanmadı. Siparişe bağlı organizasyonu kontrol edin.");
+          if (used.order_id === input.order_id)
+            throw new HttpError(409, "Bu siparişin banka referansı kayıtlı ancak ödeme durumu uyuşmuyor. Ödeme kaydını kontrol edin.");
+          const other = accountHasPermission(user, "finance.view_all")
+            ? await orders.findOne({ id: used.order_id }, { projection: { order_number: 1 } })
+            : null;
+          throw new HttpError(409, other
+            ? "Bu banka referansı " + other.order_number + " numaralı siparişte kayıtlı. Banka kaydını kontrol edin."
+            : "Bu banka referansı başka bir siparişte kayıtlı. Banka kaydını kontrol edin.");
         } finally {
           await transaction.endSession();
         }
@@ -1703,12 +1791,13 @@ export async function handle(
           const now = new Date().toISOString();
           const access = order.transfer_confirmation;
           if (!access) throw new HttpError(409, "Ödeme onay kaydı bulunamadı.");
+          const owner = await checkoutOwner(database, transaction, order.user_id);
           const organization: Wedding = {
             id: order.id,
             slug: `davet-${order.id}`,
             owner_id: user.id,
             customer_account_id: user.id,
-            partner_id: user.partner_id || "__unassigned__",
+            partner_id: owner.partner_id || "platform",
             title: input.title,
             event_type: content.event_type,
             venue: content.venue,
@@ -1754,12 +1843,7 @@ export async function handle(
           };
           await orders.updateOne({ id: order.id, user_id: user.id }, { $set: { invitation_organization_id: organization.id, updated_at: now } }, { session: transaction });
           await weddings.insertOne(organization, { session: transaction });
-          if (user.role === "customer")
-            await database.collection<Account>("users").updateOne(
-              { id: user.id, role: "customer" },
-              { $set: { role: "owner", staff_role: "organization_owner" } },
-              { session: transaction },
-            );
+          await bindCheckoutOwner(database, transaction, owner, organization);
           return organization.id;
         });
         invalidateSessionCache();
@@ -1886,7 +1970,7 @@ export async function handle(
                 });
             }),
           organization: z.object({
-            title: z.string().trim().min(2).max(160),
+            title: z.string().trim().min(2).max(161),
             event_type: z.string().trim().min(2).max(80),
             event_date: z.string().date(),
             venue: z.string().trim().max(160),
@@ -11789,7 +11873,7 @@ export async function handle(
             ? event.package_code
             : "plan-1";
         const policy = event.package_snapshot || packageSnapshot(code);
-        const base = packageStorageLimit(policy) || 0;
+        const base = event.digital_memory?.storage_limit_bytes ?? packageStorageLimit(policy) ?? 0;
         const effective = base + additional_gib * GIB;
         await weddings.updateOne(
           { id },
@@ -12576,7 +12660,12 @@ export async function handle(
           const date = data.wedding_date || event.wedding_date;
           if (date) {
             try {
-              times = deadlines(date, data.upload_days ?? event.upload_days);
+              const memory = event.digital_memory;
+              const retention = memory?.items.find((item) => item.id === memory.primary_item_id)
+                ?.package_snapshot.retention_months;
+              times = deadlines(date, data.upload_days ?? event.upload_days, retention);
+              if (memory && data.wedding_date)
+                times = { ...times, uploads_open_at: new Date(`${date}T00:00:00+03:00`).toISOString() };
             } catch {
               throw new HttpError(400, "Geçersiz tarih.");
             }
@@ -13131,7 +13220,7 @@ export async function handle(
           : "plan-1";
       const policy = (event.package_snapshot ||
         packageSnapshot(knownCode)) as PackagePolicy;
-      const configuredLimit = packageStorageLimit(policy);
+      const configuredLimit = event.digital_memory?.storage_limit_bytes ?? packageStorageLimit(policy);
       const storageLimit = Math.max(
         configuredLimit || 0,
         event.storage_limit_override_bytes || 0,
@@ -13163,7 +13252,7 @@ export async function handle(
             throw new HttpError(
               413,
               policy.hardStorageBytes
-                ? "Paketin 3 GB depolama kotası doldu."
+                ? "Paketin depolama kotası doldu."
                 : "Adil kullanım sınırına ulaşıldı. Ek kapasite için ShineQR onayı gerekiyor.",
             );
           await tickets.insertOne(

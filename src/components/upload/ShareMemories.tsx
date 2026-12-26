@@ -3,6 +3,7 @@ import {
   Check,
   CloudUpload,
   Heart,
+  Images,
   Lock,
   MessageSquare,
   Play,
@@ -21,6 +22,7 @@ interface ShareMemoriesProps {
   title?: string;
   prompt?: string;
   showIdleSubmit?: boolean;
+  collection?: boolean;
 }
 
 export function ShareMemories({
@@ -28,6 +30,7 @@ export function ShareMemories({
   title = "Fotoğraf / Video Yükle",
   prompt = "Fotoğraf veya video seçin",
   showIdleSubmit = false,
+  collection = false,
 }: ShareMemoriesProps) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [items, setItems] = useState<SelectedItem[]>([]);
@@ -109,36 +112,44 @@ export function ShareMemories({
             Math.max(items.length, 1),
         );
 
+  const dropzone = (phase === "idle" || phase === "review") && (
+    <button
+      type="button"
+      onClick={() => galleryRef.current?.click()}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setIsDragging(false);
+        addFiles(Array.from(event.dataTransfer.files));
+      }}
+      className={`memory-dropzone w-full ${isDragging ? "is-dragging" : ""}`}
+    >
+      <span className="memory-upload-icon">
+        {collection ? (
+          <Images strokeWidth={1.25} />
+        ) : (
+          <CloudUpload className="h-12 w-12" strokeWidth={1.25} />
+        )}
+      </span>
+      <span className="mt-5 font-display text-xl uppercase tracking-[0.2em] text-white">
+        {title}
+      </span>
+      {prompt ? (
+        <span className="mt-2 font-display text-base text-white/65">
+          {prompt}
+        </span>
+      ) : null}
+    </button>
+  );
+
   return (
     <section id="paylas" className="mx-auto w-full max-w-2xl px-5 pb-16">
       <div className="memory-upload-card rounded-3xl px-4 py-4 sm:px-5 sm:py-5">
-        {(phase === "idle" || phase === "review") && (
-          <button
-            type="button"
-            onClick={() => galleryRef.current?.click()}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setIsDragging(false);
-              addFiles(Array.from(event.dataTransfer.files));
-            }}
-            className={`memory-dropzone w-full ${isDragging ? "is-dragging" : ""}`}
-          >
-            <span className="memory-upload-icon">
-              <CloudUpload className="h-12 w-12" strokeWidth={1.25} />
-            </span>
-            <span className="mt-5 font-display text-xl uppercase tracking-[0.2em] text-white">
-              {title}
-            </span>
-            <span className="mt-2 font-display text-base text-white/65">
-              {prompt}
-            </span>
-          </button>
-        )}
+        {!collection && dropzone}
 
         {phase === "idle" && (
           <div className="mt-6 space-y-3">
@@ -146,7 +157,9 @@ export function ShareMemories({
               <UserRound aria-hidden="true" />
               <span className="sr-only">İsminiz (opsiyonel)</span>
               <input
-                placeholder="İsminiz (Opsiyonel)"
+                placeholder={
+                  collection ? "Adınız Soyadınız" : "İsminiz (Opsiyonel)"
+                }
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
                 maxLength={100}
@@ -157,14 +170,23 @@ export function ShareMemories({
               <MessageSquare aria-hidden="true" />
               <span className="sr-only">Mesajınız (opsiyonel)</span>
               <textarea
-                placeholder="Mesajınız (Opsiyonel)"
+                placeholder={
+                  collection
+                    ? "Mesajınız (isteğe bağlı)"
+                    : "Mesajınız (Opsiyonel)"
+                }
                 value={guestMessage}
                 onChange={(e) => setGuestMessage(e.target.value)}
                 maxLength={1000}
                 rows={3}
               />
             </label>
-            {showIdleSubmit ? (
+            {collection && dropzone}
+            {collection ? (
+              <button type="button" className="memory-idle-submit" disabled>
+                Yükle
+              </button>
+            ) : showIdleSubmit ? (
               <button
                 type="button"
                 onClick={() => galleryRef.current?.click()}
@@ -177,6 +199,7 @@ export function ShareMemories({
           </div>
         )}
 
+        {collection && phase === "review" && dropzone}
         {phase === "review" && (
           <div className="mt-8">
             <p className="eyebrow text-center">{items.length} anınız seçildi</p>
@@ -252,6 +275,8 @@ export function ShareMemories({
                   <RefreshCw className="mr-2 h-4 w-4" strokeWidth={1.5} />{" "}
                   Tekrar Dene
                 </>
+              ) : collection ? (
+                "Yükle"
               ) : (
                 "Anıları paylaş"
               )}

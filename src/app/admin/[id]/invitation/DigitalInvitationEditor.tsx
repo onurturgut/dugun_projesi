@@ -14,6 +14,8 @@ import type { InvitationTheme } from "@/components/invitation/engine/themes";
 import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, invitationCopyDefaults, pendingInvitationDraftKey, type DigitalInvitationContent } from "@/lib/digital-invitation";
 import type { Wedding } from "@/lib/models";
 import { api, ApiError } from "@/lib/api";
+import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
+import { Ellipsis, MapPin, X } from "lucide-react";
 import styles from "./invitation-editor.module.css";
 
 type InvitationRecord = {
@@ -29,8 +31,20 @@ type InvitationRecord = {
 };
 type EditorSection = "cover" | "families" | "location" | "program" | "menu" | "rsvp" | "gallery" | "more";
 type StudioView = "catalog" | "studio";
+const sections = [
+  ["cover", "Kapak"], ["families", "Aile"], ["location", "Konum"],
+  ["program", "Etkinlik Programı"], ["menu", "Menü"], ["rsvp", "LCV"],
+  ["gallery", "Galeri"], ["more", "Diğer"],
+] as const;
+const invitationPrice = new Intl.NumberFormat("tr-TR", {
+  style: "currency", currency: "TRY", maximumFractionDigits: 0,
+}).format(DIGITAL_INVITATION_PRICE_CENTS / 100);
 
-export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { demo?: boolean; demoTheme?: InvitationTheme | null } = {}) {
+export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClose }: {
+  demo?: boolean;
+  demoTheme?: InvitationTheme | null;
+  onClose?: () => void;
+} = {}) {
   const params = useParams<{ id?: string }>();
   const id = params.id || "local-preview";
   const queryClient = useQueryClient();
@@ -41,7 +55,12 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
   const [view, setView] = useState<StudioView>("catalog");
   const [previewTheme, setPreviewTheme] = useState<DigitalInvitationContent["theme_id"] | null>(null);
   const [section, setSection] = useState<EditorSection>("cover");
-  const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
+  const [mobile, setMobile] = useState(false);
+  const [framed, setFramed] = useState(false);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const dragStart = useRef<number | null>(null);
+  const actionsMenu = useRef<HTMLDetailsElement>(null);
+  const tabs = useRef<HTMLElement>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [busy, setBusy] = useState(false);
   const customerDraftId = useRef<string | null>(null);
@@ -63,6 +82,37 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
   latestForm.current = form;
 
   useEffect(() => {
+    const media = window.matchMedia("(max-width: 820px)");
+    const sync = () => {
+      if (!media.matches) sheet.current?.close();
+      setMobile(media.matches);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const panel = sheet.current;
+    if (!mobile || !viewport || !panel) return;
+    const resize = () => {
+      panel.style.setProperty("--available-height", `${viewport.height}px`);
+      panel.style.bottom = `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`;
+      const field = document.activeElement;
+      if (field instanceof HTMLElement && panel.contains(field))
+        field.scrollIntoView({ block: "nearest" });
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [mobile, view]);
+
+  useEffect(() => {
     const syncFullscreenState = () => setPreviewFullscreen(document.fullscreenElement === previewStage.current);
     document.addEventListener("fullscreenchange", syncFullscreenState);
     return () => document.removeEventListener("fullscreenchange", syncFullscreenState);
@@ -71,12 +121,12 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
   useEffect(() => {
     const viewport = previewScroll.current;
     if (!viewport) return;
-    const resize = () => setPreviewScale(Math.min(1, viewport.clientWidth / 430));
+    const resize = () => setPreviewScale(mobile && !framed ? 1 : Math.min(1, viewport.clientWidth / 430));
     const observer = new ResizeObserver(resize);
     observer.observe(viewport);
     resize();
     return () => observer.disconnect();
-  }, [view]);
+  }, [view, mobile, framed]);
 
   useEffect(() => {
     const scaledContent = previewContent.current;
@@ -170,7 +220,7 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
     setSaveState("dirty");
   };
 
-  async function saveCustomerDraft() {
+  async function saveCustomerDraft(checkout = false) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -184,11 +234,12 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
       };
       try {
         await api("/admin/invitation-drafts", { method: "PUT", body: JSON.stringify(payload) });
-        window.location.assign("/admin/drafts");
+        window.location.assign(checkout ? `/checkout?invitationDraft=${payload.id}` : "/admin/drafts");
       } catch (reason) {
         if (!(reason instanceof ApiError) || reason.status !== 401) throw reason;
         window.sessionStorage.setItem(pendingInvitationDraftKey, JSON.stringify(payload));
-        window.location.assign("/auth?returnTo=%2Fadmin%2Fdrafts%3Fresume%3D1");
+        const destination = checkout ? "/admin/drafts?resume=1&checkout=1" : "/admin/drafts?resume=1";
+        window.location.assign(`/auth?returnTo=${encodeURIComponent(destination)}`);
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Davetiye taslağı kaydedilemedi.");
@@ -318,39 +369,46 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
 
   const selectSection = (next: EditorSection) => {
     setSection(next);
+    if (mobile) {
+      const panel = sheet.current;
+      if (panel && !panel.open) panel.showModal();
+      panel?.querySelector<HTMLElement>("[data-sheet-close]")?.focus();
+      panel?.querySelector<HTMLElement>("[data-form-scroll]")?.scrollTo(0, 0);
+      tabs.current?.querySelectorAll("button")[sections.findIndex(([key]) => key === next)]
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     const terms: Record<EditorSection,string[]> = { cover: [], families: ["Aile"], location: ["Davet Yeri", "Mekân", "Buluşma yeri"], program: ["Program", "Akışı"], menu: ["Menü"], rsvp: ["LCV", "Katılım"], gallery: ["Galeri", "Hatıralar", "kareler", "Fotoğraf albümü"], more: ["Hikâyemiz", "Özel Not", "Kıyafet"] };
     window.setTimeout(() => {
       const root = previewScroll.current;
       if (!root) return;
       const target = next === "cover" ? root.querySelector("section") : Array.from(root.querySelectorAll("section, footer")).find((node) => terms[next].some((term) => (node.textContent || "").includes(term)));
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (target) {
+        const offset = target.getBoundingClientRect().top - root.getBoundingClientRect().top;
+        root.scrollTo({ top: root.scrollTop + offset, behavior: "smooth" });
+      }
     }, 30);
   };
 
-  return shell(<div className={styles.studioShell}>
-    <header className={styles.topbar}>
-      <div className={styles.toolbarStart}>
-        <a className={styles.iconButton} href={demo ? "/urunlerimiz/dijital-davetiyeler" : `/admin/${id}`} aria-label={demo ? "Dijital davetiyelere geri dön" : "Etkinliğe geri dön"}><ArrowLeft size={18} /></a>
-        <span className={styles.toolbarDivider} aria-hidden="true" />
-        <div className={styles.titleGroup}><p>{demo ? "CANLI ÖRNEK ÖNİZLEME" : "DAVETİYE STÜDYOSU"}</p><h1>{demo ? `${form.bride_name} & ${form.groom_name}` : wedding.data?.title || "Davetiyenizi hazırlayın"}</h1></div>
-      </div>
-      <div className={styles.toolbarActions}>
-        <button className={styles.toolButton} type="button" onClick={() => setShowHowTo(true)}><CircleHelp size={16} /><span>Nasıl kullanılır?</span></button>
-        <button className={styles.toolButton} type="button" onClick={() => selectSection("more")}><Layers3 size={16} /><span>Bölümler</span></button>
-        <button className={styles.toolButton} type="button" onClick={() => { if (previewScroll.current) previewScroll.current.scrollTop = 0; setReplayKey((value) => value + 1); }}><RotateCcw size={16} /><span>Açılışı oynat</span></button>
-        <div className={styles.status} data-state={saveState}><i /><span>{stateLabel}</span></div>
-        <button className={styles.saveButton} type="button" disabled={demo ? busy : !canEdit || saveState === "saving" || saveState === "saved"} onClick={() => void (demo ? saveCustomerDraft() : persist(latestForm.current))}>{saveState === "saving" ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />} Kaydet</button>
-        {isPublished && publicUrl ? <a className={styles.toolButton} href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} /><span>Görüntüle</span></a> : null}
-        <button className={styles.publishButton} type="button" disabled={(!demo && !canEdit) || busy || saveState === "saving"} onClick={() => void publish()}><Send size={15} /> Yayınla</button>
-      </div>
-    </header>
-    {demo ? <section className={styles.upgradeNotice} aria-label="Davetiye taslağı bilgisi"><div><Sparkles size={20} /><span><strong>Canlı davetiye önizlemesi</strong><p>Kaydet veya Yayınla ile davetiyeyi Taslaklarım’a ekleyin. Ödeme ve organizasyon adımlarını oradan tamamlayabilirsiniz.</p></span></div></section> : !canEdit ? <section className={styles.upgradeNotice} aria-label="Dijital davetiye ek ürün bilgisi"><div><Sparkles size={20} /><span><strong>Stüdyo önizleme modunda</strong><p>Düzenleme ve yayınlama için Dijital Davetiye ek ürünü gerekir.</p></span></div><a href={purchaseWhatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} /> İletişime geç</a></section> : null}
-    {error ? <div className={styles.error} role="alert">{error}</div> : null}
-    <div className={styles.mobileSwitch}><button type="button" aria-selected={mobileView === "edit"} onClick={() => setMobileView("edit")}>Düzenle</button><button type="button" aria-selected={mobileView === "preview"} onClick={() => setMobileView("preview")}>Önizle</button></div>
-    <div className={styles.workspace}>
-      <section className={styles.panel} data-mobile-active={mobileView === "edit"}>
-        <nav className={styles.tabs} aria-label="Davetiye bölümleri">{([ ["cover", "Kapak"], ["families", "Aile"], ["location", "Konum"], ["program", "Program"], ["menu", "Menü"], ["rsvp", "LCV"], ["gallery", "Galeri"], ["more", "Diğer"] ] as const).map(([value,label]) => <button type="button" key={value} aria-selected={section === value} onClick={() => selectSection(value)}>{label}</button>)}</nav>
-        <fieldset disabled={!canEdit && !demo} className={styles.lockedControls}><div className={styles.form}>
+  const sectionIndex = sections.findIndex(([value]) => value === section);
+  const visibilityKey = section === "families" ? "show_families" : section === "gallery" ? "show_gallery" : null;
+  const navigation = (
+    <nav ref={tabs} className={styles.tabs} aria-label="Davetiye bölümleri">
+      {sections.map(([value, label]) => (
+        <button type="button" key={value} aria-selected={section === value}
+          aria-haspopup={mobile ? "dialog" : undefined} onClick={() => selectSection(value)}>
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+  const toolbarTools = <>
+    <button className={styles.toolButton} type="button" onClick={() => setShowHowTo(true)}><CircleHelp size={16} /><span>Nasıl kullanılır?</span></button>
+    <button className={styles.toolButton} type="button" onClick={() => selectSection("more")}><Layers3 size={16} /><span>Bölümler</span></button>
+    <button className={styles.toolButton} type="button" onClick={() => { if (previewScroll.current) previewScroll.current.scrollTop = 0; setReplayKey((value) => value + 1); }}><RotateCcw size={16} /><span>Açılışı oynat</span></button>
+  </>;
+
+  const controls = (
+    <fieldset disabled={!canEdit && !demo} className={styles.lockedControls}><div className={styles.form} data-form-scroll>
           {section === "cover" ? <>
             <EditorHeading eyebrow="01 · Kapak" title="İlk izlenimi düzenleyin" description="Değişiklikler telefon önizlemesine anında yansır." />
             <div className={styles.grid2}><EditorField label="Gelin adı" value={form.bride_name} onChange={(v) => update("bride_name", v)} /><EditorField label="Damat adı" value={form.groom_name} onChange={(v) => update("groom_name", v)} /></div>
@@ -365,7 +423,7 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
               <label className={styles.field}><span>İsim rengi</span><div className={styles.colorControl}><input aria-label="Kapak isim rengi" type="color" value={form.cover_name_color || "#9e5268"} onChange={(event) => update("cover_name_color", event.target.value)} /><button type="button" onClick={() => update("cover_name_color", "")}>Tema rengine dön</button></div></label>
             </fieldset>
           </> : null}
-          {section === "families" ? <><EditorHeading eyebrow="02 · Aile" title="Aile bilgileri" description="İsteğe bağlı bilgiler davetiyede ayrı gösterilir." /><EditorField label="Gelin ailesi" value={form.bride_family} onChange={(v) => update("bride_family", v)} /><EditorField label="Damat ailesi" value={form.groom_family} onChange={(v) => update("groom_family", v)} /><EditorToggle label="Aile bölümünü göster" checked={form.show_families} onChange={(v) => update("show_families", v)} /></> : null}
+          {section === "families" ? <><EditorHeading eyebrow="02 · Aile" title="Aile bilgileri" description="İsteğe bağlı bilgiler davetiyede ayrı gösterilir." /><EditorField label="Gelin ailesi" value={form.bride_family} onChange={(v) => update("bride_family", v)} /><EditorField label="Damat ailesi" value={form.groom_family} onChange={(v) => update("groom_family", v)} />{!mobile && <EditorToggle label="Aile bölümünü göster" checked={form.show_families} onChange={(v) => update("show_families", v)} />}</> : null}
           {section === "location" ? <><EditorHeading eyebrow="03 · Konum" title="Etkinlik ve adres" description="Ana ve ikinci etkinliğin buluşma noktalarını yönetin." />{hasEditorialOptions && (
             <label className={styles.field}><span>Mekân görseli</span>
               <select value={form.venue_image || ""} onChange={(event) => update("venue_image", event.target.value)}>
@@ -373,11 +431,14 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
                 {(wedding.data?.cover_images ?? []).map((image, index) => <option key={image} value={image}>Organizasyon fotoğrafı {index + 1}</option>)}
               </select>
             </label>
-          )}<EditorField label="Mekân adı" value={form.venue} onChange={(v) => update("venue", v)} /><EditorField label="Açık adres" textarea value={form.venue_address} onChange={(v) => update("venue_address", v)} /><EditorField label="Harita bağlantısı" type="url" value={form.map_url} onChange={(v) => update("map_url", v)} placeholder="https://maps.google.com/…" /><EditorHeading eyebrow="İkinci etkinlik" title="Nikâh veya ek buluşma" description="Tarih girildiğinde ikinci etkinlik davetiyeye eklenir." /><EditorField label="Etkinlik başlığı" value={form.ceremony_title} onChange={(v) => update("ceremony_title", v)} placeholder="Nikâh" /><div className={styles.grid2}><EditorField label="Tarih" type="date" value={form.ceremony_date} onChange={(v) => update("ceremony_date", v)} /><EditorField label="Saat" type="time" value={form.ceremony_time} onChange={(v) => update("ceremony_time", v)} /></div><EditorField label="Mekân adı" value={form.ceremony_venue} onChange={(v) => update("ceremony_venue", v)} /><EditorField label="Açık adres" textarea value={form.ceremony_address} onChange={(v) => update("ceremony_address", v)} /><EditorField label="Harita bağlantısı" type="url" value={form.ceremony_map_url} onChange={(v) => update("ceremony_map_url", v)} /></> : null}
+          )}<EditorField label="Mekân adı" value={form.venue} onChange={(v) => update("venue", v)} /><EditorField label="Açık adres" textarea value={form.venue_address} onChange={(v) => update("venue_address", v)} />{mobile && <a className={styles.mapSearch} target="_blank" rel="noreferrer"
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([form.venue, form.venue_address].filter(Boolean).join(", "))}`}>
+            <MapPin size={16} /> Haritada ara
+          </a>}<EditorField label="Harita bağlantısı" type="url" value={form.map_url} onChange={(v) => update("map_url", v)} placeholder="https://maps.google.com/…" /><EditorHeading eyebrow="İkinci etkinlik" title="Nikâh veya ek buluşma" description="Tarih girildiğinde ikinci etkinlik davetiyeye eklenir." /><EditorField label="Etkinlik başlığı" value={form.ceremony_title} onChange={(v) => update("ceremony_title", v)} placeholder="Nikâh" /><div className={styles.grid2}><EditorField label="Tarih" type="date" value={form.ceremony_date} onChange={(v) => update("ceremony_date", v)} /><EditorField label="Saat" type="time" value={form.ceremony_time} onChange={(v) => update("ceremony_time", v)} /></div><EditorField label="Mekân adı" value={form.ceremony_venue} onChange={(v) => update("ceremony_venue", v)} /><EditorField label="Açık adres" textarea value={form.ceremony_address} onChange={(v) => update("ceremony_address", v)} /><EditorField label="Harita bağlantısı" type="url" value={form.ceremony_map_url} onChange={(v) => update("ceremony_map_url", v)} /></> : null}
           {section === "program" ? <><EditorHeading eyebrow="04 · Program" title="Etkinlik akışı" description="Davetlilere saat sırasıyla gösterilir." />{form.timeline.map((item,index) => <div className={styles.repeatCard} key={index}><button type="button" aria-label="Program satırını sil" onClick={() => update("timeline", form.timeline.filter((_,i) => i !== index))}><Trash2 size={15} /></button><div className={styles.grid2}><EditorField label="Saat" type="time" value={item.time} onChange={(v) => update("timeline", form.timeline.map((x,i) => i === index ? {...x,time:v} : x))} /><EditorField label="Başlık" value={item.title} onChange={(v) => update("timeline", form.timeline.map((x,i) => i === index ? {...x,title:v} : x))} /></div><EditorField label="Açıklama" value={item.description} onChange={(v) => update("timeline", form.timeline.map((x,i) => i === index ? {...x,description:v} : x))} /></div>)}<button type="button" className={styles.addButton} onClick={() => update("timeline", [...form.timeline,{time:"19:00",title:"Yeni aşama",description:""}])}><Plus size={15} /> Program satırı ekle</button></> : null}
           {section === "menu" ? <><EditorHeading eyebrow="05 · Menü" title="Davet menüsü" description="Boş satırlar yayındaki davetiyede görünmez." />{form.menu.map((group,index) => <div className={styles.repeatCard} key={index}><button type="button" aria-label="Menü grubunu sil" onClick={() => update("menu", form.menu.filter((_,i) => i !== index))}><Trash2 size={15} /></button><EditorField label="Menü başlığı" value={group.course} onChange={(v) => update("menu", form.menu.map((x,i) => i === index ? {...x,course:v} : x))} /><EditorField label="Ürünler (her satıra bir ürün)" textarea value={group.items.join("\n")} onChange={(v) => update("menu", form.menu.map((x,i) => i === index ? {...x,items:v.split("\n").filter(Boolean)} : x))} /></div>)}<button type="button" className={styles.addButton} onClick={() => update("menu", [...form.menu,{course:"Yeni bölüm",items:[]}])}><Plus size={15} /> Menü bölümü ekle</button></> : null}
-          {section === "rsvp" ? <><EditorHeading eyebrow="06 · LCV" title="Yanıt ve müzik" description="LCV numara girildiğinde görünür." /><EditorField label="WhatsApp numarası" value={form.whatsapp_number} onChange={(v) => update("whatsapp_number", v)} placeholder="905551112233" /><EditorField label="Müzik bağlantısı" type="url" value={form.music_url} onChange={(v) => update("music_url", v)} placeholder="https://…" /></> : null}
-          {section === "gallery" ? <><EditorHeading eyebrow="07 · Galeri" title="Organizasyon fotoğrafları" description="Yalnızca bu organizasyona ait görseller kullanılabilir." /><input ref={galleryInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => { const files = Array.from(event.target.files || []); event.target.value = ""; void uploadGalleryImages(files); }} /><button type="button" className={styles.galleryUpload} disabled={galleryUploading || (wedding.data?.cover_images?.length || 0) >= 20} onClick={() => galleryInput.current?.click()}>{galleryUploading ? <LoaderCircle size={19} className="animate-spin" /> : <ImagePlus size={19} />}<span><strong>{galleryUploading ? "Görseller yükleniyor…" : "Galeriden görsel yükle"}</strong><small>JPG, PNG veya WebP · En fazla 20 görsel</small></span></button>{wedding.data?.cover_images?.length ? <div className={styles.mediaPicker}>{wedding.data.cover_images.map((image) => { const selected = form.gallery_images.includes(image); return <button type="button" key={image} aria-pressed={selected} onClick={() => update("gallery_images", selected ? form.gallery_images.filter((item) => item !== image) : [...form.gallery_images, image].slice(0,20))}><img src={image} alt="Organizasyon galeri adayı" />{selected ? <span><Check size={14} /> Seçildi</span> : <span>Galeriye ekle</span>}</button>; })}</div> : <div className={styles.emptyMedia}><Images size={24} /><strong>Henüz organizasyon fotoğrafı yok</strong><p>Organizasyon medyasına yüklenen fotoğraflar burada seçilebilir.</p></div>}<EditorToggle label="Fotoğraf galerisini göster" checked={form.show_gallery} onChange={(v) => update("show_gallery", v)} /></> : null}
+          {section === "rsvp" ? <><EditorHeading eyebrow="06 · LCV" title="Yanıt ve müzik" description="LCV numara girildiğinde görünür." /><EditorField label="WhatsApp numarası" type="tel" value={form.whatsapp_number} onChange={(v) => update("whatsapp_number", v)} placeholder="905551112233" /><EditorField label="Müzik bağlantısı" type="url" value={form.music_url} onChange={(v) => update("music_url", v)} placeholder="https://…" /></> : null}
+          {section === "gallery" ? <><EditorHeading eyebrow="07 · Galeri" title="Organizasyon fotoğrafları" description="Yalnızca bu organizasyona ait görseller kullanılabilir." /><input ref={galleryInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => { const files = Array.from(event.target.files || []); event.target.value = ""; void uploadGalleryImages(files); }} /><button type="button" className={styles.galleryUpload} disabled={galleryUploading || (wedding.data?.cover_images?.length || 0) >= 20} onClick={() => galleryInput.current?.click()}>{galleryUploading ? <LoaderCircle size={19} className="animate-spin" /> : <ImagePlus size={19} />}<span><strong>{galleryUploading ? "Görseller yükleniyor…" : "Galeriden görsel yükle"}</strong><small>JPG, PNG veya WebP · En fazla 20 görsel</small></span></button>{wedding.data?.cover_images?.length ? <div className={styles.mediaPicker}>{wedding.data.cover_images.map((image) => { const selected = form.gallery_images.includes(image); return <button type="button" key={image} aria-pressed={selected} onClick={() => update("gallery_images", selected ? form.gallery_images.filter((item) => item !== image) : [...form.gallery_images, image].slice(0,20))}><img src={image} alt="Organizasyon galeri adayı" />{selected ? <span><Check size={14} /> Seçildi</span> : <span>Galeriye ekle</span>}</button>; })}</div> : <div className={styles.emptyMedia}><Images size={24} /><strong>Henüz organizasyon fotoğrafı yok</strong><p>Organizasyon medyasına yüklenen fotoğraflar burada seçilebilir.</p></div>}{!mobile && <EditorToggle label="Fotoğraf galerisini göster" checked={form.show_gallery} onChange={(v) => update("show_gallery", v)} />}</> : null}
           {section === "more" ? <>{hasEditorialOptions && <>
             <EditorHeading title="Tema metinleri" eyebrow="Bölümler" description="Geri sayım, mekân ve kapanış metinlerini düzenleyin." />
             {([
@@ -393,20 +454,111 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null }: { de
                 onChange={(value) => update("invitation_copy", { ...form.invitation_copy, [key]: value })} />
             ))}
           </>}<EditorHeading eyebrow="08 · Diğer" title="Hikâye ve bölüm yönetimi" description="İhtiyacınız olmayan bölümleri kapatabilirsiniz." /><EditorField label="Hikâye başlığı" value={form.story_title} onChange={(v) => update("story_title", v)} /><EditorField label="Hikâye metni" textarea value={form.story_text} onChange={(v) => update("story_text", v)} maxLength={1200} /><EditorToggle label="Hikâyeyi göster" checked={form.show_story} onChange={(v) => update("show_story", v)} /><EditorField label="Kıyafet kodu başlığı" value={form.dress_code_title} onChange={(v) => update("dress_code_title", v)} /><EditorField label="Kıyafet kodu açıklaması" value={form.dress_code_note} onChange={(v) => update("dress_code_note", v)} /><EditorField label="Özel not" textarea value={form.special_note} onChange={(v) => update("special_note", v)} maxLength={600} /><div className={styles.toggleList}><EditorToggle label="Geri sayım" checked={form.show_countdown} onChange={(v) => update("show_countdown", v)} /><EditorToggle label="Aile bilgileri" checked={form.show_families} onChange={(v) => update("show_families", v)} /><EditorToggle label="Galeri" checked={form.show_gallery} onChange={(v) => update("show_gallery", v)} /></div><EditorHeading eyebrow="Açılış" title="Açılış animasyonu" description="Üst araç çubuğundan tekrar oynatabilirsiniz." /><label className={styles.field}><span>Açılış ekranı</span><select value={form.loading_style} onChange={(event) => update("loading_style", event.target.value as DigitalInvitationContent["loading_style"])}><option value="theme">Tema açılışı</option><option value="minimal">Sade açılış</option><option value="none">Açılışı gösterme</option></select></label><EditorField label="Açılış mesajı" value={form.loading_message} onChange={(v) => update("loading_message", v)} /><label className={styles.field}><span>Animasyon yoğunluğu</span><select value={form.animation_intensity} onChange={(event) => update("animation_intensity", event.target.value as DigitalInvitationContent["animation_intensity"])}><option value="reduced">Azaltılmış</option><option value="rich">Zengin</option><option value="cinematic">Sinematik</option></select></label></> : null}
-        </div></fieldset>
-      </section>
-      <aside ref={previewStage} className={styles.previewStage} data-mobile-active={mobileView === "preview"} aria-label="Telefon içinde canlı davetiye önizlemesi">
+    </div></fieldset>
+  );
+
+  return shell(<div className={styles.studioShell} data-invitation-studio data-dev={process.env.NODE_ENV === "development"}>
+    <header className={styles.topbar}>
+      <div className={styles.toolbarStart}>
+        {onClose ? (
+          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Ürün detayına dön">
+            <ArrowLeft size={18} />
+          </button>
+        ) : (
+          <a className={styles.iconButton} href={demo ? "/urunlerimiz/dijital-davetiyeler" : `/admin/${id}`} aria-label={demo ? "Dijital davetiyelere geri dön" : "Etkinliğe geri dön"}><ArrowLeft size={18} /></a>
+        )}
+        <span className={styles.toolbarDivider} aria-hidden="true" />
+        <div className={styles.titleGroup}><p>{demo ? "CANLI ÖRNEK ÖNİZLEME" : "DAVETİYE STÜDYOSU"}</p><h1>{demo ? `${form.bride_name} & ${form.groom_name}` : wedding.data?.title || "Davetiyenizi hazırlayın"}</h1></div>
+      </div>
+      <div className={styles.toolbarActions}>
+        {mobile ? (
+          <details className={styles.actionsMenu} ref={actionsMenu}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }}>
+            <summary aria-label="Diğer işlemler"><Ellipsis size={20} /></summary>
+            <div onClick={() => { if (actionsMenu.current) actionsMenu.current.open = false; }}>
+              {toolbarTools}
+              <button className={styles.toolButton} type="button" onClick={() => setFramed(!framed)}>
+                {framed ? "Geniş önizleme" : "Telefon maketi"}
+              </button>
+            </div>
+          </details>
+        ) : toolbarTools}
+        <div className={styles.status} data-state={saveState}><i /><span>{stateLabel}</span></div>
+        <button className={styles.saveButton} type="button" disabled={demo ? busy : !canEdit || saveState === "saving" || saveState === "saved"} onClick={() => void (demo ? saveCustomerDraft() : persist(latestForm.current))}>{saveState === "saving" ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />} Kaydet</button>
+        {isPublished && publicUrl ? <a className={styles.toolButton} href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} /><span>Görüntüle</span></a> : null}
+        <button className={styles.publishButton} type="button" disabled={(!demo && !canEdit) || busy || saveState === "saving"} onClick={() => void (mobile && demo ? saveCustomerDraft(true) : publish())}>
+          {mobile && demo ? `Satın Al ${invitationPrice} →` : <><Send size={15} /> Yayınla</>}
+        </button>
+      </div>
+    </header>
+    {demo ? <section className={styles.upgradeNotice} aria-label="Davetiye taslağı bilgisi"><div><Sparkles size={20} /><span><strong>Canlı davetiye önizlemesi</strong><p>Kaydet veya Yayınla ile davetiyeyi Taslaklarım’a ekleyin. Ödeme ve organizasyon adımlarını oradan tamamlayabilirsiniz.</p></span></div></section> : !canEdit ? <section className={styles.upgradeNotice} aria-label="Dijital davetiye ek ürün bilgisi"><div><Sparkles size={20} /><span><strong>Stüdyo önizleme modunda</strong><p>Düzenleme ve yayınlama için Dijital Davetiye ek ürünü gerekir.</p></span></div><a href={purchaseWhatsappUrl} target="_blank" rel="noreferrer"><MessageCircle size={16} /> İletişime geç</a></section> : null}
+    {error ? <div className={styles.error} role="alert">{error}</div> : null}
+    <div className={styles.workspace}>
+      {navigation}
+      {mobile ? (
+        <dialog ref={sheet} className={styles.sheet} aria-labelledby="sheet-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}>
+          <header className={styles.sheetHeader}
+            onPointerDown={(event) => {
+              if (event.target instanceof Element && event.target.closest("button")) return;
+              dragStart.current = event.clientY;
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (dragStart.current !== null && sheet.current)
+                sheet.current.style.translate = `0 ${Math.max(0, event.clientY - dragStart.current)}px`;
+            }}
+            onPointerUp={(event) => {
+              if (dragStart.current !== null && event.clientY - dragStart.current > 70) sheet.current?.close();
+              dragStart.current = null;
+              if (sheet.current) sheet.current.style.translate = "";
+            }}
+            onPointerCancel={() => {
+              dragStart.current = null;
+              if (sheet.current) sheet.current.style.translate = "";
+            }}>
+            <h2 id="sheet-title">{sections[sectionIndex][1]}</h2>
+            <button type="button" data-sheet-close aria-label="Paneli kapat" onClick={() => sheet.current?.close()}><X size={19} /></button>
+          </header>
+          {controls}
+          <footer className={styles.sheetFooter}>
+            <button type="button" disabled={sectionIndex === 0} onClick={() => selectSection(sections[sectionIndex - 1][0])}>‹ Önceki</button>
+            {visibilityKey && <label>
+              <input type="checkbox" disabled={!demo && !canEdit} checked={!form[visibilityKey]}
+                onChange={(event) => update(visibilityKey, !event.target.checked)} />
+              Bu bölümü kullanmıyorum
+            </label>}
+            {sectionIndex < sections.length - 1
+              ? <button type="button" onClick={() => selectSection(sections[sectionIndex + 1][0])}>Sonraki ›</button>
+              : <button type="button" onClick={() => sheet.current?.close()}>Bitti</button>}
+          </footer>
+        </dialog>
+      ) : <section className={styles.panel}>{controls}</section>}
+      <aside ref={previewStage} className={styles.previewStage} data-framed={framed} aria-label="Telefon içinde canlı davetiye önizlemesi">
         <button type="button" className={styles.fullscreenButton} onClick={() => void togglePreviewFullscreen()} aria-label={previewFullscreen ? "Tam ekrandan çık" : "Önizlemeyi tam ekran aç"}>{previewFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}<span>{previewFullscreen ? "Tam ekrandan çık" : "Tam ekran"}</span></button>
         <div className={styles.phone}>
           <div className={styles.screen}><div ref={previewScroll} data-invitation-scroll-root className={styles.screenScroll}><div ref={previewContent} data-invitation-preview-scale className={styles.screenScale} style={{ transform: `scale(${previewScale})` }}><InvitationRenderer key={replayKey} content={demoTheme ? { ...form, theme_id: themeKey(demoTheme) } : form}
-            preview={!demoTheme && !(currentTheme?.design?.eucalyptusEdition && replayKey > 0)}
+            preview={mobile && !framed ? replayKey === 0 : !demoTheme && !(currentTheme?.design?.eucalyptusEdition && replayKey > 0)}
             demo={demo} scrollRoot={previewScroll.current} /></div></div></div>
           <img className={styles.phoneFrame} src="/editor/phone-14-frame.png" alt="Mor iPhone çerçevesi ve Dynamic Island" />
         </div>
         <span className={styles.previewHint}>Telefon içinde kaydırarak kontrol edin</span>
       </aside>
     </div>
-    {showHowTo ? <div className={styles.helpBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowHowTo(false); }}><section className={styles.helpDialog} role="dialog" aria-modal="true" aria-labelledby="invitation-help-title"><button type="button" className={styles.helpClose} onClick={() => setShowHowTo(false)} aria-label="Yardımı kapat">×</button><span>KISA REHBER</span><h2 id="invitation-help-title">Davetiyenizi düzenleyin</h2><ol><li>Soldaki bölüm sekmelerinden düzenlemek istediğiniz alanı seçin.</li><li>Telefon ekranı bağımsız kayar; alan değişiklikleri önizlemeyi yeniden yüklemez.</li><li>Kaydet taslağı günceller. Yayınla davetlilerin göreceği sürümü günceller.</li><li>Açılışı oynat, animasyonu telefonun başından yeniden başlatır.</li></ol><button type="button" className={styles.helpDone} onClick={() => setShowHowTo(false)}>Düzenlemeye dön</button></section></div> : null}
+    {mobile && <button className={styles.helpButton} type="button" onClick={() => setShowHowTo(true)}>
+      <CircleHelp size={16} /> Yardım
+    </button>}
+    {showHowTo ? <div className={styles.helpBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowHowTo(false); }}><section className={styles.helpDialog} role="dialog" aria-modal="true" aria-labelledby="invitation-help-title"><button type="button" className={styles.helpClose} onClick={() => setShowHowTo(false)} aria-label="Yardımı kapat">×</button><span>KISA REHBER</span><h2 id="invitation-help-title">Davetiyenizi düzenleyin</h2><ol><li>Bölüm sekmelerinden düzenlemek istediğiniz alanı seçin.</li><li>Telefon ekranı bağımsız kayar; alan değişiklikleri önizlemeyi yeniden yüklemez.</li><li>{demo ? "Kaydet taslağınızı saklar. Satın Al ödeme ekranına götürür." : "Kaydet taslağı günceller. Yayınla davetlilerin göreceği sürümü günceller."}</li><li>Açılışı oynat, animasyonu telefonun başından yeniden başlatır.</li></ol><button type="button" className={styles.helpDone} onClick={() => setShowHowTo(false)}>Düzenlemeye dön</button></section></div> : null}
   </div>);
 }
 export default function DigitalInvitationPage() {

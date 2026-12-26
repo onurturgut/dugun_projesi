@@ -1,525 +1,104 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  CalendarDays,
-  ChevronDown,
-  Clock3,
-  FileCheck2,
-  Grid2X2,
-  ImageIcon,
-  Layers3,
-  LockKeyhole,
-  Mail,
-  MapPin,
-  MonitorSmartphone,
-  Package,
-  Palette,
-  Play,
-  Printer,
-  QrCode,
-  Smartphone,
-  Type,
-  UploadCloud,
-} from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
-import {
-  archivedCatalogs,
-  publicCatalogs as catalogs,
-  productSlug,
-  type ProductCategory,
-} from "@/lib/product-collections";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, SlidersHorizontal, ArrowDownWideNarrow } from "lucide-react";
+import { publicCatalogs as catalogs, productSlug, type ProductCategory } from "@/lib/product-collections";
 import styles from "./products-catalog.module.css";
 import { ProductCard } from "./ProductCard";
 import { UnifiedHeader } from "./UnifiedHeader";
-import { api, ApiError } from "@/lib/api";
-import { qrWeddingPackages } from "@/lib/qr-wedding-packages";
+import { useProductFavorites } from "./useProductFavorites";
 
-const startingPackage = qrWeddingPackages[0];
-const money = new Intl.NumberFormat("tr-TR", {
-  style: "currency",
-  currency: "TRY",
-  maximumFractionDigits: 0,
-});
-
-const categories = [
-  [Grid2X2, "Tümü", "/urunlerimiz/tum-urunler", "tum-urunler"],
-  [QrCode, "Dijital Anı", "/urunlerimiz", "qr-wedding-paketleri"],
-  [
-    Smartphone,
-    "Dijital Davetiyeler",
-    "/urunlerimiz/dijital-davetiyeler",
-    "dijital-davetiyeler",
-  ],
-  [
-    Mail,
-    "Fiziksel Davetiyeler",
-    "/urunlerimiz/fiziksel-davetiyeler",
-    "fiziksel-davetiyeler",
-  ],
-  [Package, "Paketler", "/urunlerimiz/paketler", "paketler"],
-] as const;
-
-const heroContent = {
-  "tum-urunler": {
-    eyebrow: "SHINEQR KOLEKSİYONLARI",
-    title: "Tek konsept, bütün bir davet deneyimi.",
-    description:
-      "Wedding ekranından fiziksel davetiyeye kadar tüm parçaları aynı tasarım dili içinde keşfedin.",
-    visualLabel: "Tüm koleksiyon",
-    primary: "Koleksiyonları keşfet",
-    features: [
-      [Palette, "Tek tasarım dili"],
-      [MonitorSmartphone, "Dijital deneyim"],
-      [Printer, "Fiziksel ürünler"],
-      [Package, "Tam koleksiyon"],
-    ],
-  },
-  "qr-wedding-paketleri": {
-    eyebrow: "DİJİTAL ANI",
-    title: "Düğününüzdeki hiçbir an kaybolmasın.",
-    description:
-      "Misafirleriniz masadaki QR kodu okutsun, uygulama indirmeden fotoğraf ve videolarını size özel albüme yüklesin.",
-    visualLabel: "Dijital Anı",
-    primary: "Tasarımları keşfet",
-    features: [
-      [Smartphone, "Uygulama gerekmez"],
-      [QrCode, "QR'ı okut, yükle"],
-      [UploadCloud, "Tek albümde topla"],
-      [LockKeyhole, "Güvenle sakla"],
-    ],
-  },
-  "wedding-ekranlari": {
-    eyebrow: "MİSAFİR ANI DENEYİMİ",
-    title: "Anıları tek bir Wedding ekranında toplayın.",
-    description:
-      "Misafirler fotoğraf, video ve mesajlarını telefondan kolayca yüklesin; düğününüzün tüm anıları size özel alanda biriksin.",
-    visualLabel: "Wedding ekranı",
-    primary: "Wedding tasarımlarını keşfet",
-    features: [
-      [UploadCloud, "Fotoğraf ve video"],
-      [ImageIcon, "Özel galeri"],
-      [LockKeyhole, "Kontrollü erişim"],
-      [Smartphone, "Mobil uyum"],
-    ],
-  },
-  "dijital-davetiyeler": {
-    eyebrow: "PAYLAŞILABİLİR DAVET",
-    title: "Davetiniz, herkesin telefonunda.",
-    description:
-      "İsim, tarih, mekan ve davet metnini koleksiyonunuza uygun mobil bir deneyimle sunun.",
-    visualLabel: "Dijital davetiye",
-    primary: "Dijital davetiyeleri keşfet",
-    features: [
-      [CalendarDays, "Tarih ve program"],
-      [MapPin, "Konum bilgisi"],
-      [Clock3, "Geri sayım"],
-      [Mail, "Tek linkle paylaşım"],
-    ],
-  },
-  "loading-ekranlari": {
-    eyebrow: "İLK KARŞILAMA",
-    title: "Wedding deneyimi daha açılırken başlasın.",
-    description:
-      "İsim, tarih ve koleksiyon atmosferini taşıyan loading ekranıyla misafirlerinizi ilk saniyeden karşılayın.",
-    visualLabel: "Loading page",
-    primary: "Loading tasarımlarını keşfet",
-    features: [
-      [Layers3, "Akıcı geçiş"],
-      [Type, "İsim ve tarih"],
-      [Palette, "Koleksiyon uyumu"],
-      [Smartphone, "Mobil öncelikli"],
-    ],
-  },
-  "qr-kod-tasarimlari": {
-    eyebrow: "FİZİKSEL QR KOLEKSİYONU",
-    title: "Masa kartından karşılama tabelasına.",
-    description:
-      "Wedding ekranınıza yönlendiren yatay ve dikey mini QR kartlarını, karşılama tabelasıyla aynı konseptte sunun.",
-    visualLabel: "QR ürünleri",
-    primary: "QR tasarımlarını keşfet",
-    features: [
-      [QrCode, "Yatay mini QR"],
-      [QrCode, "Dikey mini QR"],
-      [MonitorSmartphone, "Karşılama tabelası"],
-      [Printer, "Baskıya uygun"],
-    ],
-  },
-  "fiziksel-davetiyeler": {
-    eyebrow: "BASKILI DAVETİYE",
-    title: "Davetinizin ilk dokunuşu.",
-    description:
-      "Davetiye ve zarf tasarımını, koleksiyonun dijital parçalarıyla aynı görsel kimlik içinde tamamlayın.",
-    visualLabel: "Fiziksel davetiye",
-    primary: "Davetiyeleri keşfet",
-    features: [
-      [Printer, "Baskı seçenekleri"],
-      [FileCheck2, "Onay akışı"],
-      [Type, "Kişisel metin"],
-      [Mail, "Davetiye ve zarf"],
-    ],
-  },
-  paketler: {
-    eyebrow: "TAM SHINEQR DENEYİMİ",
-    title: "Koleksiyonun tüm parçaları bir arada.",
-    description:
-      "Wedding, loading, dijital ve fiziksel davetiye ile QR ürünlerini sunum görseli üzerinden birlikte inceleyin.",
-    visualLabel: "Paket sunumu",
-    primary: "Paketleri keşfet",
-    features: [
-      [MonitorSmartphone, "Wedding"],
-      [Mail, "Dijital davetiye"],
-      [QrCode, "QR ürünleri"],
-      [Package, "Fiziksel davetiye"],
-    ],
-  },
-} satisfies Record<
-  ProductCategory,
-  {
-    eyebrow: string;
-    title: string;
-    description: string;
-    visualLabel: string;
-    primary: string;
-    features: readonly (readonly [typeof Smartphone, string])[];
-  }
->;
+const collections = ["qr-wedding-paketleri", "dijital-davetiyeler"] as const;
+const introductions = {
+  "qr-wedding-paketleri": "Misafirleriniz QR kodla fotoğraf ve videolarını ortak albüme yükler.",
+  "dijital-davetiyeler": "Davetinizi kişiselleştirin ve tek bağlantıyla paylaşın.",
+};
 
 export function ProductsCatalog({
-  category = "qr-wedding-paketleri",
+  category = "tum-urunler",
   preview,
 }: {
   category?: ProductCategory;
   preview?: { total: number; results: ReactNode };
 }) {
-  const catalog = catalogs[category];
-  const styleOptions = useMemo(
-    () => [...new Set(catalog.items.map((item) => item.style))],
-    [catalog.items],
-  );
-  const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
-  const [favorites, setFavorites] = useState<Set<string>>(new Set());
-  const [favoritesAvailable, setFavoritesAvailable] = useState(false);
-  const filteredThemes = useMemo(
-    () =>
-      selectedStyles.length
-        ? catalog.items.filter((item) => selectedStyles.includes(item.style))
-        : catalog.items,
-    [catalog.items, selectedStyles],
-  );
-  const hero = heroContent[category];
-  const heroItems = preview ? archivedCatalogs[category].items : catalog.items;
-  const [featured, ...heroPreviews] = heroItems.slice(0, 3);
-  const heroHref = (name: string) =>
-    preview ? "#tasarimlar" : `/urunlerimiz/${category}/${productSlug(name)}`;
-
-  useEffect(() => {
-    if (preview) return;
-    api<Array<{ product_key: string }>>("/favorites")
-      .then((items) => {
-        setFavorites(new Set(items.map((item) => item.product_key)));
-        setFavoritesAvailable(true);
-      })
-      .catch((reason) => {
-        if (!(reason instanceof ApiError && reason.status === 401))
-          console.error(reason);
-      });
-  }, [preview]);
-
-  async function toggleFavorite(product: string) {
-    if (!favoritesAvailable) {
-      window.location.assign(
-        `/auth?next=${encodeURIComponent(window.location.pathname)}`,
-      );
-      return;
-    }
-    const key = `${category}:${product}`;
-    const selected = favorites.has(key);
-    setFavorites((current) => {
-      const next = new Set(current);
-      if (selected) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-    try {
-      await api(
-        "/favorites",
-        selected
-          ? { method: "DELETE", body: JSON.stringify({ product_key: key }) }
-          : {
-              method: "POST",
-              body: JSON.stringify({ category, product_slug: product }),
-            },
-      );
-    } catch {
-      setFavorites((current) => {
-        const next = new Set(current);
-        if (selected) next.add(key);
-        else next.delete(key);
-        return next;
-      });
-    }
-  }
-
-  function toggleStyle(style: string) {
-    setSelectedStyles((current) =>
-      current.includes(style)
-        ? current.filter((item) => item !== style)
-        : [...current, style],
-    );
-  }
+  const favorites = useProductFavorites({ enabled: !preview });
+  const [style, setStyle] = useState("");
+  const [alphabetical, setAlphabetical] = useState(false);
+  const groups = collections.filter((key) => category === "tum-urunler" || key === category);
+  const stylesInUse = [...new Set(groups.flatMap((key) => catalogs[key].items.map((item) => item.style)))];
+  const navigation: ProductCategory[] = ["tum-urunler", ...collections];
+  if (preview || process.env.NODE_ENV === "development" || catalogs["fiziksel-davetiyeler"].items.length)
+    navigation.push("fiziksel-davetiyeler");
 
   return (
     <div className={styles.page} data-category={category}>
       <UnifiedHeader />
-
-      <main>
-        <div className={styles.breadcrumb}>
-          <Link href="/">Anasayfa</Link>
-          <span>/</span>
-          <strong>Ürünlerimiz</strong>
-        </div>
-        <section
-          className={styles.hero}
-          style={
-            { "--hero-accent": featured?.accent || "#8c6526" } as CSSProperties
-          }
-        >
-          <div className={styles.heroCopy}>
-            <p className={styles.eyebrow}>{hero.eyebrow}</p>
-            <h1>{hero.title}</h1>
-            <p>{hero.description}</p>
-            <div className={styles.benefits}>
-              {hero.features.map(([Icon, label]) => (
-                <span key={label}>
-                  <Icon />
-                  {label}
-                </span>
-              ))}
-            </div>
-            <div className={styles.heroActions}>
-              <a className={styles.primaryButton} href="#tasarimlar">
-                {hero.primary} <ArrowRight />
-              </a>
-              <Link className={styles.secondaryButton} href="/nasil-calisir">
-                <Play />
-                Nasıl Çalışır?
-              </Link>
-            </div>
-            {category === "qr-wedding-paketleri" ? (
-              <p className={styles.startingPrice}>
-                Paketler {money.format(startingPackage.gross_cents / 100)}'den
-                başlar <span>· KDV dahil</span>
-              </p>
-            ) : null}
-          </div>
-          <div className={styles.heroVisual}>
-            <div className={styles.heroGlow} />
-            {featured && (
-              <Link
-                className={styles.featuredPreview}
-                href={heroHref(featured.name)}
-              >
-                <span className={styles.visualLabel}>{hero.visualLabel}</span>
-                <Image
-                  src={featured.image}
-                  alt={`${featured.name} ${catalog.label} önizlemesi`}
-                  fill
-                  priority
-                  sizes="(max-width: 850px) 72vw, 34vw"
-                />
-                <div>
-                  <small>ÖNE ÇIKAN KOLEKSİYON</small>
-                  <strong>{featured.name}</strong>
-                  <span>
-                    Detayları incele <ArrowRight />
-                  </span>
-                </div>
-              </Link>
-            )}
-            <div className={styles.previewStack}>
-              {heroPreviews.map((item) => (
-                <Link href={heroHref(item.name)} key={item.name}>
-                  <Image
-                    src={item.image}
-                    alt={`${item.name} önizlemesi`}
-                    fill
-                    sizes="150px"
-                  />
-                  <span>{item.name}</span>
-                </Link>
-              ))}
-            </div>
-            <p className={styles.collectionCount}>
-              <strong>{preview?.total ?? catalog.items.length}</strong>
-              <span>
-                tasarım
-                <br />
-                bu kategoride
-              </span>
-            </p>
-          </div>
-        </section>
-
-        {category === "qr-wedding-paketleri" ? (
-          <section
-            className={styles.howItWorks}
-            aria-labelledby="memory-how-title"
-          >
-            <header>
-              <p>NASIL ÇALIŞIR?</p>
-              <h2 id="memory-how-title">Üç adımda bütün anılar bir arada.</h2>
-            </header>
-            <ol>
-              <li>
-                <span>01</span>
-                <Palette />
-                <div>
-                  <strong>Tasarımınızı seçin</strong>
-                  <p>Davetinize en uygun koleksiyonu belirleyin.</p>
-                </div>
-              </li>
-              <li>
-                <span>02</span>
-                <QrCode />
-                <div>
-                  <strong>QR kartlarını yerleştirin</strong>
-                  <p>Misafirler kodu telefonlarıyla kolayca okutsun.</p>
-                </div>
-              </li>
-              <li>
-                <span>03</span>
-                <ImageIcon />
-                <div>
-                  <strong>Anılarınızı indirin</strong>
-                  <p>Fotoğraf ve videoları tek albümde teslim alın.</p>
-                </div>
-              </li>
-            </ol>
-          </section>
-        ) : null}
-
-        <nav className={styles.categoryStrip} aria-label="Ürün kategorileri">
-          {categories.map(([Icon, label, href, slug]) => (
-            <Link
-              key={label}
-              className={slug === category ? styles.activeCategory : ""}
-              href={href}
-            >
-              <Icon />
-              <span>{label}</span>
-            </Link>
-          ))}
-        </nav>
-
-        <section className={styles.catalog} id="tasarimlar">
-          <aside className={styles.filters}>
-            <div className={styles.filterTitle}>
-              <h2>Kategoriler</h2>
-              <ChevronDown />
-            </div>
-            {categories.slice(1).map(([, label, href, slug]) => (
-              <Link
-                className={styles.filterLink}
-                data-active={slug === category || undefined}
-                href={href}
-                key={slug}
-              >
-                {label}{" "}
-                <span>
-                  (
-                  {preview && slug === category
-                    ? preview.total
-                    : catalogs[slug].items.length}
-                  )
-                </span>
+      <main className={styles.catalog} id="tasarimlar">
+        <h1>{preview ? catalogs[category].title : "Ürünlerimiz"}</h1>
+        <div className={styles.toolbar}>
+          <nav className={styles.categories} aria-label="Ürün kategorileri">
+            {navigation.map((key) => (
+              <Link key={key} href={key === "tum-urunler" ? "/urunlerimiz" : `/urunlerimiz/${key}`}
+                aria-current={key === category ? "page" : undefined}>
+                {key === "tum-urunler" ? "Tümü" : key === "fiziksel-davetiyeler" ? (
+                  <>Fiziksel<span className={styles.longLabel}>&nbsp;Davetiyeler</span></>
+                ) : catalogs[key].label}
               </Link>
             ))}
-            {!preview && (
-              <>
-                <div className={styles.filterGroup}>
-                  <div className={styles.filterTitle}>
-                    <h2>Tema Rengi</h2>
-                    <ChevronDown />
-                  </div>
-                  <div className={styles.swatches} aria-label="Tema renkleri">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                </div>
-                <div className={styles.filterGroup}>
-                  <div className={styles.filterTitle}>
-                    <h2>Tasarım Stili</h2>
-                    <ChevronDown />
-                  </div>
-                  {styleOptions.map((style) => (
-                    <label key={style}>
-                      <input
-                        checked={selectedStyles.includes(style)}
-                        onChange={() => toggleStyle(style)}
-                        type="checkbox"
-                      />{" "}
-                      {style}
-                    </label>
-                  ))}
-                </div>
-              </>
-            )}
-          </aside>
-
-          <div className={styles.results}>
-            <div className={styles.resultsHeader}>
-              <div>
-                <h2>{catalog.title}</h2>
-                <p>{catalog.description}</p>
-              </div>
-              {!preview && (
-                <select aria-label="Sıralama">
-                  <option>Önerilen Sıralama</option>
-                  <option>İsme göre A-Z</option>
+          </nav>
+          {groups.length > 0 && (
+            <div className={styles.filters}>
+              <label>
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                <select aria-label="Tasarım stili" value={style} onChange={(event) => setStyle(event.target.value)}>
+                  <option value="">Tüm stiller</option>
+                  {stylesInUse.map((name) => <option key={name}>{name}</option>)}
                 </select>
-              )}
+                <ChevronDown size={14} aria-hidden="true" />
+              </label>
+              <label>
+                <ArrowDownWideNarrow size={16} aria-hidden="true" />
+                <select aria-label="Sıralama" value={alphabetical ? "name" : "default"}
+                  onChange={(event) => setAlphabetical(event.target.value === "name")}>
+                  <option value="default">Katalog sırası</option>
+                  <option value="name">İsme göre A-Z</option>
+                </select>
+                <ChevronDown size={14} aria-hidden="true" />
+              </label>
             </div>
-            {preview ? (
-              preview.results
-            ) : (
-              <div className={styles.grid}>
-                {filteredThemes.length === 0 ? (
-                  <div className={styles.archivedEmpty}>
-                    <Package />
-                    <h3>Yeni koleksiyonlar hazırlanıyor.</h3>
-                    <p>
-                      Mevcut ürünler arşivlendi. Yeni tasarımlar yayınlandığında
-                      bu alanda listelenecek.
-                    </p>
-                  </div>
-                ) : null}
-                {filteredThemes.map((theme) => (
-                  <ProductCard
-                    key={theme.name}
-                    theme={theme}
-                    category={category}
-                    catalogLabel={catalog.label}
-                    href={`/urunlerimiz/${category}/${productSlug(theme.name)}`}
-                    favorite={favorites.has(
-                      `${category}:${productSlug(theme.name)}`,
-                    )}
-                    onToggleFavorite={() =>
-                      toggleFavorite(productSlug(theme.name))
-                    }
-                  />
-                ))}
-              </div>
-            )}
+          )}
+        </div>
+        {preview ? preview.results : groups.length === 0 ? (
+          <div className={styles.empty}>
+            <h2>{catalogs[category].label}</h2>
+            <p>Bu kategoride henüz yayınlanmış ürün yok.</p>
+            <Link href="/urunlerimiz">Tüm ürünleri gör</Link>
           </div>
-        </section>
+        ) : groups.map((key) => {
+          const catalog = catalogs[key];
+          const items = catalog.items.filter((item) => !style || item.style === style);
+          if (alphabetical) items.sort((a, b) => a.name.localeCompare(b.name, "tr-TR"));
+          if (!items.length) return null;
+          return (
+            <section className={styles.collection} key={key} aria-labelledby={key}>
+              <div className={styles.collectionHeading}>
+                <h2 id={key}>{catalog.label}</h2>
+                <p>{introductions[key]}</p>
+              </div>
+              <div className={styles.grid}>
+                {items.map((theme) => {
+                  const slug = productSlug(theme.name);
+                  return (
+                    <ProductCard key={slug} theme={theme} category={key} catalogLabel={catalog.label}
+                      href={`/urunlerimiz/${key}/${slug}`} favorite={favorites.has(key, slug)}
+                      favoritePending={favorites.pending} onToggleFavorite={() => favorites.toggle(key, slug)} />
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
       </main>
     </div>
   );

@@ -8,8 +8,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CircleAlert,
-  Eye,
-  EyeOff,
   LoaderCircle,
   MailCheck,
   Moon,
@@ -17,6 +15,8 @@ import {
   Sun,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { passwordLimits, passwordLowercase, passwordUppercase } from "@/lib/password-policy";
+import { PasswordInput } from "./PasswordInput";
 import styles from "./auth.module.css";
 
 type AuthTab = "login" | "register";
@@ -30,10 +30,10 @@ function safeReturnTo(value: string | null) {
 
 function passwordScore(password: string) {
   return [
-    password.length >= 12,
-    /[a-z]/.test(password) && /[A-Z]/.test(password),
+    password.length >= passwordLimits.min,
+    passwordLowercase.test(password) && passwordUppercase.test(password),
     /\d/.test(password),
-    /[^A-Za-z0-9]/.test(password),
+    /[^\p{L}\p{N}]/u.test(password),
   ].filter(Boolean).length;
 }
 
@@ -52,7 +52,6 @@ export default function AuthPage() {
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [remember, setRemember] = useState(true);
   const [totp, setTotp] = useState("");
   const [busy, setBusy] = useState(false);
@@ -159,13 +158,18 @@ export default function AuthPage() {
           password: passwordValue,
         }),
       });
-      if (searchParams.get("returnTo") === "/admin/drafts?resume=1") {
+      const destination = searchParams.get("returnTo");
+      if (destination === "/admin/drafts?resume=1" || destination === "/admin/drafts?resume=1&checkout=1") {
         try {
           await api("/auth/login", {
             method: "POST",
-            body: JSON.stringify({ email, password: passwordValue, remember: false }),
+            body: JSON.stringify({
+              email,
+              password: passwordValue,
+              remember: false,
+            }),
           });
-          window.location.replace("/admin/drafts?resume=1");
+          window.location.replace(destination);
           return;
         } catch {
           // Keep the registration success screen available for manual sign-in.
@@ -330,51 +334,26 @@ export default function AuthPage() {
                                 Parolamı unuttum
                               </Link>
                             </div>
-                            <div className={styles.passwordWrap}>
-                              <input
-                                id="auth-password"
-                                type={passwordVisible ? "text" : "password"}
-                                autoComplete="current-password"
-                                required
-                                maxLength={256}
-                                disabled={busy}
-                                aria-invalid={Boolean(error)}
-                                value={password}
-                                onChange={(event) => {
-                                  setPassword(event.target.value);
-                                  setError("");
-                                }}
-                                onKeyDown={(event) =>
-                                  setCapsLock(
-                                    event.getModifierState("CapsLock"),
-                                  )
-                                }
-                                onKeyUp={(event) =>
-                                  setCapsLock(
-                                    event.getModifierState("CapsLock"),
-                                  )
-                                }
-                                onBlur={() => setCapsLock(false)}
-                              />
-                              <button
-                                type="button"
-                                className={styles.passwordToggle}
-                                onClick={() =>
-                                  setPasswordVisible((current) => !current)
-                                }
-                                aria-label={
-                                  passwordVisible
-                                    ? "Parolayı gizle"
-                                    : "Parolayı göster"
-                                }
-                              >
-                                {passwordVisible ? (
-                                  <EyeOff size={18} />
-                                ) : (
-                                  <Eye size={18} />
-                                )}
-                              </button>
-                            </div>
+                            <PasswordInput
+                              id="auth-password"
+                              autoComplete="current-password"
+                              required
+                              maxLength={256}
+                              disabled={busy}
+                              aria-invalid={Boolean(error)}
+                              value={password}
+                              onChange={(event) => {
+                                setPassword(event.target.value);
+                                setError("");
+                              }}
+                              onKeyDown={(event) =>
+                                setCapsLock(event.getModifierState("CapsLock"))
+                              }
+                              onKeyUp={(event) =>
+                                setCapsLock(event.getModifierState("CapsLock"))
+                              }
+                              onBlur={() => setCapsLock(false)}
+                            />
                             {capsLock ? (
                               <span
                                 className={styles.capsWarning}
@@ -493,14 +472,14 @@ export default function AuthPage() {
                           disabled={busy}
                         />
                       </label>
-                      <label className={styles.field}>
-                        <span>Parola</span>
-                        <input
+                      <div className={styles.field}>
+                        <label htmlFor="register-password">Parola</label>
+                        <PasswordInput
+                          id="register-password"
                           name="password"
-                          type="password"
                           autoComplete="new-password"
-                          minLength={12}
-                          maxLength={64}
+                          minLength={passwordLimits.min}
+                          maxLength={passwordLimits.max}
                           required
                           disabled={busy}
                           value={registerPassword}
@@ -509,7 +488,8 @@ export default function AuthPage() {
                           }
                         />
                         <small>
-                          En az 12 karakter; büyük/küçük harf ve rakam kullanın.
+                          En az {passwordLimits.min} karakter, büyük ve küçük
+                          harf ile rakam kullanın.
                         </small>
                         <span className={styles.strength} data-score={strength}>
                           Parola gücü:{" "}
@@ -519,19 +499,21 @@ export default function AuthPage() {
                               ? "Orta"
                               : "Güçlü"}
                         </span>
-                      </label>
-                      <label className={styles.field}>
-                        <span>Parola tekrar</span>
-                        <input
+                      </div>
+                      <div className={styles.field}>
+                        <label htmlFor="register-confirm-password">
+                          Parola tekrar
+                        </label>
+                        <PasswordInput
+                          id="register-confirm-password"
                           name="confirm_password"
-                          type="password"
                           autoComplete="new-password"
-                          minLength={12}
-                          maxLength={64}
+                          minLength={passwordLimits.min}
+                          maxLength={passwordLimits.max}
                           required
                           disabled={busy}
                         />
-                      </label>
+                      </div>
                       <label className={styles.consent}>
                         <input
                           name="terms"

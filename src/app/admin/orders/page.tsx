@@ -120,6 +120,11 @@ export default function OrdersPage() {
                         ? ` · ${order.organization.city}`
                         : ""}
                     </p>
+                    {order.digital_memory_organization_id ? (
+                      <Link href={`/admin/${order.digital_memory_organization_id}`}>
+                        Organizasyonu aç
+                      </Link>
+                    ) : null}
                   </div>
                   <div className={styles.products}>
                     {order.invitation_draft_id ? <div>

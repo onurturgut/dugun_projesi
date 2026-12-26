@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Package, ShoppingBag, Trash2 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { CartItem } from "@/lib/models";
+import { digitalMemoryOrganization } from "@/lib/qr-wedding-packages";
+import { digitalMemoryOrderLabels } from "@/lib/checkout-order";
 import { UnifiedHeader } from "@/components/marketing/UnifiedHeader";
 import styles from "./sepet.module.css";
 
@@ -18,17 +20,36 @@ export default function CartPage() {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
+  const [error, setError] = useState("");
+  const started = useRef(false);
+
   async function load() {
+    setLoading(true);
+    setError("");
+    setUnauthorized(false);
     try {
+      const requestId = new URLSearchParams(window.location.search).get("resume");
+      if (requestId) {
+        const key = `shineqr:cart:${requestId}`;
+        const body = sessionStorage.getItem(key);
+        if (!body) throw new Error("Form bilgileri bulunamadı. Ürünü yeniden seçin.");
+        await api("/cart", { method: "POST", body });
+        window.history.replaceState(null, "", "/sepet");
+        sessionStorage.removeItem(key);
+      }
       setItems(await api<CartItem[]>("/cart"));
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401)
         setUnauthorized(true);
+      else
+        setError(reason instanceof Error ? reason.message : "Sepet yüklenemedi.");
     } finally {
       setLoading(false);
     }
   }
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     void load();
   }, []);
   async function remove(id: string) {
@@ -64,7 +85,15 @@ export default function CartPage() {
           <section className={styles.empty}>
             <ShoppingBag />
             <h2>Sepetinizi görmek için giriş yapın.</h2>
-            <Link href="/auth?next=%2Fsepet">Giriş yap</Link>
+            <Link href={`/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
+              Giriş yap
+            </Link>
+          </section>
+        ) : error ? (
+          <section className={styles.empty}>
+            <p role="alert">{error}</p>
+            <button type="button" onClick={() => void load()}>Tekrar dene</button>
+            <Link href="/sepet">Sepete dön</Link>
           </section>
         ) : items.length === 0 ? (
           <section className={styles.empty}>
@@ -89,9 +118,7 @@ export default function CartPage() {
                     <h2>
                       {item.product_category === "fiziksel-davetiyeler"
                         ? item.product_snapshot.name
-                        : item.collection_id
-                            .replace(/-v\d+$/, "")
-                            .replaceAll("-", " ")}
+                        : digitalMemoryOrderLabels(item).product}
                     </h2>
                     <p>
                       <CalendarDays />{" "}
@@ -106,11 +133,10 @@ export default function CartPage() {
                     </p>
                     {item.product_category === "qr-wedding-paketleri" ? (
                       <ul>
+                        <li>{digitalMemoryOrganization(item.personalization).title}</li>
                         <li>
                           {item.package_snapshot.qr_quantity} QR kart ·{" "}
-                          {item.personalization.qr_orientation === "horizontal"
-                            ? "Yatay"
-                            : "Dikey"}
+                          {digitalMemoryOrderLabels(item).orientation}
                         </li>
                         <li>
                           {item.package_snapshot.welcome_sign_quantity}{" "}
@@ -121,6 +147,9 @@ export default function CartPage() {
                           {item.package_snapshot.retention_months} ay saklama
                         </li>
                         <li>Loading Page + Wedding Page + toplu indirme</li>
+                        {item.personalization.resolved_copy ? (
+                          <li>QR metni · {item.personalization.resolved_copy}</li>
+                        ) : null}
                       </ul>
                     ) : (
                       <ul>

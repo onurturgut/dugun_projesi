@@ -67,11 +67,14 @@ test.describe("digital invitation editor studio", () => {
   test("fits a narrow mobile viewport without page overflow", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/${eventId}/invitation`);
-    await expect(page.getByRole("heading", { name: "İlk izlenimi düzenleyin" })).toBeVisible();
+    await page.getByRole("button", { name: "Kapak", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Kapak" })).toBeVisible();
     const dimensions = await page.evaluate(() => ({ client: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth }));
     expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client);
     await page.screenshot({ path: "output/design-qa/editor-redesign/390-editor.png", fullPage: false });
-    await page.getByRole("button", { name: "Önizle" }).click();
+    await page.getByRole("button", { name: "Paneli kapat" }).click();
+    await page.getByLabel("Diğer işlemler").click();
+    await page.getByRole("button", { name: "Telefon maketi" }).click();
     await expect(page.locator('img[alt="Mor iPhone çerçevesi ve Dynamic Island"]')).toBeVisible();
   });
 });

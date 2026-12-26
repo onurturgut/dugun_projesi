@@ -1,0 +1,513 @@
+@font-face {
+  font-family: MemoryJost;
+  src: url("/digital-invitation/eko-40301-v2/jost.ttf") format("truetype");
+  font-display: swap;
+}
+
+.page {
+  --paper: #f5f0e8;
+  --ink: #503b2d;
+  --accent: #84622f;
+  --texture: url("/digital-invitation/eko-40301-v2/pearl-paper.webp");
+  --display: MemoryJost, var(--font-sans);
+  --border: color-mix(in srgb, var(--ink) 35%, transparent);
+  --gold: var(--accent);
+  --gold-light: var(--accent);
+  --cream: var(--ink);
+  --muted-foreground: var(--ink);
+  --background: var(--paper);
+  --surface: var(--paper);
+  --gradient-gold: linear-gradient(var(--accent), var(--accent));
+  --primary-foreground: white;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100svh;
+  background: var(--paper) var(--texture) center / cover;
+  color: var(--ink);
+  font-family: var(--display);
+  overflow-wrap: anywhere;
+}
+
+.page[data-memory-theme="silver"] {
+  --paper: #efe9e7;
+  --ink: #362630;
+  --accent: #49303f;
+  --texture: url("/digital-invitation/eko-40302-v2/pearl-stock.webp");
+  --display: var(--font-display);
+}
+
+.page[data-memory-theme="eucalyptus"] {
+  --paper: #f8f5ec;
+  --ink: #29332d;
+  --accent: #3e5540;
+  --texture: url("/digital-invitation/eko-40303-v2/cotton-paper.webp");
+  --display: var(--font-display);
+}
+
+.sheet {
+  width: min(100%, 510px);
+  position: relative;
+  isolation: isolate;
+  padding: clamp(42px, 7svh, 80px) clamp(28px, 7vw, 46px);
+  text-align: center;
+}
+
+.sheet::before,
+.sheet::after {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+}
+
+[data-memory-theme="ivory"] .sheet::before,
+[data-memory-theme="silver"] .sheet::before {
+  inset: 12px;
+  border: 1px solid var(--border);
+  outline: 1px solid var(--border);
+  outline-offset: 4px;
+}
+
+[data-memory-theme="silver"] .sheet::after {
+  inset: 13px;
+  background:
+    url("/digital-invitation/eko-40302-v2/silver-lily-corner.webp") right top /
+      38% auto no-repeat,
+    url("/digital-invitation/eko-40302-v2/silver-lily-edge.webp") left bottom /
+      45% auto no-repeat;
+  filter: brightness(0.72) contrast(1.2);
+  opacity: 0.85;
+}
+
+[data-memory-theme="eucalyptus"] .sheet::after {
+  inset: 0 0 auto auto;
+  width: 32%;
+  height: 210px;
+  background: url("/digital-invitation/eko-40303-v1/decorative-eucalyptus.webp")
+    center / contain no-repeat;
+  transform: scaleX(-1);
+  opacity: 0.8;
+}
+
+.heading {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+}
+[data-memory-theme="eucalyptus"] .heading {
+  margin-right: 24%;
+}
+[data-memory-theme="silver"] .heading {
+  margin-inline: 12%;
+}
+
+.heading h1 {
+  margin: 0;
+  font: 500 clamp(30px, 8vw, 44px) / 1.06 var(--display);
+  color: var(--ink);
+}
+.heading h1 span {
+  display: block;
+}
+.heading p,
+.heading time {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.monogram {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 106px;
+  height: 84px;
+  margin-bottom: 15px;
+  background: url("/digital-invitation/eko-40301-v2/gold-sprig.webp") center /
+    contain no-repeat;
+  color: var(--accent);
+  font:
+    300 34px MemoryJost,
+    sans-serif;
+}
+.sheet h2 {
+  margin: 24px auto 18px;
+  font: italic 500 clamp(25px, 6vw, 32px) / 1.2 var(--display);
+}
+.notice {
+  margin: 0 0 14px;
+  font: 500 14px / 1.5 var(--font-sans);
+}
+.upload {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.upload:disabled {
+  opacity: 0.62;
+}
+
+.opening {
+  grid-row: 1 / -1;
+  height: 100%;
+  overflow-y: auto;
+}
+.opening .sheet {
+  padding-block: 50px;
+}
+.loader {
+  margin-top: 44px;
+  font-size: 21px;
+  font-style: italic;
+}
+.loader::before {
+  content: "";
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+[data-memory-theme="eucalyptus"] .loader::before {
+  border: 0;
+  border-radius: 0;
+  height: 2px;
+  width: 130px;
+  background: var(--accent);
+  animation: progress 2s ease-out both;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes progress {
+  from {
+    transform: scaleX(0.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader::before {
+    animation: none;
+  }
+}
+
+.sheet :global(#paylas) {
+  padding: 0;
+}
+.sheet :global(.memory-upload-card) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  font: 400 15px / 1.4 var(--font-sans);
+  color: var(--ink);
+}
+.sheet :global(.memory-upload-card .form-field) {
+  color: var(--ink);
+  text-align: left;
+}
+.sheet :global(.memory-upload-card .form-field input),
+.sheet :global(.memory-upload-card .form-field textarea) {
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 16px;
+}
+.sheet :global(.memory-upload-card .form-field input::placeholder),
+.sheet :global(.memory-upload-card .form-field textarea::placeholder) {
+  color: var(--ink);
+  opacity: 0.8;
+}
+.sheet :global(.memory-field > svg) {
+  display: none;
+}
+.sheet :global(.memory-dropzone) {
+  min-height: 52px;
+  padding: 10px;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.sheet :global(.memory-upload-icon) {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.sheet :global(.memory-upload-icon svg) {
+  width: 24px;
+  height: 24px;
+}
+.sheet :global(.memory-dropzone .font-display) {
+  margin: 0;
+  color: var(--ink);
+  font: 500 16px / 1.25 var(--font-sans);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.sheet :global(.memory-idle-submit) {
+  width: 100%;
+  min-height: 50px;
+  color: white;
+  background: var(--accent);
+  border-radius: 9px;
+  font: 500 21px var(--display);
+}
+.sheet :global(.memory-upload-card p) {
+  color: var(--ink);
+}
+
+/* Fildişi Mühür v2. The handset in the square preview has a 204 × 442 screen
+   on a 540 × 540 frame. Only the surrounding scene comes from the video. */
+.ivoryBackdrop {
+  display: none;
+}
+
+.page[data-memory-theme="ivory"] {
+  --paper: #ede6dc;
+  --ink: #574834;
+  --accent: #80613d;
+  --border: #a69680;
+  --display: MemoryJost, var(--font-sans);
+  background: var(--paper);
+  position: relative;
+  isolation: isolate;
+}
+
+[data-memory-theme="ivory"] .sheet {
+  width: min(100%, 460px);
+  container-type: inline-size;
+  padding: 0;
+  min-height: 100svh;
+  background:
+    linear-gradient(#eee7dccc, #eee7dccc),
+    var(--texture) center / 150px auto;
+}
+
+[data-memory-theme="ivory"] .sheet::before {
+  inset: 2.8cqw;
+  border: 1px solid #977c573b;
+  outline: 0;
+  border-radius: 5cqw;
+}
+
+[data-memory-theme="ivory"] .heading {
+  gap: 0;
+  padding: 28cqw 7cqw 0;
+}
+
+[data-memory-theme="ivory"] .monogram {
+  width: 27cqw;
+  height: 30cqw;
+  margin: 0 0 6cqw;
+  color: #957c55;
+  font-size: 13cqw;
+  font-weight: 300;
+}
+[data-memory-theme="ivory"] .heading h1 {
+  font: 300 9.7cqw / 1.21 var(--display);
+  letter-spacing: 0.055em;
+}
+[data-memory-theme="ivory"] .sheet h2 {
+  margin: 5cqw 5cqw 11cqw;
+  font: 400 5.1cqw / 1.3 var(--display);
+  letter-spacing: 0.1em;
+}
+
+[data-memory-theme="ivory"] .upload {
+  margin-inline: 10cqw;
+}
+[data-memory-theme="ivory"] .notice {
+  margin: -6cqw 10cqw 4cqw;
+  font: 400 max(12px, 4.4cqw) / 1.4 var(--display);
+}
+[data-memory-theme="ivory"] .upload:disabled {
+  opacity: 1;
+}
+[data-memory-theme="ivory"] .sheet :global(.memory-upload-card) {
+  font-family: var(--display);
+}
+[data-memory-theme="ivory"] .sheet :global(.memory-upload-card > .mt-6) {
+  margin: 0;
+}
+[data-memory-theme="ivory"]
+  .sheet
+  :global(.memory-upload-card .form-field input),
+[data-memory-theme="ivory"]
+  .sheet
+  :global(.memory-upload-card .form-field textarea) {
+  font: 400 max(14px, 4.8cqw) / 1.35 var(--display);
+  background: transparent;
+  padding: 2.8cqw 5cqw;
+  border-radius: 1.2cqw;
+  min-height: max(44px, 13cqw);
+}
+[data-memory-theme="ivory"]
+  .sheet
+  :global(.memory-upload-card .form-field textarea) {
+  min-height: 30cqw;
+  resize: vertical;
+}
+[data-memory-theme="ivory"] .sheet :global(.memory-dropzone) {
+  margin-top: 8cqw;
+  padding: 2cqw;
+  min-height: max(44px, 16cqw);
+  gap: 4cqw;
+  border-radius: 1.2cqw;
+  border-color: var(--border);
+}
+[data-memory-theme="ivory"] .sheet :global(.memory-dropzone .font-display) {
+  font: 400 max(14px, 4.8cqw) / 1.2 var(--display);
+  letter-spacing: 0.02em;
+}
+[data-memory-theme="ivory"] .sheet :global(.memory-idle-submit),
+[data-memory-theme="ivory"]
+  .sheet
+  :global(.memory-upload-card button[type="button"].mt-6) {
+  display: block;
+  width: 51cqw;
+  margin: 8cqw auto 0;
+  min-height: max(44px, 12cqw);
+  color: #fffaf2;
+  background: var(--accent);
+  border-radius: 1.2cqw;
+  font: 400 max(16px, 5.4cqw) / 1.2 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: none;
+}
+[data-memory-theme="ivory"] .sheet :global(.memory-upload-card > p:last-child) {
+  margin: 5cqw auto 9cqw;
+  font: 400 max(10px, 3.3cqw) / 1.4 var(--display);
+}
+
+[data-memory-theme="ivory"].opening {
+  background: transparent;
+}
+[data-memory-theme="ivory"].opening .sheet {
+  padding: 0;
+}
+[data-memory-theme="ivory"].opening .monogram {
+  width: 34cqw;
+  height: 36cqw;
+  margin-bottom: 9cqw;
+  font-size: 16cqw;
+}
+[data-memory-theme="ivory"].opening .heading h1 {
+  font-size: 12cqw;
+  letter-spacing: 0.13em;
+  color: #876d45;
+}
+.openingDate {
+  display: flex;
+  align-items: center;
+  gap: 5cqw;
+  color: #876d45;
+  padding-top: 7cqw;
+  text-align: left;
+}
+.openingDate span:first-child {
+  padding-right: 5cqw;
+  border-right: 1px solid #b9a990;
+  font: 300 16cqw / 1 var(--display);
+}
+.openingDate span:last-child {
+  font: 300 6cqw / 1.45 var(--display);
+  letter-spacing: 0.13em;
+}
+[data-memory-theme="ivory"] .loader {
+  margin-top: 9.5cqw;
+  font: 400 6cqw / 1.25 var(--display);
+  letter-spacing: 0.07em;
+}
+[data-memory-theme="ivory"] .loader::before {
+  width: 20cqw;
+  height: 20cqw;
+  border: 0;
+  background: conic-gradient(
+    transparent,
+    #ab8642 78%,
+    #c19d5b 92%,
+    transparent
+  );
+  mask: radial-gradient(circle, transparent 64%, black 66%);
+  margin-bottom: 5cqw;
+  animation-duration: 1.6s;
+}
+.loader em {
+  display: block;
+  margin-top: 4cqw;
+  font:
+    italic 400 5.3cqw / 1.35 Georgia,
+    serif;
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 760px) and (min-height: 720px) {
+  .page[data-memory-theme="ivory"] {
+    --scene: min(100svh, 100vw);
+    background: radial-gradient(ellipse at 30% 38%, #f1ece5, #d7cec4);
+  }
+  .ivoryBackdrop {
+    position: absolute;
+    width: var(--scene);
+    height: var(--scene);
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    /* Exclude the example couple and form from the promotional video. */
+    clip-path: polygon(
+      evenodd,
+      0 0,
+      100% 0,
+      100% 100%,
+      0 100%,
+      0 0,
+      32% 16%,
+      32% 86%,
+      68% 86%,
+      68% 16%,
+      32% 16%
+    );
+  }
+  @supports (clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%)) {
+    .ivoryBackdrop {
+      display: block;
+    }
+  }
+  [data-memory-theme="ivory"] .sheet {
+    width: calc(var(--scene) * 0.378);
+    min-height: calc(var(--scene) * 0.818);
+    border-radius: 10% / 5%;
+  }
+  [data-memory-theme="ivory"] .sheet::after {
+    z-index: 0;
+    top: 3.5cqw;
+    left: 50%;
+    width: 25cqw;
+    height: 7cqw;
+    transform: translateX(-50%);
+    border-radius: 5cqw;
+    background: radial-gradient(circle at 85% 50%, #17202a, #0c0c0d 12%);
+  }
+  [data-memory-theme="ivory"].opening {
+    background: transparent;
+  }
+  [data-memory-theme="ivory"]
+    .sheet
+    :global(.memory-upload-card > p:last-child) {
+    margin-bottom: 6cqw;
+  }
+}

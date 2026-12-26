@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   useEffect,
   useMemo,
@@ -18,6 +19,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Eye,
   FileCheck2,
   Heart,
   Images,
@@ -53,10 +55,11 @@ import {
 } from "@/lib/physical-catalog";
 import { formatPhysicalCents } from "@/lib/physical-invitation-pricing";
 import { DigitalInvitationEditor } from "@/app/admin/[id]/invitation/DigitalInvitationEditor";
-import { resolveInvitationTheme } from "@/components/invitation/engine/themes";
+import { invitationThemePreview, resolveInvitationTheme, themeKey, type InvitationTheme } from "@/components/invitation/engine/themes";
 import { InvitationRenderer } from "@/components/invitation/InvitationRenderer";
 import { defaultDigitalInvitationContent } from "@/lib/digital-invitation";
 import styles from "./product-detail.module.css";
+import { useProductFavorites } from "./useProductFavorites";
 import { UnifiedHeader } from "./UnifiedHeader";
 import { QrWeddingPackageConfigurator } from "./QrWeddingPackageConfigurator";
 import { api, ApiError, type Account } from "@/lib/api";
@@ -230,12 +233,19 @@ export function ProductDetail({
   physicalProduct?: PhysicalPurchaseProduct;
 }) {
   const galleryDialog = useRef<HTMLDialogElement>(null);
+  const invitationTheme = category === "dijital-davetiyeler"
+    ? resolveInvitationTheme(item.invitationThemeKey ?? "")
+    : null;
+  const [editingInvitation, setEditingInvitation] = useState(false);
+  const editInvitation = useRef<HTMLButtonElement>(null);
   const touchStart = useRef<number | null>(null);
   const purchase = physicalPurchaseOptions(physicalProduct);
   const unitPriceCents = physicalProduct
     ? physicalProduct.salePriceCents
     : (item.unitPriceCents ?? PHYSICAL_INVITATION_UNIT_PRICE_CENTS);
-  const [favorite, setFavorite] = useState(false);
+  const favorites = useProductFavorites({ preview: Boolean(physicalProduct) });
+  const favoriteSlug = physicalProduct?.slug ?? productSlug(item.name);
+  const favorite = favorites.has(category, favoriteSlug);
   const [authenticated, setAuthenticated] = useState(false);
   const digitalMemoryGallery = [
     item.surfaces.wedding,
@@ -295,10 +305,7 @@ export function ProductDetail({
   }
   const meta = categoryMeta[category];
   const slug = productSlug(item.name);
-  const categoryHref =
-    category === "qr-wedding-paketleri"
-      ? "/urunlerimiz"
-      : `/urunlerimiz/${category}`;
+  const categoryHref = `/urunlerimiz/${category}`;
   const availableSurfaces = physicalProduct
     ? []
     : surfaceNav.filter(([, , key]) => Boolean(item.surfaces[key]));
@@ -348,6 +355,20 @@ export function ProductDetail({
     ? selectionTarget
     : `/auth?returnTo=${encodeURIComponent(selectionTarget)}`;
 
+  useEffect(() => {
+    if (!invitationTheme) return;
+    const syncEditor = () => setEditingInvitation(window.location.hash === "#duzenle");
+    syncEditor();
+    window.addEventListener("hashchange", syncEditor);
+    return () => window.removeEventListener("hashchange", syncEditor);
+  }, [invitationTheme]);
+
+  function closeEditor() {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setEditingInvitation(false);
+    requestAnimationFrame(() => editInvitation.current?.focus());
+  }
+
   return (
     <div
       className={styles.page}
@@ -363,7 +384,7 @@ export function ProductDetail({
           <ChevronRight />
           <strong>{item.name}</strong>
         </nav>
-        {availableSurfaces.length > 0 && (
+        {!invitationTheme && availableSurfaces.length > 0 && (
           <nav
             className={styles.surfaceNav}
             aria-label={`${item.name} ürün seçenekleri`}
@@ -413,6 +434,7 @@ export function ProductDetail({
           </section>
         )}
         <section className={styles.productHero}>
+          {invitationTheme ? <InvitationProductPreview theme={invitationTheme} /> : (
           <div
             className={styles.gallery}
             data-single={galleryImages.length === 1 || undefined}
@@ -509,6 +531,7 @@ export function ProductDetail({
               ) : null}
             </div>
           </div>
+          )}
           {physicalProduct && (
             <dialog
               ref={galleryDialog}
@@ -561,20 +584,33 @@ export function ProductDetail({
               <div>
                 <button
                   type="button"
-                  onClick={() => setFavorite((value) => !value)}
+                  disabled={favorites.pending}
+                  onClick={() => favorites.toggle(category, favoriteSlug)}
                   aria-pressed={favorite}
-                  aria-label="Favorilere ekle"
+                  aria-label={favorite ? "Favorilerden kaldır" : "Favorilere ekle"}
                 >
                   <Heart fill={favorite ? "currentColor" : "none"} />
                 </button>
-                <button type="button" aria-label="Paylaş">
+                <button type="button" aria-label="Paylaş" onClick={async () => {
+                  const url = window.location.href.split("#")[0];
+                  try {
+                    if (navigator.share) await navigator.share({ title: item.name, url });
+                    else {
+                      await navigator.clipboard.writeText(url);
+                      toast.success("Ürün bağlantısı kopyalandı.");
+                    }
+                  } catch (error) {
+                    if (!(error instanceof DOMException && error.name === "AbortError"))
+                      toast.error("Ürün bağlantısı paylaşılamadı.");
+                  }
+                }}>
                   <Share2 />
                 </button>
               </div>
             </div>
             <h1>{item.name}</h1>
             <p className={styles.lead}>{item.description}</p>
-            <p className={styles.description}>{meta.description}</p>
+            {!invitationTheme && <p className={styles.description}>{meta.description}</p>}
             {category === "dijital-davetiyeler" ? (
               <div className={styles.digitalInvitationPrice}>
                 <span>
@@ -741,7 +777,14 @@ export function ProductDetail({
                 ))}
               </div>
             ) : null}
-            {category !== "qr-wedding-paketleri" &&
+            {invitationTheme ? (
+              <div className={styles.actions}>
+                <button type="button" ref={editInvitation} onClick={() => { window.location.hash = "duzenle"; }}>
+                  Davetiyeyi düzenle <ArrowRight />
+                </button>
+                <Link href={selectionHref}>{meta.secondary}</Link>
+              </div>
+            ) : category !== "qr-wedding-paketleri" &&
             category !== "fiziksel-davetiyeler" ? (
               <div className={styles.actions}>
                 <a href="#urun-deneyimi">
@@ -758,7 +801,9 @@ export function ProductDetail({
             </p>
           </div>
         </section>
-        {category === "qr-wedding-paketleri" ? (
+        {invitationTheme ? (
+          editingInvitation && <DigitalInvitationEditor demo demoTheme={invitationTheme} onClose={closeEditor} />
+        ) : category === "qr-wedding-paketleri" ? (
           <>
             <DigitalMemoryExperienceLinks item={item} />
             <QrWeddingPackageConfigurator
@@ -781,7 +826,7 @@ export function ProductDetail({
             estimatedTotalCents={physicalInvitationTotal}
           />
         )}
-        <section className={styles.detailPanel}>
+        {!invitationTheme && <section className={styles.detailPanel}>
           <div className={styles.about}>
             <p className={styles.kicker}>TASARIM HAKKINDA</p>
             <h2>
@@ -834,7 +879,7 @@ export function ProductDetail({
                 </Link>
               ))}
           </div>
-        </section>
+        </section>}
         <section className={styles.process}>
           <div>
             <p className={styles.kicker}>NASIL ÇALIŞIR?</p>
@@ -922,6 +967,38 @@ function DigitalMemoryExperienceLinks({ item }: { item: CatalogItem }) {
   );
 }
 
+function InvitationProductPreview({ theme }: { theme: InvitationTheme }) {
+  const [screen, setScreen] = useState<HTMLDivElement | null>(null);
+  const [play, setPlay] = useState(false);
+  const content = useMemo(() => ({
+    ...invitationThemePreview(theme),
+    theme_id: themeKey(theme),
+  }), [theme]);
+
+  return (
+    <section id="urun-deneyimi" aria-label="Davetiye önizlemesi" className={styles.invitationPreview}>
+      <div className={styles.invitationDevice}>
+        <div ref={setScreen} role="region" tabIndex={0} aria-label="Davetiye içeriği"
+          className={styles.invitationScreen}>
+          <InvitationRenderer key={String(play)} content={content} preview={!play} demo scrollRoot={screen} />
+        </div>
+        <Image src="/editor/phone-14-frame.png" alt="" width={2000} height={2000}
+          unoptimized priority className={styles.invitationFrame} />
+      </div>
+      <div className={styles.previewTools}>
+        <span>Telefonun içinde kaydırın</span>
+        <button type="button" onClick={() => {
+          screen?.scrollTo(0, 0);
+          setPlay(!play);
+        }}>
+          {play ? <Eye size={16} /> : <Play size={16} />}
+          {play ? "Kapağa dön" : "Açılışı izle"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function CategoryExperience({
   category,
   item,
@@ -943,14 +1020,7 @@ function CategoryExperience({
   unitPriceCents: number | null;
   estimatedTotalCents: number | null;
 }) {
-  if (category === "dijital-davetiyeler") {
-    const theme = resolveInvitationTheme(item.invitationThemeKey ?? "");
-    return theme ? (
-      <section id="urun-deneyimi" aria-label="Canlı davetiye önizlemesi">
-        <DigitalInvitationEditor demo demoTheme={theme} />
-      </section>
-    ) : <DigitalInvitationExperience item={item} />;
-  }
+  if (category === "dijital-davetiyeler") return <DigitalInvitationExperience item={item} />;
   if (category === "fiziksel-davetiyeler")
     return (
       <PhysicalInvitationExperience

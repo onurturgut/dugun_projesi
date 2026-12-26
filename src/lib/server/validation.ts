@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordLimits, passwordLowercase, passwordUppercase } from "../password-policy";
 export const loginName = z
   .string()
   .trim()
@@ -9,7 +10,11 @@ export const loginName = z
     /^[a-z0-9@._+-]+$/,
     "Kullanıcı adında yalnızca Latin harfleri, rakam ve @._+- kullanın.",
   );
-export const passwordSchema = z.string().min(8).max(64);
+export const passwordSchema = z.string().min(passwordLimits.min).max(passwordLimits.max);
+export const registrationPassword = passwordSchema
+  .regex(passwordLowercase, "Parola en az bir küçük harf içermeli.")
+  .regex(passwordUppercase, "Parola en az bir büyük harf içermeli.")
+  .regex(/[0-9]/, "Parola en az bir rakam içermeli.");
 const imageUrl = z
   .string()
   .max(2048)

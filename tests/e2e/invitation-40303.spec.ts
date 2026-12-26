@@ -8,7 +8,7 @@ test("Okaliptüs is a live invitation with a responsive guest view", async ({ pa
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() !== "error") return;
-    const expectedGuestCheck = message.location().url.endsWith("/api/auth/me")
+    const expectedGuestCheck = /\/api\/(auth\/me|favorites)$/.test(message.location().url)
       && message.text().includes("401");
     if (!expectedGuestCheck) errors.push(message.text());
   });
@@ -18,13 +18,24 @@ test("Okaliptüs is a live invitation with a responsive guest view", async ({ pa
     url: baseURL!,
   }]);
   await page.goto("/urunlerimiz/dijital-davetiyeler/okaliptus");
-  const productPreview = page.locator(`#urun-deneyimi [data-theme="${key}"]`);
+  await expect(page.locator(`#urun-deneyimi [data-theme="${key}"] footer`)).toBeVisible();
+  await page.getByRole("button", { name: "Davetiyeyi düzenle" }).click();
+  const productPreview = page.locator(`[data-invitation-studio] [data-theme="${key}"]`);
   await expect(productPreview).toBeVisible();
   await expect(productPreview.locator("h1")).toContainText("Defne");
+  const mobile = page.viewportSize()!.width <= 820;
+  if (mobile) {
+    await page.getByLabel("Diğer işlemler").click();
+    await page.getByRole("button", { name: "Telefon maketi" }).click();
+  }
   await productPreview.getByRole("button", { name: "Davetiyeyi aç", exact: true }).click();
   await page.getByRole("button", { name: "Diğer", exact: true }).click();
   await page.getByLabel("Kapanış mesajı", { exact: true }).fill("Bahçede görüşmek üzere");
   await expect(productPreview.locator("footer")).toContainText("Bahçede görüşmek üzere");
+  if (mobile) {
+    await page.getByRole("button", { name: "Paneli kapat" }).click();
+    await page.getByLabel("Diğer işlemler").click();
+  }
   await page.getByRole("button", { name: "Açılışı oynat" }).click();
   await expect(productPreview.locator("[data-invitation-opening]")).toBeVisible();
 

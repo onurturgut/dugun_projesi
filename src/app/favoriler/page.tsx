@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { UnifiedHeader } from "@/components/marketing/UnifiedHeader";
-import { api, ApiError } from "@/lib/api";
-import type { ProductFavorite } from "@/lib/models";
+import { useProductFavorites } from "@/components/marketing/useProductFavorites";
+import { publicCatalogs, productSlug, type ProductCategory } from "@/lib/product-collections";
 import styles from "./favoriler.module.css";
 
 const categoryLabels: Record<string, string> = {
   "tum-urunler": "Tüm ürünler",
+  "qr-wedding-paketleri": "Dijital Anı",
   "wedding-ekranlari": "Wedding ekranları",
   "dijital-davetiyeler": "Dijital davetiyeler",
   "loading-ekranlari": "Loading ekranları",
@@ -18,7 +19,11 @@ const categoryLabels: Record<string, string> = {
   paketler: "Paketler",
 };
 
-function productName(slug: string) {
+function productName(category: string, slug: string) {
+  const item = publicCatalogs[category as ProductCategory]?.items.find(
+    (entry) => productSlug(entry.name) === slug,
+  );
+  if (item) return item.name;
   return slug
     .split("-")
     .filter(Boolean)
@@ -27,29 +32,15 @@ function productName(slug: string) {
 }
 
 export default function FavoritesPage() {
-  const [items, setItems] = useState<ProductFavorite[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [unauthorized, setUnauthorized] = useState(false);
+  const { query, guest, toggle, resume, pending, error } = useProductFavorites();
+  const items = query.data ?? [];
+  const started = useRef(false);
 
   useEffect(() => {
-    api<ProductFavorite[]>("/favorites")
-      .then(setItems)
-      .catch((reason) => {
-        if (reason instanceof ApiError && reason.status === 401)
-          setUnauthorized(true);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  async function remove(productKey: string) {
-    await api("/favorites", {
-      method: "DELETE",
-      body: JSON.stringify({ product_key: productKey }),
-    });
-    setItems((current) =>
-      current.filter((item) => item.product_key !== productKey),
-    );
-  }
+    if (!query.isSuccess || started.current) return;
+    started.current = true;
+    if (new URLSearchParams(window.location.search).get("resume") === "1") resume();
+  }, [query.isSuccess, resume]);
 
   return (
     <div className={styles.page}>
@@ -60,13 +51,23 @@ export default function FavoritesPage() {
           <h1>Favorilerim</h1>
           <span>Beğendiğiniz ShineQR ürünlerini burada saklayabilirsiniz.</span>
         </header>
-        {loading ? (
+        {error && started.current && new URLSearchParams(window.location.search).has("resume") ? (
+          <button type="button" onClick={resume}>Favoriyi tekrar kaydet</button>
+        ) : null}
+        {query.isLoading || pending ? (
           <p className={styles.status}>Favoriler yükleniyor…</p>
-        ) : unauthorized ? (
+        ) : guest ? (
           <section className={styles.empty}>
             <Heart />
             <h2>Favorilerinizi görmek için giriş yapın.</h2>
-            <Link href="/auth?returnTo=%2Ffavoriler">Giriş yap</Link>
+            <Link href={window.location.search.includes("resume=1")
+              ? "/auth?returnTo=%2Ffavoriler%3Fresume%3D1"
+              : "/auth?returnTo=%2Ffavoriler"}>Giriş yap</Link>
+          </section>
+        ) : query.isError ? (
+          <section className={styles.empty}>
+            <p role="alert">Favoriler yüklenemedi.</p>
+            <button type="button" onClick={() => void query.refetch()}>Tekrar dene</button>
           </section>
         ) : items.length === 0 ? (
           <section className={styles.empty}>
@@ -86,7 +87,7 @@ export default function FavoritesPage() {
                   <small>
                     {categoryLabels[item.category] || item.category}
                   </small>
-                  <h2>{productName(item.product_slug)}</h2>
+                  <h2>{productName(item.category, item.product_slug)}</h2>
                 </div>
                 <div className={styles.actions}>
                   <Link
@@ -96,7 +97,8 @@ export default function FavoritesPage() {
                   </Link>
                   <button
                     type="button"
-                    onClick={() => remove(item.product_key)}
+                    disabled={pending}
+                    onClick={() => toggle(item.category, item.product_slug)}
                   >
                     <HeartOff aria-hidden="true" /> Favoriden çıkar
                   </button>

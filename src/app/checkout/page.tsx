@@ -13,6 +13,7 @@ import {
 import { UnifiedHeader } from "@/components/marketing/UnifiedHeader";
 import { api, ApiError } from "@/lib/api";
 import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
+import { digitalMemoryOrganization, eventTypeLabel, eventTypes } from "@/lib/qr-wedding-packages";
 import type { CartItem, CheckoutOrder, CheckoutPartnerReference } from "@/lib/models";
 import styles from "./checkout.module.css";
 
@@ -61,6 +62,7 @@ export default function CheckoutPage() {
   const [partnerReference, setPartnerReference] = useState<CheckoutPartnerReference | null>(null);
   const [referenceError, setReferenceError] = useState("");
   const [checkingReference, setCheckingReference] = useState(false);
+  const [organizationSource, setOrganizationSource] = useState(0);
 
   useEffect(() => {
     api<Summary>(`/checkout/summary${window.location.search}`)
@@ -90,6 +92,17 @@ export default function CheckoutPage() {
       ) || [],
     [summary],
   );
+
+  const organizations = useMemo(() => {
+    const distinct = new Map<string, ReturnType<typeof digitalMemoryOrganization>>();
+    for (const item of summary?.items ?? []) {
+      if (item.product_category !== "qr-wedding-paketleri") continue;
+      const organization = digitalMemoryOrganization(item.personalization);
+      distinct.set(JSON.stringify(organization), organization);
+    }
+    return Array.from(distinct.values());
+  }, [summary]);
+  const organization = organizations[organizationSource];
 
   useEffect(() => {
     const code = referenceCode.trim();
@@ -244,31 +257,40 @@ export default function CheckoutPage() {
                   {summary.invitation_draft ? <p className={styles.full}>
                     {summary.invitation_draft.content.bride_name} &amp; {summary.invitation_draft.content.groom_name}
                   </p> : <>
-                  <label className={styles.full}>
+                  {organizations.length > 1 ? (
+                    <label className={styles.full}>
+                      Hangi etkinliğin bilgileri kullanılsın?
+                      <select value={organizationSource} onChange={(event) => setOrganizationSource(Number(event.target.value))}>
+                        {organizations.map((event, index) => (
+                          <option key={index} value={index}>
+                            {event.title} · {event.event_type} · {event.event_date}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  <label className={styles.full} key={`title-${organizationSource}`}>
                     Organizasyon adı
                     <input
                       name="organization_title"
+                      defaultValue={organization?.title}
                       minLength={2}
-                      maxLength={160}
+                      maxLength={161}
                       required
                     />
                   </label>
-                  <label>
+                  <label key={`type-${organizationSource}`}>
                     Etkinlik türü
-                    <select name="event_type" required defaultValue="">
+                    <select name="event_type" required defaultValue={organization?.event_type || ""}>
                       <option value="" disabled>
                         Seçin
                       </option>
-                      <option>Düğün</option>
-                      <option>Nişan</option>
-                      <option>Kına</option>
-                      <option>Sünnet</option>
-                      <option>Özel etkinlik</option>
+                      {eventTypes.map((type) => <option key={type}>{eventTypeLabel(type)}</option>)}
                     </select>
                   </label>
-                  <label>
+                  <label key={`date-${organizationSource}`}>
                     Etkinlik tarihi
-                    <input name="event_date" type="date" required />
+                    <input name="event_date" type="date" defaultValue={organization?.event_date} required />
                   </label>
                   <label>
                     Mekân <small>İsteğe bağlı</small>

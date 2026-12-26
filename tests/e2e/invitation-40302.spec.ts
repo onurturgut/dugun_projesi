@@ -46,9 +46,18 @@ test("40302 digital product opens the editable preview from its phone card", asy
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Gümüş Zambak", exact: true }) });
   await expect(card.locator("img")).toHaveAttribute("src", /eko-40302-v2.*product-phone/);
   await card.locator(`a[href="${detail}"]`).first().click();
-  const editor = page.locator("#urun-deneyimi");
+  await expect(page.locator(`#urun-deneyimi [data-theme="${key}"] footer`)).toBeVisible();
+  await page.getByRole("button", { name: "Davetiyeyi düzenle" }).click();
+  const editor = page.locator("[data-invitation-studio]");
+  const mobile = page.viewportSize()!.width <= 820;
+  if (mobile) {
+    await editor.getByLabel("Diğer işlemler").click();
+    await editor.getByRole("button", { name: "Telefon maketi" }).click();
+    await editor.getByRole("button", { name: "Kapak", exact: true }).click();
+  }
   await expect(editor.locator('img[src="/editor/phone-14-frame.png"]')).toBeVisible();
   await editor.getByLabel("Gelin adı", { exact: true }).fill("İpek");
+  if (mobile) await editor.getByRole("button", { name: "Paneli kapat" }).click();
   await editor.getByRole("button", { name: "Davetiyeyi aç", exact: true }).click();
   await expect(editor.locator(`[data-theme="${key}"] h1`)).toContainText("İpek");
 });

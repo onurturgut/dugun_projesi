@@ -148,6 +148,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         : me.data?.role === "owner"
           ? [
               { href: "/admin", label: "Etkinliğim", icon: Images },
+              { href: "/favoriler", label: "Favorilerim", icon: Heart },
               { href: "/admin/drafts", label: "Taslaklarım", icon: Images },
               ...(ownerEventId
                 ? [
@@ -476,6 +477,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <small className="admin-account-partner">
                   {me.data?.partner_name}
                 </small>
+                <Link href="/favoriler">
+                  <Heart size={16} /> Favorilerim
+                </Link>
                 <Link href="/account/settings">
                   <KeyRound size={16} /> Hesap ayarları
                 </Link>

@@ -171,9 +171,12 @@ export default function EventDetail() {
     expired =
       !!w?.purged_at ||
       !!(w?.expires_at && Date.parse(w.expires_at) <= Date.now());
+  const memoryPackage = w?.digital_memory?.items.find(
+    (item) => item.id === w.digital_memory?.primary_item_id,
+  )?.package_snapshot;
   const baseStorageLimit = w?.package_snapshot
     ? packageStorageLimit(w.package_snapshot) || 0
-    : 0;
+    : w?.digital_memory?.storage_limit_bytes ?? 0;
   const effectiveStorageLimit = Math.max(
     baseStorageLimit,
     w?.storage_limit_override_bytes || 0,
@@ -1063,7 +1066,7 @@ export default function EventDetail() {
                 <div className="admin-panel owner-package-card">
                   <p className="admin-kicker">PAKET VE ORGANİZASYON</p>
                   <h2>
-                    {w.package_snapshot?.name ||
+                    {memoryPackage?.name || w.package_snapshot?.name ||
                       w.package_code ||
                       "Organizasyon paketiniz"}
                   </h2>

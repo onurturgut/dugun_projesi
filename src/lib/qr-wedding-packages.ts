@@ -1,3 +1,5 @@
+import type { QrWeddingCartItem } from "./models";
+
 export const QR_WEDDING_CATALOG_VERSION = 1;
 export const QR_WEDDING_VAT_RATE_BPS = 2000;
 
@@ -50,6 +52,25 @@ export const eventTypes = [
   "sünnet",
   "özel etkinlik",
 ] as const;
+
+export function eventTypeLabel(type: string) {
+  return type.charAt(0).toLocaleUpperCase("tr-TR") + type.slice(1);
+}
+
+export function digitalMemoryOrganization(
+  form: QrWeddingCartItem["personalization"],
+) {
+  return {
+    title:
+      [form.bride_name?.trim(), form.groom_name?.trim()]
+        .filter(Boolean)
+        .join("&") ||
+      form.participant_name?.trim() ||
+      "",
+    event_type: eventTypeLabel(form.event_type),
+    event_date: form.event_date,
+  };
+}
 
 export function packageSnapshot(code: QrWeddingPackageCode) {
   const item = qrWeddingPackage(code);

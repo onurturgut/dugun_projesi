@@ -337,6 +337,7 @@ export type Permission =
   | "account.impersonate_readonly";
 export interface Account {
   id: string;
+  owner_event_id?: string;
   email: string;
   role: Role;
   partner_id: string | null;
@@ -479,6 +480,7 @@ export interface CheckoutOrder {
   partner_reference?: CheckoutPartnerReference;
   invitation_draft_id?: string;
   invitation_organization_id?: string;
+  digital_memory_organization_id?: string;
   transfer_confirmation?: {
     reference: string;
     confirmed_at: string;
@@ -951,6 +953,12 @@ export interface ServicePayoutLedgerEntry {
   payment_proof_uploaded_by?: string | null;
 }
 export interface Wedding {
+  digital_memory?: {
+    order_id: string;
+    items: QrWeddingCartItem[];
+    primary_item_id: string;
+    storage_limit_bytes: number;
+  };
   customer_account_id?: string;
   payment_plan?: "full" | "deferred";
   payment_plan_template_id?: string | null;

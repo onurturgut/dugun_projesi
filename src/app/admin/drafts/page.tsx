@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { api } from "@/lib/api";
+import type { CartItem } from "@/lib/models";
+import { digitalMemoryOrganization } from "@/lib/qr-wedding-packages";
 import {
   pendingInvitationDraftKey,
   type CustomerInvitationDraft,
@@ -15,6 +17,13 @@ export default function DraftsPage() {
     queryKey: ["customer-invitation-drafts"],
     queryFn: () =>
       api<{ items: CustomerInvitationDraft[] }>("/admin/invitation-drafts"),
+    refetchOnWindowFocus: true,
+  });
+  const cart = useQuery({
+    queryKey: ["customer-digital-memory-drafts"],
+    queryFn: () => api<CartItem[]>("/cart"),
+    select: (items) =>
+      items.filter((item) => item.product_category === "qr-wedding-paketleri"),
     refetchOnWindowFocus: true,
   });
   const [saving, setSaving] = useState(false);
@@ -28,8 +37,14 @@ export default function DraftsPage() {
     setError("");
     try {
       await api("/admin/invitation-drafts", { method: "PUT", body: pending });
+      const checkout = new URLSearchParams(window.location.search).get("checkout") === "1";
       if (window.sessionStorage.getItem(pendingInvitationDraftKey) === pending)
         window.sessionStorage.removeItem(pendingInvitationDraftKey);
+      if (checkout) {
+        const { id } = JSON.parse(pending);
+        window.location.replace(`/checkout?invitationDraft=${encodeURIComponent(id)}`);
+        return;
+      }
       window.history.replaceState(null, "", "/admin/drafts");
       await drafts.refetch();
     } catch (reason) {
@@ -64,11 +79,19 @@ export default function DraftsPage() {
             </button>
           </div>
         ) : null}
-        {drafts.isLoading ? <p>Taslaklar yükleniyor…</p> : null}
-        {drafts.isError ? <p role="alert">Taslaklar yüklenemedi.</p> : null}
-        {!saving && !error && drafts.data?.items.length === 0 ? (
-          <p>Henüz bir davetiye taslağınız yok.</p>
+        {(drafts.isLoading || cart.isLoading) ? <p>Taslaklar yükleniyor…</p> : null}
+        {(drafts.isError || cart.isError) ? <p role="alert">Taslaklar yüklenemedi.</p> : null}
+        {!saving && !error && drafts.data?.items.length === 0 && cart.data?.length === 0 ? (
+          <p>Henüz bir taslağınız yok.</p>
         ) : null}
+        {cart.data?.map((item) => (
+          <article className="admin-panel" key={item.id}>
+            <h2>{digitalMemoryOrganization(item.personalization).title}</h2>
+            <p>Dijital Anı · {item.product_name} · {item.package_snapshot.name}</p>
+            <p>{item.personalization.event_type} · {item.personalization.event_date}</p>
+            <Link className="admin-button primary" href="/sepet">Sepete git</Link>
+          </article>
+        ))}
         {drafts.data?.items.map((draft) => (
           <DraftCard key={draft.id} draft={draft} />
         ))}

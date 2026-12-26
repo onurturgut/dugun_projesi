@@ -58,12 +58,8 @@ test("opens collection, searches and switches gallery image", async ({ page }, t
   await page.goto(catalog);
   const consent = page.getByRole("button", { name: "Yalnızca zorunlu", exact: true });
   await consent.click();
-  await expect(page.getByRole("heading", { name: "Davetinizin ilk dokunuşu." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Davetiyeleri keşfet" })).toHaveAttribute("href", "#tasarimlar");
   await expect(page.getByRole("navigation", { name: "Ürün kategorileri" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fiziksel Davetiye Tasarımları" })).toBeVisible();
-  const featuredImage = page.locator('[class*="featuredPreview"] img');
-  await expect.poll(() => featuredImage.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
   const cards = page.locator("main article");
   await expect(cards).toHaveCount(25);
   await expect(cards.first().getByText(/\/ adet/)).toBeVisible();

@@ -899,3 +899,14 @@ select {
     line-height: 1;
   }
 }
+body:has([data-invitation-studio]) .consent-panel,
+body:has([data-invitation-studio]) .consent-reopen {
+  z-index: 1350;
+}
+@media (max-width: 820px) {
+  body:has([data-invitation-studio]) .consent-reopen {
+    bottom: calc(118px + env(safe-area-inset-bottom));
+    right: 12px;
+    left: auto;
+  }
+}

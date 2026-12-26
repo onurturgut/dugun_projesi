@@ -45,12 +45,14 @@ test("a Digital Memory order keeps its submitted form visible after payment conf
     ],
   };
   let reference = "";
+  let organizationId: string | undefined;
   const currentOrder = () =>
     reference
       ? {
           ...order,
           status: "paid",
           payment_status: "paid",
+          digital_memory_organization_id: organizationId,
           transfer_confirmation: { reference, confirmed_at: order.created_at },
         }
       : order;
@@ -74,6 +76,13 @@ test("a Digital Memory order keeps its submitted form visible after payment conf
       return route.fulfill({ json: { items: [currentOrder()], pages: 1 } });
     if (path === "/api/admin/notifications")
       return route.fulfill({ json: { items: [], total: 0 } });
+    if (
+      path === `/api/admin/checkout-orders/${id}/organization` &&
+      route.request().method() === "POST"
+    ) {
+      organizationId = id;
+      return route.fulfill({ json: { organization_id: id } });
+    }
     if (path === `/api/admin/checkout-orders/${id}`) {
       if (route.request().method() === "POST") {
         reference = route.request().postDataJSON().reference;
@@ -115,6 +124,13 @@ test("a Digital Memory order keeps its submitted form visible after payment conf
   ).toHaveCount(0);
   await page.getByRole("link", { name: "Siparişlere dön" }).click();
   await page.getByRole("link", { name: "Form bilgilerini gör" }).click();
+  await page.getByRole("button", { name: "Organizasyonu oluştur" }).click();
+  await expect(
+    page.getByRole("link", { name: "Organizasyonu aç" }),
+  ).toHaveAttribute("href", `/admin/${id}`);
+  await expect(
+    page.getByRole("button", { name: "Organizasyonu oluştur" }),
+  ).toHaveCount(0);
   await expect(
     formDetails.getByRole("heading", { name: "Fildişi Mühür" }),
   ).toBeVisible();

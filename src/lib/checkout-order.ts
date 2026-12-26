@@ -6,6 +6,18 @@ const digitalMemoryCatalog = [
   ...archivedCatalogs["qr-wedding-paketleri"].items,
 ];
 
+export function isDigitalMemoryOrder(
+  order: Pick<CheckoutOrder, "cart_snapshot" | "invitation_draft_id">,
+) {
+  return (
+    !order.invitation_draft_id &&
+    order.cart_snapshot.length > 0 &&
+    order.cart_snapshot.every(
+      (item) => item.product_category === "qr-wedding-paketleri",
+    )
+  );
+}
+
 export function digitalMemoryOrderLabels(item: QrWeddingCartItem) {
   const catalogItem = digitalMemoryCatalog.find(
     ({ collection }) =>

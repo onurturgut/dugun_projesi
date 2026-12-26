@@ -237,10 +237,15 @@
   .menuButton {
     display: grid;
   }
+  .iconLink,
+  .iconLink:hover,
+  .menuButton {
+    border: 0;
+    background: transparent;
+  }
 }
 @media (max-width: 560px) {
   .header {
-    grid-template-columns: 1fr auto;
     height: 62px;
     padding-inline: 16px;
   }

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Heart, ImageIcon, QrCode, Smartphone } from "lucide-react";
+import { ArrowRight, Heart } from "lucide-react";
 import {
   DIGITAL_INVITATION_PRICE_CENTS,
   PHYSICAL_INVITATION_UNIT_PRICE_CENTS,
@@ -25,6 +25,7 @@ export function ProductCard({
   href,
   catalogLabel,
   favorite,
+  favoritePending,
   onToggleFavorite,
   physicalPriceLabel,
   unoptimized,
@@ -37,10 +38,12 @@ export function ProductCard({
   href: string;
   catalogLabel: string;
   favorite: boolean;
+  favoritePending: boolean;
   onToggleFavorite: () => void;
   physicalPriceLabel?: string;
   unoptimized?: boolean;
 }) {
+  const digital = category === "qr-wedding-paketleri" || category === "dijital-davetiyeler";
   return (
     <article className={styles.card} data-category={category}>
       <div className={styles.cardImage}>
@@ -49,39 +52,31 @@ export function ProductCard({
           alt={`${theme.name} ${catalogLabel} önizlemesi`}
           fill
           unoptimized={unoptimized}
-          sizes="(max-width: 700px) 82vw, (max-width: 1100px) 40vw, 22vw"
+          sizes="(max-width: 640px) 92vw, (max-width: 940px) 45vw, 32vw"
         />
         <button
           className={styles.favoriteButton}
           type="button"
           aria-label={`${theme.name} tasarımını ${favorite ? "favorilerden kaldır" : "favorilere ekle"}`}
+          disabled={favoritePending}
           aria-pressed={favorite}
           onClick={onToggleFavorite}
         >
           <Heart fill={favorite ? "currentColor" : "none"} />
         </button>
-        <Link href={href}>
+        {!digital && <Link href={href}>
           Detayları İncele <ArrowRight />
-        </Link>
+        </Link>}
       </div>
       <div className={styles.cardBody}>
         <div className={styles.cardTitle}>
           <h3>{theme.name}</h3>
+          {digital && <Link href={href} aria-label={`${theme.name} detaylarını incele`} className={styles.detailLink}>
+            <ArrowRight size={20} aria-hidden="true" />
+          </Link>}
         </div>
-        <p>{theme.description}</p>
-        {category === "qr-wedding-paketleri" ? (
-          <ul className={styles.memoryIncludes}>
-            <li>
-              <QrCode /> QR masa kartları
-            </li>
-            <li>
-              <Smartphone /> Misafir yükleme sayfası
-            </li>
-            <li>
-              <ImageIcon /> Size özel dijital albüm
-            </li>
-          </ul>
-        ) : (
+        {!digital && <>
+          <p>{theme.description}</p>
           <div className={styles.tags}>
             {(
               theme.tags || [
@@ -93,11 +88,10 @@ export function ProductCard({
               <span key={tag}>{tag}</span>
             ))}
           </div>
-        )}
+        </>}
         {category === "qr-wedding-paketleri" ? (
           <p className={styles.cardPrice}>
-            {money.format(startingPackage.gross_cents / 100)}'den başlayan
-            paketlerle
+            {money.format(startingPackage.gross_cents / 100)}’den başlayan fiyatlarla
           </p>
         ) : null}
         {category === "dijital-davetiyeler" ? (
@@ -118,10 +112,10 @@ export function ProductCard({
             )}
           </p>
         ) : null}
-        <Link className={styles.customize} href={href}>
+        {!digital && <Link className={styles.customize} href={href}>
           {category === "paketler" ? "Paketi İncele" : "Tasarımı İncele"}{" "}
           <ArrowRight />
-        </Link>
+        </Link>}
       </div>
     </article>
   );

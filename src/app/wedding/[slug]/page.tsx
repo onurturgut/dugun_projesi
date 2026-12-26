@@ -9,6 +9,10 @@ import { WeddingPageTemplate } from "@/components/wedding/WeddingPageTemplate";
 import { ShareMemories } from "@/components/upload/ShareMemories";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveDesign } from "@/lib/design";
+import {
+  DigitalMemoryWedding,
+  memoryTheme,
+} from "@/components/wedding/DigitalMemoryWedding";
 
 export default function WeddingPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -25,9 +29,12 @@ function WeddingExperience({ slug }: { slug: string }) {
       signal.addEventListener("abort", cancel, { once: true });
       const timeout = setTimeout(cancel, 12000);
       try {
-        return await api<Wedding>(`/weddings/slug/${slug}`, {
-          signal: controller.signal,
-        });
+        return await api<Wedding & { digital_memory_collection?: string }>(
+          `/weddings/slug/${slug}`,
+          {
+            signal: controller.signal,
+          },
+        );
       } finally {
         clearTimeout(timeout);
         signal.removeEventListener("abort", cancel);
@@ -37,8 +44,10 @@ function WeddingExperience({ slug }: { slug: string }) {
   });
 
   if (isLoading) return <WeddingSkeleton />;
-  if (isError || !data)
-    return <WeddingContent data={data} isError={isError} />;
+  if (isError || !data) return <WeddingContent data={data} isError={isError} />;
+
+  const theme = memoryTheme(data.digital_memory_collection);
+  if (theme) return <DigitalMemoryWedding data={data} theme={theme} />;
 
   // This public event has an explicitly approved bespoke presentation. Keep
   // the stored design snapshot untouched and apply the override only while

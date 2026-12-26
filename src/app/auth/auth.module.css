@@ -738,7 +738,8 @@
   display: grid;
   gap: 16px;
 }
-.registerForm label {
+.registerForm label,
+.registerPassword {
   display: grid;
   gap: 7px;
   font-size: 12px;
@@ -754,6 +755,13 @@
   background: #fff;
   color: inherit;
   font: inherit;
+}
+.registerForm .passwordWrap input {
+  padding-right: 50px;
+}
+.registerForm .passwordToggle {
+  height: 100%;
+  color: #716960;
 }
 .registerForm small {
   color: #716960;

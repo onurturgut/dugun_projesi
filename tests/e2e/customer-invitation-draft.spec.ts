@@ -11,9 +11,13 @@ test("guest publishing carries the edited invitation through sign-in", async ({
     name: "Yalnızca zorunlu",
     exact: true,
   });
-  if (await cookies.isVisible()) await cookies.click();
+  await cookies.click();
+  await page.getByRole("button", { name: "Davetiyeyi düzenle" }).click();
+  const mobile = page.viewportSize()!.width <= 820;
+  if (mobile) await page.getByRole("button", { name: "Kapak", exact: true }).click();
   await page.getByLabel("Gelin adı", { exact: true }).fill("Ayşe Defne");
-  await page.getByRole("button", { name: "Yayınla", exact: true }).click();
+  if (mobile) await page.getByRole("button", { name: "Paneli kapat" }).click();
+  await page.getByRole("button", { name: mobile ? "Kaydet" : "Yayınla", exact: true }).click();
   await expect(page).toHaveURL(
     /\/auth\?returnTo=%2Fadmin%2Fdrafts%3Fresume%3D1/,
   );

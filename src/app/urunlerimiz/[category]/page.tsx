@@ -20,6 +20,7 @@ import type { ProductCategory } from "@/lib/product-collections";
 
 const categories: ProductCategory[] = [
   "tum-urunler",
+  "qr-wedding-paketleri",
   "dijital-davetiyeler",
   "loading-ekranlari",
   "qr-kod-tasarimlari",

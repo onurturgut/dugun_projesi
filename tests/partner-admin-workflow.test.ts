@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { passwordSchema } from "../src/lib/server/validation";
+import { passwordSchema, registrationPassword } from "../src/lib/server/validation";
 
 test("partner list supports type and status filtering", () => {
   const page = readFileSync("src/app/admin/partners/page.tsx", "utf8");
@@ -52,6 +52,21 @@ test("partner creation persists storefront and settings in the account transacti
   assert.match(route, /initial_catalog: z\.array\(businessCatalogItemInput\)/);
   assert.match(route, /business_catalog_items/);
   assert.match(route, /cover_images\.length < 5/);
+});
+
+test("registration accepts eight characters and keeps the character requirements", () => {
+  assert.equal(registrationPassword.safeParse("Abc12345").success, true);
+  for (const invalid of ["Abc1234", "abc12345", "ABC12345", "Abcdefgh", "Ab1" + "x".repeat(62)]) {
+    assert.equal(registrationPassword.safeParse(invalid).success, false);
+  }
+});
+
+test("registration recognizes Turkish capital and lowercase letters", () => {
+  for (const [upper, lower] of ["Çç", "Ğğ", "İi", "Iı", "Öö", "Şş", "Üü"]) {
+    assert.equal(registrationPassword.safeParse(upper + lower + "123456").success, true);
+    assert.equal(registrationPassword.safeParse(upper + "1234567").success, false);
+    assert.equal(registrationPassword.safeParse(lower + "1234567").success, false);
+  }
 });
 
 test("central password policy accepts 8 to 64 characters", () => {

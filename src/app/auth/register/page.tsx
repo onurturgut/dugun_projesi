@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { passwordLimits } from "@/lib/password-policy";
+import { PasswordInput } from "../PasswordInput";
 import styles from "../auth.module.css";
 
 type AccountType = "individual" | "business";
@@ -61,7 +63,12 @@ export default function RegisterPage() {
         </> : null}
         <label>E-posta<input name="email" type="email" autoComplete="email" maxLength={254} required disabled={busy}/></label>
         <label>Telefon <small>İsteğe bağlı, 05XXXXXXXXX biçiminde</small><input name="phone" type="tel" autoComplete="tel" pattern="0[0-9]{10}" maxLength={11} disabled={busy}/></label>
-        <label>Parola <small>En az 12 karakter, büyük/küçük harf ve rakam içermeli</small><input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required disabled={busy}/></label>
+        <div className={styles.registerPassword}>
+          <label htmlFor="register-password">
+            Parola <small>En az {passwordLimits.min} karakter, büyük ve küçük harf ile rakam kullanın.</small>
+          </label>
+          <PasswordInput id="register-password" name="password" autoComplete="new-password" minLength={passwordLimits.min} maxLength={passwordLimits.max} required disabled={busy} />
+        </div>
         <div className={styles.registerActions}><button type="submit" disabled={busy}>{busy ? <><LoaderCircle size={17}/> Oluşturuluyor…</> : type === "business" ? "İşletme hesabı oluştur" : "Bireysel hesap oluştur"}</button><Link href="/auth">Zaten hesabım var</Link></div>
       </form>
     </section>

@@ -7,7 +7,10 @@ import { useParams } from "next/navigation";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { accountHasPermission } from "@/lib/access-control";
 import { api, type Account } from "@/lib/api";
-import { canConfirmCheckoutTransfer } from "@/lib/checkout-order";
+import {
+  canConfirmCheckoutTransfer,
+  isDigitalMemoryOrder,
+} from "@/lib/checkout-order";
 import {
   CheckoutOrderCard,
   checkoutMoney,
@@ -31,10 +34,45 @@ export default function CheckoutOrderDetailPage() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
   const mayConfirm =
     me.data?.role === "platform" &&
     accountHasPermission(me.data, "commission.manage");
+  const canCreateMissingOrganization =
+    mayConfirm &&
+    me.data &&
+    accountHasPermission(me.data, "organization.create") &&
+    order.data &&
+    isDigitalMemoryOrder(order.data) &&
+    order.data.status === "paid" &&
+    order.data.payment_status === "paid" &&
+    !order.data.digital_memory_organization_id;
+
+  async function createOrganization() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`${path}/organization`, { method: "POST" });
+      await refreshOrders();
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Organizasyon oluşturulamadı.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshOrders() {
+    await Promise.all([
+      order.refetch(),
+      queryClient.invalidateQueries({ queryKey: ["admin-checkout-orders"] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-weddings"] }),
+    ]);
+  }
 
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,12 +81,16 @@ export default function CheckoutOrderDetailPage() {
     setBusy(true);
     setError("");
     try {
-      await api(path, { method: "POST", body: JSON.stringify({ reference }) });
-      setConfirmed(true);
-      await Promise.all([
-        order.refetch(),
-        queryClient.invalidateQueries({ queryKey: ["admin-checkout-orders"] }),
-      ]);
+      const result = await api<{ already_confirmed?: boolean }>(path, {
+        method: "POST",
+        body: JSON.stringify({ reference }),
+      });
+      setConfirmation(
+        result.already_confirmed
+          ? "Bu siparişin ödemesi daha önce doğrulanmış."
+          : "Ödeme doğrulandı.",
+      );
+      await refreshOrders();
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Ödeme doğrulanamadı.",
@@ -73,9 +115,25 @@ export default function CheckoutOrderDetailPage() {
             <DigitalMemoryOrderDetails items={order.data.cart_snapshot} />
           </>
         ) : null}
-        {confirmed ? <p role="status">Ödeme doğrulandı.</p> : null}
+        {confirmation ? <p role="status">{confirmation}</p> : null}
+        {error ? <p role="alert">{error}</p> : null}
+        {canCreateMissingOrganization ? (
+          <section className="admin-panel">
+            <p>
+              Bu siparişin ödemesi onaylandı. Organizasyon henüz oluşturulmadı.
+            </p>
+            <button
+              className="admin-button primary"
+              type="button"
+              disabled={busy}
+              onClick={() => void createOrganization()}
+            >
+              {busy ? "Oluşturuluyor…" : "Organizasyonu oluştur"}
+            </button>
+          </section>
+        ) : null}
         {mayConfirm &&
-        !confirmed &&
+        !confirmation &&
         order.data &&
         canConfirmCheckoutTransfer(order.data) ? (
           <form
@@ -98,7 +156,6 @@ export default function CheckoutOrderDetailPage() {
                 disabled={busy}
               />
             </label>
-            {error ? <p role="alert">{error}</p> : null}
             <button
               className="admin-button primary"
               type="submit"
