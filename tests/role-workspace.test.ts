@@ -123,7 +123,8 @@ test("public header login actions open authentication instead of business market
   );
   assert.match(header, /const accountHref = signedIn \? "\/admin" : "\/auth"/);
   assert.match(header, /signedIn \? "Hesabım" : "Giriş Yap"/);
-  assert.match(header, /returnTo=%2Ffavoriler/);
+  const shoppingPanel = readFileSync("src/components/marketing/ShoppingPanel.tsx", "utf8");
+  assert.match(shoppingPanel, /returnTo=%2Ffavoriler/);
   assert.doesNotMatch(header, /href="\/isletmeler-icin"[^>]*>Giri/);
 });
 

@@ -13,19 +13,13 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { api } from "@/lib/api";
 import type { CartItem, CheckoutOrder } from "@/lib/models";
+import { checkoutOrderStatusLabel } from "@/lib/checkout-order";
 import styles from "./orders.module.css";
 
 const money = new Intl.NumberFormat("tr-TR", {
   style: "currency",
   currency: "TRY",
 });
-const statusCopy: Record<CheckoutOrder["status"], string> = {
-  awaiting_transfer: "Havale bekleniyor",
-  awaiting_3d: "3D doğrulama bekleniyor",
-  awaiting_online: "Online ödeme bekleniyor",
-  paid: "Ödeme tamamlandı",
-  cancelled: "İptal edildi",
-};
 const productName = (item: CartItem) =>
   item.product_category === "qr-wedding-paketleri"
     ? item.product_slug
@@ -43,7 +37,7 @@ export default function OrdersPage() {
   });
   const items = orders.data?.items || [];
   const awaiting = items.filter(
-    (order) => order.payment_status === "pending",
+    (order) => order.payment_status === "pending" && order.status !== "awaiting_quote" && order.status !== "quote_ready",
   ).length;
   const paid = items.filter((order) => order.payment_status === "paid").length;
 
@@ -106,7 +100,7 @@ export default function OrdersPage() {
                     <span>Sipariş numarası</span>
                     <strong>{order.order_number}</strong>
                   </div>
-                  <em data-status={order.status}>{statusCopy[order.status]}</em>
+                  <em data-status={order.status}>{checkoutOrderStatusLabel[order.status]}</em>
                 </header>
                 <div className={styles.orderBody}>
                   <div className={styles.organization}>
@@ -124,9 +118,15 @@ export default function OrdersPage() {
                     {order.status === "awaiting_online" || order.status === "awaiting_transfer" ? (
                       <Link href={`/checkout?order=${order.id}`}>Ödeme bilgilerini aç</Link>
                     ) : null}
-                    {order.digital_memory_organization_id ? (
-                      <Link href={`/admin/${order.digital_memory_organization_id}`}>
+                    {order.status === "quote_ready" && <Link href={`/checkout?order=${order.id}`}>Teklifi incele</Link>}
+                    {order.digital_memory_organization_id || order.physical_invitation_organization_id ? (
+                      <Link href={`/admin/${order.digital_memory_organization_id || order.physical_invitation_organization_id}`}>
                         Organizasyonu aç
+                      </Link>
+                    ) : null}
+                    {order.invitation_organization_id ? (
+                      <Link href={`/admin/${order.invitation_organization_id}/invitation`}>
+                        Davetiye stüdyosunu aç
                       </Link>
                     ) : null}
                   </div>
@@ -143,7 +143,7 @@ export default function OrdersPage() {
                           <small>
                             {item.product_category === "qr-wedding-paketleri"
                               ? item.package_snapshot.name
-                              : "Teklifli ürün"}
+                              : "Fiziksel davetiye"}
                           </small>
                         </span>
                       </div>
@@ -167,7 +167,7 @@ export default function OrdersPage() {
                     </div>
                     <div className={styles.total}>
                       <dt>Toplam</dt>
-                      <dd>{money.format(order.gross_cents / 100)}</dd>
+                      <dd>{order.status === "awaiting_quote" ? "Teklif bekleniyor" : money.format(order.gross_cents / 100)}</dd>
                     </div>
                   </dl>
                 </div>

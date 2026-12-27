@@ -29,7 +29,7 @@ export function CheckoutOrderCard({
 }) {
   const { customer, organization } = order;
   const organizationId =
-    order.digital_memory_organization_id || order.invitation_organization_id;
+    order.digital_memory_organization_id || order.invitation_organization_id || order.physical_invitation_organization_id;
   return (
     <article className={styles.order}>
       <header>
@@ -98,7 +98,7 @@ export function CheckoutOrderCard({
                 ...(order.invitation_draft_id ? ["Dijital davetiye"] : []),
                 ...order.cart_snapshot.map((item) => {
                   if (item.product_category !== "qr-wedding-paketleri")
-                    return item.product_snapshot.name;
+                    return `${item.product_snapshot.name} · ${item.personalization.invitation_quantity ?? "Belirtilmedi"} adet`;
                   const { product, orientation } =
                     digitalMemoryOrderLabels(item);
                   return `${product} · ${item.package_snapshot.name} · QR yönü ${orientation}`;
@@ -108,15 +108,15 @@ export function CheckoutOrderCard({
           </div>
           <div>
             <dt>Ara toplam</dt>
-            <dd>{checkoutMoney.format(order.net_cents / 100)}</dd>
+            <dd>{order.status === "awaiting_quote" ? "—" : checkoutMoney.format(order.net_cents / 100)}</dd>
           </div>
           <div>
             <dt>KDV</dt>
-            <dd>{checkoutMoney.format(order.vat_cents / 100)}</dd>
+            <dd>{order.status === "awaiting_quote" ? "—" : checkoutMoney.format(order.vat_cents / 100)}</dd>
           </div>
           <div className={styles.total}>
             <dt>Toplam</dt>
-            <dd>{checkoutMoney.format(order.gross_cents / 100)}</dd>
+            <dd>{order.status === "awaiting_quote" ? "Teklif bekleniyor" : checkoutMoney.format(order.gross_cents / 100)}</dd>
           </div>
           {order.transfer_confirmation ? (
             <>

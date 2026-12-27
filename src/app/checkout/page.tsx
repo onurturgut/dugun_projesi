@@ -95,6 +95,7 @@ export default function CheckoutPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const physical = summary?.items.find(item => item.product_category === "fiziksel-davetiyeler");
   const packageNames = useMemo(
     () =>
       summary?.items.flatMap((item) =>
@@ -108,7 +109,16 @@ export default function CheckoutPage() {
   const organizations = useMemo(() => {
     const distinct = new Map<string, ReturnType<typeof digitalMemoryOrganization>>();
     for (const item of summary?.items ?? []) {
-      if (item.product_category !== "qr-wedding-paketleri") continue;
+      if (item.product_category === "fiziksel-davetiyeler") {
+        const p = item.personalization;
+        const event = {
+          title: [p.bride_name, p.groom_name].filter(Boolean).join(" & ") || p.child_name || item.product_snapshot.name,
+          event_type: p.event_type,
+          event_date: p.event_date,
+        };
+        distinct.set(item.id, event);
+        continue;
+      }
       const organization = digitalMemoryOrganization(item.personalization);
       distinct.set(JSON.stringify(organization), organization);
     }
@@ -161,6 +171,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           idempotency_key: idempotencyKey.current,
           payment_method: method,
+          ...(physical ? { physical_item_id: physical.id } :
+            new URLSearchParams(window.location.search).get("memory") === "1" ? { memory_only: true } : {}),
           ...(partnerReference ? {
             partner_reference: {
               code: partnerReference.code,
@@ -191,12 +203,7 @@ export default function CheckoutPage() {
             city: form.get("city"),
             note: form.get("note"),
           } }),
-          consents: {
-            preliminary_information:
-              form.get("preliminary_information") === "on",
-            distance_sales: form.get("distance_sales") === "on",
-            privacy_notice: form.get("privacy_notice") === "on",
-          },
+          ...(physical ? { privacy_notice: form.get("privacy_notice") === "on" } : { consents: checkoutConsents(form) }),
         }),
       });
       sessionStorage.removeItem(referralStorageKey);
@@ -262,7 +269,8 @@ export default function CheckoutPage() {
                   <div>
                     <h2>{summary.invitation_draft ? "Dijital davetiye" : "Organizasyon bilgileri"}</h2>
                     <p>{summary.invitation_draft
-                      ? "Ödeme onayından sonra Taslaklarım’dan organizasyonunuzu oluşturabilirsiniz."
+                      ? "Ödeme onayından sonra davetiyenizi Taslaklarım’dan açabilirsiniz."
+                      : physical ? "Fiziksel davetiye için teklif isteyin. Teklifi Siparişlerim’den inceleyebilirsiniz."
                       : "Satın alınan paket bu organizasyona bağlanacak."}</p>
                   </div>
                 </div>
@@ -307,7 +315,7 @@ export default function CheckoutPage() {
                   </label>
                   <label>
                     Mekân <small>İsteğe bağlı</small>
-                    <input name="venue" maxLength={160} />
+                    <input name="venue" maxLength={160} defaultValue={physical?.personalization.venue} />
                   </label>
                   <label>
                     Şehir
@@ -439,7 +447,7 @@ export default function CheckoutPage() {
                   <span>03</span>
                   <div>
                     <h2>Ödeme yöntemi</h2>
-                    <p>ShineQR toplam tutarı tek seferde tahsil eder.</p>
+                    <p>{physical ? "Ödeme bilgileri, teklifi kabul ettiğinizde açılır." : "ShineQR toplam tutarı tek seferde tahsil eder."}</p>
                   </div>
                 </div>
                 <div className={styles.paymentMethods}>
@@ -455,7 +463,7 @@ export default function CheckoutPage() {
                     <span>
                       <strong>Havale / EFT</strong>
                       <small>
-                        Siparişiniz ödeme bekliyor durumunda oluşturulur.
+                        {physical ? "Teklif onayından sonra havale / EFT ile ödeme." : "Siparişiniz ödeme bekliyor durumunda oluşturulur."}
                       </small>
                     </span>
                     {method === "bank_transfer" && <Check />}
@@ -472,44 +480,17 @@ export default function CheckoutPage() {
                     <CreditCard />
                     <span>
                       <strong>Online ödeme</strong>
-                      <small>{summary.payment_methods.online_link?.enabled ? "Siparişten sonra ödeme bağlantısını açın." : "Ödeme bağlantısı henüz etkin değil."}</small>
+                      <small>{summary.payment_methods.online_link?.enabled ? physical ? "Teklifi kabul ettikten sonra ödeme bağlantısını açın." : "Siparişten sonra ödeme bağlantısını açın." : "Ödeme bağlantısı henüz etkin değil."}</small>
                     </span>
                     {method === "online_link" && <Check />}
                   </label>
                 </div>
-                <div className={styles.consents}>
-                  <label>
-                    <input
-                      name="preliminary_information"
-                      type="checkbox"
-                      required
-                    />{" "}
-                    Sipariş özetini ve ön bilgilendirmeyi okudum.
-                  </label>
-                  <label>
-                    <input name="distance_sales" type="checkbox" required />{" "}
-                    <span>
-                      <Link href="/hukuki/mesafeli-satis" target="_blank">
-                        Mesafeli satış sözleşmesini
-                      </Link>{" "}
-                      kabul ediyorum.
-                    </span>
-                  </label>
-                  <label>
-                    <input name="privacy_notice" type="checkbox" required />{" "}
-                    <span>
-                      <Link href="/hukuki/kvkk-aydinlatma" target="_blank">
-                        KVKK aydınlatma metnini
-                      </Link>{" "}
-                      okudum.
-                    </span>
-                  </label>
-                </div>
+                <CheckoutConsents quoteRequest={Boolean(physical)} />
               </section>
             </div>
             <aside className={styles.summary}>
               <p>SİPARİŞ ÖZETİ</p>
-              <h2>{summary.invitation_draft ? "Dijital davetiye" : packageNames.join(", ")}</h2>
+              <h2>{summary.invitation_draft ? "Dijital davetiye" : physical ? "Fiziksel davetiye" : packageNames.join(", ")}</h2>
               {partnerReference ? <p>Partner işletme · {partnerReference.partner_name}</p> : null}
               {summary.items.map((item) => (
                 <div className={styles.line} key={item.id}>
@@ -525,7 +506,7 @@ export default function CheckoutPage() {
                   </strong>
                 </div>
               ))}
-              <div className={styles.totals}>
+              {physical ? <p>Fiyat teklif ile belirlenecek.</p> : <div className={styles.totals}>
                 <span>
                   Ara toplam{" "}
                   <b>{money.format(summary.pricing.net_cents / 100)}</b>
@@ -537,20 +518,19 @@ export default function CheckoutPage() {
                   Genel toplam{" "}
                   <b>{money.format(summary.pricing.gross_cents / 100)}</b>
                 </strong>
-              </div>
+              </div>}
               <button type="submit" disabled={busy || checkingReference}>
                 {busy ? (
                   <>
                     <LoaderCircle /> Sipariş oluşturuluyor…
                   </>
                 ) : (
-                  method === "online_link" ? "Online ödemeye geç" : "Havale / EFT siparişini oluştur"
+                  physical ? "Teklif iste" : method === "online_link" ? "Online ödemeye geç" : "Havale / EFT siparişini oluştur"
                 )}
               </button>
-              <small>
-                <ShieldCheck /> Fiyat ve paket hakları sipariş anında snapshot
-                olarak korunur.
-              </small>
+              {!physical && <small>
+                <ShieldCheck /> Fiyat ve paket hakları sipariş anında snapshot olarak korunur.
+              </small>}
             </aside>
           </form>
         ) : null}
@@ -559,7 +539,64 @@ export default function CheckoutPage() {
   );
 }
 
-function CheckoutResult({ result }: { result: Result }) {
+function checkoutConsents(form: FormData) {
+  return {
+    preliminary_information: form.get("preliminary_information") === "on",
+    distance_sales: form.get("distance_sales") === "on",
+    privacy_notice: form.get("privacy_notice") === "on",
+  };
+}
+
+function CheckoutConsents({ quoteRequest = false }: { quoteRequest?: boolean }) {
+  return (
+    <div className={styles.consents}>
+      {!quoteRequest && <>
+        <label>
+          <input name="preliminary_information" type="checkbox" required />{" "}
+          Sipariş özetini ve ön bilgilendirmeyi okudum.
+        </label>
+        <label>
+          <input name="distance_sales" type="checkbox" required />{" "}
+          <span>
+            <Link href="/hukuki/mesafeli-satis" target="_blank">Mesafeli satış sözleşmesini</Link>{" "}
+            kabul ediyorum.
+          </span>
+        </label>
+      </>}
+      <label>
+        <input name="privacy_notice" type="checkbox" required />{" "}
+        <span>
+          <Link href="/hukuki/kvkk-aydinlatma" target="_blank">KVKK aydınlatma metnini</Link>{" "}
+          okudum.
+        </span>
+      </label>
+    </div>
+  );
+}
+
+function CheckoutResult({ result: initial }: { result: Result }) {
+  const [result, setResult] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const quote = result.order.status === "quote_ready";
+  const waiting = result.order.status === "awaiting_quote";
+  async function approveQuote(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const consents = checkoutConsents(new FormData(event.currentTarget));
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await api<Result>(`/checkout/orders/${result.order.id}/accept-quote`, {
+        method: "POST",
+        body: JSON.stringify({ gross_cents: result.order.gross_cents, consents }),
+      }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Teklif onaylanamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const paid = result.order.payment_status === "paid";
   return (
     <div className={styles.page}>
@@ -568,12 +605,23 @@ function CheckoutResult({ result }: { result: Result }) {
         <div className={styles.resultIcon}>
           <Check />
         </div>
-        <h1>{paid ? "Ödemeniz onaylandı." : result.order.status === "cancelled" ? "Sipariş iptal edildi." : "Ödemenizi bekliyoruz."}</h1>
+        <h1>{waiting ? "Teklif talebiniz alındı." : quote ? "Fiziksel davetiye teklifiniz hazır." : paid ? "Ödemeniz onaylandı." : result.order.status === "cancelled" ? "Sipariş iptal edildi." : "Ödemenizi bekliyoruz."}</h1>
         <span>
           Sipariş numaranız <strong>{result.order.order_number}</strong>.
           {paid ? " Hesabınızdan sonraki adıma geçebilirsiniz." : result.order.status === "awaiting_transfer" ? " Havale/EFT açıklamasına bu numarayı yazın." : ""}
         </span>
-        {!paid && result.order.status !== "cancelled" ? <div className={styles.transfer}>
+        {waiting && <p>Teklifinizi Siparişlerim’den takip edebilirsiniz.</p>}
+        {quote && <form className={styles.card} onSubmit={approveQuote}>
+          <h2>{result.order.organization.title}</h2>
+          {result.order.cart_snapshot.map(item => item.product_category === "fiziksel-davetiyeler" &&
+            <p key={item.id}>{item.product_snapshot.name} · {item.personalization.invitation_quantity} adet</p>)}
+          <p>KDV dâhil toplam {money.format(result.order.gross_cents / 100)}</p>
+          <p>{result.order.payment_method === "bank_transfer" ? "Havale / EFT" : "Online ödeme"}</p>
+          <CheckoutConsents />
+          {error && <p role="alert">{error}</p>}
+          <button className="admin-button primary" type="submit" disabled={busy}>Teklifi kabul et</button>
+        </form>}
+        {!waiting && !quote && !paid && result.order.status !== "cancelled" ? <div className={styles.transfer}>
           <div>
             <small>Ödenecek tutar</small>
             <strong>{money.format(result.order.gross_cents / 100)}</strong>
@@ -599,7 +647,7 @@ function CheckoutResult({ result }: { result: Result }) {
           )}
         </div> : null}
         <div className={styles.resultActions}>
-          {result.order.invitation_draft_id
+          {waiting || quote ? <Link href="/admin/orders">Siparişlerim</Link> : result.order.invitation_draft_id
             ? <Link href="/admin/drafts">Taslaklarıma dön</Link>
             : <Link href="/admin">Hesabıma git</Link>}
           <Link href="/iletisim">Destek</Link>

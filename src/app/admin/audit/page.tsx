@@ -70,6 +70,10 @@ const actionLabels: Record<string, string> = {
   "photographer_sale.customer_consented":
     "Fotoğrafçı paketi müşteri tarafından onaylandı",
   "digital_invitation.draft_saved": "Dijital davetiye taslağı kaydedildi",
+  "digital_invitation.organization_linked": "Dijital davetiye mevcut organizasyona bağlandı",
+  "checkout.organization_linked": "Sipariş mevcut organizasyona bağlandı",
+  "checkout.physical_quote_issued": "Fiziksel davetiye teklifi hazırlandı",
+  "checkout.physical_quote_accepted": "Fiziksel davetiye teklifi kabul edildi",
   "digital_invitation.published": "Dijital davetiye yayınlandı",
   "digital_invitation.access_granted": "Dijital davetiye erişimi açıldı",
   "digital_invitation.access_revoked": "Dijital davetiye erişimi kaldırıldı",

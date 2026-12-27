@@ -57,8 +57,6 @@ test("physical invitation form keeps every control wired and separates parent na
   const source = readFileSync("src/components/marketing/ProductDetail.tsx", "utf8");
   const server = readFileSync("src/lib/server/handler.ts", "utf8");
   for (const field of [
-    "invitationPrint",
-    "envelopePrint",
     "eventType",
     "brideName",
     "groomName",
@@ -72,9 +70,16 @@ test("physical invitation form keeps every control wired and separates parent na
     "venuePhone",
     "address",
     "invitationText",
-    "quantity",
     "orderNote",
   ]) assert.match(source, new RegExp(`update\\("${field}"`));
+  for (const field of ["invitationPrint", "envelopePrint", "quantity"]) {
+    assert.match(source, new RegExp(`value=\\{physicalOptions\\.${field}\\}`));
+    assert.match(source, new RegExp(`${field}: event\\.target\\.value`));
+  }
+  assert.match(source, /invitation_print: purchaseOptions\.invitationPrint/);
+  assert.match(source, /envelope_print: purchaseOptions\.envelopePrint/);
+  assert.match(source, /invitationQuantity = Number\(purchaseOptions\.quantity\)/);
+  assert.match(source, /invitation_quantity: invitationQuantity \|\| null/);
   assert.match(source, /<legend>Gelin ailesi<\/legend>/);
   assert.match(source, /<legend>Damat ailesi<\/legend>/);
   assert.match(source, /aria-pressed=\{form\.eventType === eventType\}/);

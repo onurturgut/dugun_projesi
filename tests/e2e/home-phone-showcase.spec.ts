@@ -44,12 +44,43 @@ test("Nasıl çalışır menüsü ana sayfadaki adımları görünür alana geti
     if (await menu.isVisible()) await menu.click();
     await page.locator("header").getByRole("link", { name: "Nasıl çalışır?" }).click();
     await expect(page).toHaveURL(/\/#deneyim$/);
-    await expect(page.locator("#unified-mobile-navigation")).toHaveCount(0);
+    await expect(page.locator("#unified-mobile-navigation")).toBeHidden();
     await expect(page.getByRole("heading", { name: "Nasıl çalışır?" })).toBeInViewport();
   }
   await page.goto("/nasil-calisir");
   await expect(page).toHaveURL(/\/#deneyim$/);
   await expect(page.getByRole("heading", { name: "Nasıl çalışır?" })).toBeInViewport();
+});
+
+test("Mobil menü odağı korur, arka planı kilitler ve kapandığında odağı geri verir", async ({ page, baseURL }) => {
+  await page.context().addCookies([{
+    name: "shineqr_consent",
+    value: encodeURIComponent(JSON.stringify({ necessary: true, analytics: false, marketing: false, version: 1 })),
+    url: baseURL!,
+  }]);
+  await page.setViewportSize({ width: 360, height: 560 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Menüyü aç" });
+  const panel = page.getByRole("dialog", { name: "Mobil menü" });
+  await trigger.click();
+  await expect(panel).toBeVisible();
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  await expect(panel.getByRole("button", { name: "Favorilerim" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Sepet" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(panel.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "auto");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await trigger.click();
+  await expect(panel).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  await page.mouse.click(8, 250);
+  await expect(panel).toBeHidden();
+  await trigger.click();
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expect(panel).toBeHidden();
 });
 
 test("Nasıl çalışır adımları ve davetiye maketleri ürün detayına bağlanır", async ({ page, baseURL }) => {

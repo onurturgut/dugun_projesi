@@ -42,6 +42,8 @@ export function digitalMemoryOrderLabels(item: QrWeddingCartItem) {
 
 export const checkoutOrderStatusLabel: Record<CheckoutOrder["status"], string> =
   {
+    awaiting_quote: "Teklif bekleniyor",
+    quote_ready: "Teklif hazır",
     awaiting_transfer: "Havale bekleniyor",
     awaiting_online: "Online ödeme bekleniyor",
     awaiting_3d: "3D doğrulama bekleniyor",

@@ -589,8 +589,9 @@ try {
     await db.collection("checkout_orders").insertOne(legacy);
     const legacyPath = `/admin/checkout-orders/${legacyId}/organization`;
     const results = await Promise.all([call(legacyPath, "POST", {}, admin), call(legacyPath, "POST", {}, admin)]);
-    assert.ok(results.every(({ data }) => data.organization_id === legacyId));
-    assert.equal(await db.collection("weddings").countDocuments({ "digital_memory.order_id": legacyId }), 1);
+    assert.ok(results.every(({ data }) => data.organization_id === order.id));
+    const repaired = await db.collection("weddings").findOne({ id: order.id });
+    assert.deepEqual(repaired.digital_memory.additional_order_ids, [legacyId]);
     assert.equal(await db.collection("invitation_transfer_references").countDocuments(), 2);
     assert.equal((await db.collection("users").findOne({ id: order.user_id })).owner_event_id, order.id);
     console.log("PASS: two Digital Memory owners, occupied slug, tenant isolation, re-linking and concurrent legacy repair.");
@@ -623,7 +624,166 @@ try {
     const studio = `/admin/weddings/${invitationEvent.id}/digital-invitation`;
     assert.equal((await call(studio, "GET", undefined, await login(invitationEmail))).data.status, "draft");
     assert.equal((await call(`${studio}/publish`, "POST", {}, invitationCustomer)).data.status, "published");
-    console.log("PASS: invitation customer can sign in again, open the studio and publish.");
+    const published = (await call(studio, "GET", undefined, invitationCustomer)).data;
+    const invitationOwner = await db.collection("users").findOne({ email: invitationEmail });
+    assert.equal(invitationEvent.id, invitationOrder.id);
+    const memoryPurchase = async (cookie, email) => {
+      await call("/cart", "POST", cartPayload(memoryCollections[0]), cookie, 201);
+      const { data: { order: purchase } } = await call("/checkout/orders", "POST", {
+        ...checkout, idempotency_key: randomUUID(), customer: { ...checkout.customer, email },
+      }, cookie, 201);
+      return purchase;
+    };
+    const afterInvitation = await memoryPurchase(invitationCustomer, invitationEmail);
+    await call(`/admin/checkout-orders/${afterInvitation.id}`, "POST", { reference: "BANKA-TEST-6" }, admin);
+    const merged = await db.collection("weddings").findOne({ id: invitationEvent.id });
+    assert.equal(merged.digital_memory.order_id, afterInvitation.id);
+    assert.equal(merged.upload_enabled, true);
+    assert.equal(merged.slug, `davet-${invitationEvent.id}`);
+    assert.equal(await db.collection("weddings").countDocuments({ owner_id: invitationOwner.id }), 1);
+    assert.deepEqual((await call(studio, "GET", undefined, invitationCustomer)).data, published);
+    console.log("PASS: invitation first, Digital Memory second, published invitation preserved.");
+    const memoryDraftId = randomUUID();
+    const memoryInvitation = { ...invitation, event_date: secondEvent.wedding_date };
+    await call("/admin/invitation-drafts", "PUT", {
+      id: memoryDraftId, content: { ...memoryInvitation, theme_id: "eko-40301-v2", map_url: "" },
+    }, secondCustomer);
+    const { data: { order: combinedOrder } } = await call("/checkout/orders", "POST", {
+      ...invitationCheckout, idempotency_key: randomUUID(), invitation_draft_id: memoryDraftId,
+      customer: { ...checkout.customer, email: "second-memory@example.com" },
+    }, secondCustomer, 201);
+    const linkInput = { draft_id: memoryDraftId, title: "Deniz&Eren", ...memoryInvitation };
+    await call("/checkout/invitation-organization", "POST", linkInput, secondCustomer, 409);
+    const confirmInvitation = () => call(`/admin/checkout-orders/${combinedOrder.id}`, "POST", { reference: "BANKA-TEST-4" }, admin);
+    await Promise.all([confirmInvitation(), confirmInvitation()]);
+    const drafts = (await call("/admin/invitation-drafts", "GET", undefined, secondCustomer)).data.items;
+    assert.equal(drafts.find(draft => draft.id === memoryDraftId).order.organization_id, secondEvent.id);
+    await call("/checkout/invitation-organization", "POST", linkInput, invitationCustomer, 409);
+    const repeated = await call("/checkout/invitation-organization", "POST", linkInput, secondCustomer);
+    assert.equal(repeated.data.id, secondEvent.id);
+    assert.equal(await db.collection("weddings").countDocuments({ owner_id: secondCustomerId }), 1);
+    const combined = await db.collection("weddings").findOne({ id: secondEvent.id });
+    assert.deepEqual(combined.digital_memory, secondEvent.digital_memory);
+    assert.equal(combined.upload_enabled, true);
+    assert.equal(combined.slug, secondEvent.slug);
+    assert.equal(combined.digital_invitation_access.reason, `checkout_invitation:${combinedOrder.id}`);
+    const combinedStudio = `/admin/weddings/${secondEvent.id}/digital-invitation`;
+    const saved = (await call(combinedStudio, "GET", undefined, await login("second-memory@example.com"))).data;
+    assert.equal(saved.content.venue, memoryInvitation.venue);
+    assert.equal((await call(`${combinedStudio}/publish`, "POST", {}, secondCustomer)).data.status, "published");
+    console.log("PASS: Digital Memory and paid invitation share one organization after concurrent confirmations.");
+    const otherEventId = randomUUID();
+    const { _id, ...existingEvent } = repaired;
+    await db.collection("weddings").insertOne({
+      ...existingEvent, id: otherEventId, slug: `ani-${otherEventId}`,
+      digital_memory: { ...existingEvent.digital_memory, order_id: randomUUID(), additional_order_ids: [] },
+    });
+    const ambiguousDraftId = randomUUID();
+    await call("/admin/invitation-drafts", "PUT", {
+      id: ambiguousDraftId, content: { ...memoryInvitation, theme_id: "eko-40301-v2", map_url: "" },
+    }, cartCustomer);
+    const { data: { order: ambiguousOrder } } = await call("/checkout/orders", "POST", {
+      ...invitationCheckout, customer: checkout.customer, idempotency_key: randomUUID(), invitation_draft_id: ambiguousDraftId,
+    }, cartCustomer, 201);
+    await call(`/admin/checkout-orders/${ambiguousOrder.id}`, "POST", { reference: "BANKA-TEST-5" }, admin);
+    const ambiguousInput = { ...linkInput, draft_id: ambiguousDraftId };
+    await call("/checkout/invitation-organization", "POST", ambiguousInput, cartCustomer, 409);
+    assert.equal(await db.collection("weddings").countDocuments({ owner_id: order.user_id }), 2);
+    await db.collection("weddings").updateOne({ id: otherEventId }, { $set: { wedding_date: "2031-08-01" } });
+    const attach = () => call("/checkout/invitation-organization", "POST", ambiguousInput, cartCustomer);
+    const attachments = await Promise.all([attach(), attach()]);
+    assert.ok(attachments.every(({ data }) => data.id === order.id));
+    assert.equal(await db.collection("weddings").countDocuments({ owner_id: order.user_id }), 2);
+    console.log("PASS: ambiguous dates are rejected and a unique match links a paid draft exactly once.");
+    const physicalEmail = "physical-customer@example.com";
+    const physicalOwnerId = randomUUID();
+    await db.collection("users").insertOne({
+      id: physicalOwnerId, role: "customer", partner_id: null, disabled: false,
+      email: physicalEmail, display_name: "Fiziksel Davetiye Müşterisi",
+      salt, passwordHash: scryptSync(initial, salt, 64).toString("hex"),
+    });
+    const physicalCustomer = await login(physicalEmail);
+    const physicalPayload = {
+      ...invitation, product_category: "fiziksel-davetiyeler", product_slug: "altin-damask-v1",
+      collection_id: "altin-damask-v1", event_type: "Düğün", invitation_quantity: 100,
+      invitation_print: "", envelope_print: "", bride_surname: "", groom_surname: "",
+      bride_father_name: "", bride_mother_name: "", groom_father_name: "", groom_mother_name: "",
+      venue_phone: "", address: "", henna_date: "", henna_time: "", henna_venue: "",
+      henna_phone: "", henna_address: "", child_name: "", child_mother_name: "", child_father_name: "",
+      invitation_text: "", order_note: "",
+    };
+    async function quotePhysical(cookie, email, reference) {
+      const { data: item } = await call("/cart", "POST", physicalPayload, cookie, 201);
+      const summary = (await call(`/checkout/summary?physical=${item.id}`, "GET", undefined, cookie)).data;
+      assert.equal(summary.items.length, 1);
+      assert.equal(summary.blockers.quote_only_items, false);
+      const request = { ...checkout, idempotency_key: randomUUID(), physical_item_id: item.id,
+        customer: { ...checkout.customer, email }, privacy_notice: true };
+      delete request.consents;
+      const { data: { order: quote } } = await call("/checkout/orders", "POST", request, cookie, 201);
+      assert.equal(quote.status, "awaiting_quote");
+      const path = `/admin/checkout-orders/${quote.id}`;
+      await call(path, "POST", { reference }, admin, 409);
+      const price = { gross_cents: 120000, vat_rate_bps: 2000 };
+      await call(`${path}/quote`, "POST", price, cookie, 403);
+      await call(`${path}/quote`, "POST", price, admin);
+      await call(`${path}/quote`, "POST", price, admin, 409);
+      const accept = `/checkout/orders/${quote.id}/accept-quote`;
+      const terms = { gross_cents: price.gross_cents, consents: checkout.consents };
+      await call(accept, "POST", terms, cartCustomer, 409);
+      await call(accept, "POST", { ...terms, gross_cents: 1 }, cookie, 409);
+      const { data: accepted } = await call(accept, "POST", terms, cookie);
+      assert.equal(accepted.order.status, "awaiting_transfer");
+      assert.equal(accepted.order.net_cents, 100000);
+      await call(path, "POST", { reference, amount_cents: price.gross_cents }, admin);
+      return (await call(path, "GET", undefined, admin)).data;
+    }
+    const firstPhysical = await quotePhysical(physicalCustomer, physicalEmail, "BANKA-TEST-7");
+    assert.equal(firstPhysical.physical_invitation_organization_id, firstPhysical.id);
+    const subsequentMemory = await memoryPurchase(physicalCustomer, physicalEmail);
+    const subsequentDraft = randomUUID();
+    await call("/admin/invitation-drafts", "PUT", {
+      id: subsequentDraft, content: { ...invitation, theme_id: "eko-40301-v2", map_url: "" },
+    }, physicalCustomer);
+    const { data: { order: subsequentInvitation } } = await call("/checkout/orders", "POST", {
+      ...invitationCheckout, idempotency_key: randomUUID(), invitation_draft_id: subsequentDraft,
+      customer: { ...checkout.customer, email: physicalEmail },
+    }, physicalCustomer, 201);
+    await Promise.all([subsequentMemory, subsequentInvitation].map((purchase, index) =>
+      call(`/admin/checkout-orders/${purchase.id}`, "POST", { reference: `BANKA-TEST-${8 + index}` }, admin)));
+    const combinedPhysical = await db.collection("weddings").findOne({ id: firstPhysical.id });
+    assert.equal(combinedPhysical.digital_memory.order_id, subsequentMemory.id);
+    assert.equal(combinedPhysical.digital_invitation_access.reason, `checkout_invitation:${subsequentInvitation.id}`);
+    assert.equal(await db.collection("weddings").countDocuments({ owner_id: physicalOwnerId }), 1);
+    const afterDigital = await quotePhysical(invitationCustomer, invitationEmail, "BANKA-TEST-10");
+    assert.equal(afterDigital.physical_invitation_organization_id, invitationEvent.id);
+    assert.equal(await db.collection("weddings").countDocuments({ owner_id: invitationOwner.id }), 1);
+    console.log("PASS: physical quote authorization, price acceptance and three products in one organization.");
+    const concurrentEmail = "concurrent-checkout@example.com";
+    const concurrentOwner = randomUUID();
+    await db.collection("users").insertOne({
+      id: concurrentOwner, role: "customer", partner_id: null, disabled: false,
+      email: concurrentEmail, display_name: "Test Müşteri",
+      salt, passwordHash: scryptSync(initial, salt, 64).toString("hex"),
+    });
+    const concurrentCustomer = await login(concurrentEmail);
+    const firstMemory = await memoryPurchase(concurrentCustomer, concurrentEmail);
+    const firstDraftId = randomUUID();
+    await call("/admin/invitation-drafts", "PUT", {
+      id: firstDraftId, content: { ...invitation, theme_id: "eko-40301-v2", map_url: "" },
+    }, concurrentCustomer);
+    const { data: { order: firstInvitation } } = await call("/checkout/orders", "POST", {
+      ...invitationCheckout, idempotency_key: randomUUID(), invitation_draft_id: firstDraftId,
+      customer: { ...checkout.customer, email: concurrentEmail },
+    }, concurrentCustomer, 201);
+    await Promise.all([firstMemory, firstInvitation].map((purchase, index) =>
+      call(`/admin/checkout-orders/${purchase.id}`, "POST", { reference: `BANKA-TEST-${11 + index}` }, admin)));
+    const firstEvents = await db.collection("weddings").find({ owner_id: concurrentOwner }).toArray();
+    assert.equal(firstEvents.length, 1);
+    assert.equal(firstEvents[0].digital_memory.order_id, firstMemory.id);
+    assert.equal(firstEvents[0].digital_invitation_access.reason, `checkout_invitation:${firstInvitation.id}`);
+    assert.equal((await db.collection("users").findOne({ id: concurrentOwner })).owner_event_id, firstEvents[0].id);
+    console.log("PASS: simultaneous first payments create only one organization.");
     break integration;
   }
 

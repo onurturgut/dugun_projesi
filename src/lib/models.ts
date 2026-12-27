@@ -467,7 +467,7 @@ export interface CheckoutOrder {
   order_number: string;
   user_id: string;
   idempotency_key: string;
-  status: "awaiting_transfer" | "awaiting_online" | "awaiting_3d" | "paid" | "cancelled";
+  status: "awaiting_quote" | "quote_ready" | "awaiting_transfer" | "awaiting_online" | "awaiting_3d" | "paid" | "cancelled";
   payment_method: "bank_transfer" | "online_link" | "credit_card_3ds";
   payment_status: "pending" | "requires_action" | "paid" | "failed";
   currency: "TRY";
@@ -486,6 +486,7 @@ export interface CheckoutOrder {
   invitation_draft_id?: string;
   invitation_organization_id?: string;
   digital_memory_organization_id?: string;
+  physical_invitation_organization_id?: string;
   transfer_confirmation?: {
     reference: string;
     confirmed_at: string;
@@ -509,7 +510,8 @@ export interface CheckoutOrder {
     city: string;
     note: string;
   };
-  consents: {
+  physical_quote?: { gross_cents: number; vat_rate_bps: number; issued_by: string; issued_at: string };
+  consents?: {
     preliminary_information: true;
     distance_sales: true;
     privacy_notice: true;
@@ -916,8 +918,10 @@ export interface ServicePayoutLedgerEntry {
   payment_proof_uploaded_by?: string | null;
 }
 export interface Wedding {
+  physical_invitation_order_ids?: string[];
   digital_memory?: {
     order_id: string;
+    additional_order_ids?: string[];
     items: QrWeddingCartItem[];
     primary_item_id: string;
     storage_limit_bytes: number;

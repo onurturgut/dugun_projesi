@@ -5,31 +5,8 @@ import { useEffect, useRef } from "react";
 import { Heart, HeartOff } from "lucide-react";
 import { UnifiedHeader } from "@/components/marketing/UnifiedHeader";
 import { useProductFavorites } from "@/components/marketing/useProductFavorites";
-import { publicCatalogs, productSlug, type ProductCategory } from "@/lib/product-collections";
+import { favoriteProduct } from "@/components/marketing/favoriteProduct";
 import styles from "./favoriler.module.css";
-
-const categoryLabels: Record<string, string> = {
-  "tum-urunler": "Tüm ürünler",
-  "qr-wedding-paketleri": "Dijital Anı",
-  "wedding-ekranlari": "Wedding ekranları",
-  "dijital-davetiyeler": "Dijital davetiyeler",
-  "loading-ekranlari": "Loading ekranları",
-  "qr-kod-tasarimlari": "QR kod tasarımları",
-  "fiziksel-davetiyeler": "Fiziksel davetiyeler",
-  paketler: "Paketler",
-};
-
-function productName(category: string, slug: string) {
-  const item = publicCatalogs[category as ProductCategory]?.items.find(
-    (entry) => productSlug(entry.name) === slug,
-  );
-  if (item) return item.name;
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((part) => `${part[0]?.toLocaleUpperCase("tr-TR")}${part.slice(1)}`)
-    .join(" ");
-}
 
 export default function FavoritesPage() {
   const { query, guest, toggle, resume, pending, error } = useProductFavorites();
@@ -85,9 +62,9 @@ export default function FavoritesPage() {
               <article key={item.id}>
                 <div>
                   <small>
-                    {categoryLabels[item.category] || item.category}
+                    {favoriteProduct(item.category, item.product_slug).label}
                   </small>
-                  <h2>{productName(item.category, item.product_slug)}</h2>
+                  <h2>{favoriteProduct(item.category, item.product_slug).name}</h2>
                 </div>
                 <div className={styles.actions}>
                   <Link

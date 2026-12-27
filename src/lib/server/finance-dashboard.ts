@@ -43,7 +43,11 @@ export async function financeDashboard(database: Db, params: URLSearchParams) {
           from: "checkout_orders", localField: "wedding_id", foreignField: "invitation_organization_id",
           pipeline: [{ $match: { status: "paid" } }, { $limit: 1 }], as: "invitation",
         } },
-        { $match: { "memory.0": { $exists: false }, "invitation.0": { $exists: false } } },
+        { $lookup: {
+          from: "checkout_orders", localField: "wedding_id", foreignField: "physical_invitation_organization_id",
+          pipeline: [{ $match: { status: "paid" } }, { $limit: 1 }], as: "physical",
+        } },
+        { $match: { "memory.0": { $exists: false }, "invitation.0": { $exists: false }, "physical.0": { $exists: false } } },
       ] } },
       { $group: { _id: null, count: { $sum: 1 }, gross: { $sum: "$gross" }, commission: { $sum: "$commission" } } },
     ]).next(),

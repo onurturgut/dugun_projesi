@@ -1,31 +1,27 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CircleAlert,
-  LoaderCircle,
-  MailCheck,
-  Moon,
-  ShieldCheck,
-  Sun,
-} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, CircleAlert, LoaderCircle, MailCheck } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import { passwordLimits, passwordLowercase, passwordUppercase } from "@/lib/password-policy";
+import {
+  passwordLimits,
+  passwordLowercase,
+  passwordUppercase,
+} from "@/lib/password-policy";
 import { PasswordInput } from "./PasswordInput";
 import styles from "./auth.module.css";
 
 type AuthTab = "login" | "register";
 type View = "form" | "mfa" | "registered";
-type Theme = "light" | "dark";
-const themeKey = "shineqr-auth-theme";
 
 function safeReturnTo(value: string | null) {
-  return value?.startsWith("/") && !value.startsWith("//") ? value : null;
+  return value?.startsWith("/") &&
+    !value.startsWith("//") &&
+    !/[\\\r\n\t]/.test(value)
+    ? value
+    : null;
 }
 
 function passwordScore(password: string) {
@@ -57,30 +53,29 @@ export default function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [capsLock, setCapsLock] = useState(false);
-  const [theme, setTheme] = useState<Theme>("light");
   const [registrationEmail, setRegistrationEmail] = useState("");
   const [registerPassword, setRegisterPassword] = useState("");
+  useEffect(() => {
+    if (view === "mfa" && !busy) totpRef.current?.focus();
+  }, [view, busy]);
   const strength = useMemo(
     () => passwordScore(registerPassword),
     [registerPassword],
   );
 
-  useLayoutEffect(() => {
-    const savedTheme = window.localStorage.getItem(themeKey);
-    const activeTheme =
-      savedTheme === "light" || savedTheme === "dark"
-        ? savedTheme
-        : window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light";
-    document.documentElement.dataset.authTheme = activeTheme;
-    setTheme(activeTheme);
-  }, []);
+  const destinationPath = safeReturnTo(
+    searchParams.get("returnTo") || searchParams.get("next"),
+  );
+  const resetHref = destinationPath
+    ? `/auth/reset-password?returnTo=${encodeURIComponent(destinationPath)}`
+    : "/auth/reset-password";
 
   const selectTab = (nextTab: AuthTab) => {
     setTab(nextTab);
     setView("form");
     setError("");
+    setCapsLock(false);
+    setRegisterPassword("");
   };
 
   const submitLogin = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -101,12 +96,9 @@ export default function AuthPage() {
           }),
         },
       );
-      const returnTo = safeReturnTo(
-        searchParams.get("returnTo") || searchParams.get("next"),
-      );
       const destination = result.must_change_password
         ? "/account/password"
-        : returnTo ||
+        : destinationPath ||
           (result.role === "customer" || result.role === "owner"
             ? "/urunlerimiz/tum-urunler"
             : searchParams.get("onboarding") === "business"
@@ -117,11 +109,10 @@ export default function AuthPage() {
       if (caught instanceof ApiError && caught.status === 428) {
         setView("mfa");
         setTotp("");
-        window.setTimeout(() => totpRef.current?.focus());
         return;
       }
       setError(caught instanceof Error ? caught.message : "Giriş yapılamadı.");
-      window.setTimeout(() => usernameRef.current?.focus());
+      if (view !== "mfa") window.setTimeout(() => usernameRef.current?.focus());
     } finally {
       setBusy(false);
     }
@@ -136,6 +127,9 @@ export default function AuthPage() {
     const passwordValue = String(form.get("password") || "");
     if (passwordValue !== form.get("confirm_password")) {
       setError("Parola tekrarı eşleşmiyor.");
+      event.currentTarget
+        .querySelector<HTMLInputElement>("#register-confirm-password")
+        ?.focus();
       return;
     }
     if (!form.get("terms")) {
@@ -159,7 +153,10 @@ export default function AuthPage() {
         }),
       });
       const destination = searchParams.get("returnTo");
-      if (destination === "/admin/drafts?resume=1" || destination === "/admin/drafts?resume=1&checkout=1") {
+      if (
+        destination === "/admin/drafts?resume=1" ||
+        destination === "/admin/drafts?resume=1&checkout=1"
+      ) {
         try {
           await api("/auth/login", {
             method: "POST",
@@ -186,401 +183,337 @@ export default function AuthPage() {
     }
   };
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.authTheme = nextTheme;
-    window.localStorage.setItem(themeKey, nextTheme);
-    setTheme(nextTheme);
-  };
-
   return (
-    <main className={styles.page} data-theme={theme}>
-      <section className={styles.shell} aria-labelledby="auth-title">
-        <div className={styles.formPanel}>
-          <div className={styles.topbar}>
-            <Link href="/" className={styles.homeLink}>
-              <ArrowLeft size={15} aria-hidden="true" /> Ana sayfa
-            </Link>
-            <button
-              type="button"
-              className={styles.themeToggle}
-              onClick={toggleTheme}
-              aria-label={
-                theme === "light" ? "Gece moduna geç" : "Gündüz moduna geç"
-              }
-            >
-              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-            </button>
+    <section className={styles.content} aria-labelledby="auth-title">
+      {view === "registered" ? (
+        <div className={styles.confirmation} role="status">
+          <div className={styles.iconBadge}>
+            <MailCheck size={22} />
           </div>
-          <div className={styles.formBody}>
-            <div className={styles.brand}>
-              <Image
-                src="/brand/shineqr-lockup-transparent.png"
-                alt="ShineQR"
-                width={210}
-                height={72}
-                priority
-                className={styles.mark}
-              />
+          <h1 id="auth-title">Aramıza hoş geldiniz.</h1>
+          <p className={styles.intro}>
+            {registrationEmail
+              ? `${registrationEmail} adresiyle hesabınız oluşturuldu.`
+              : "Hesabınız başarıyla oluşturuldu."}
+          </p>
+          <button
+            type="button"
+            className={styles.submit}
+            onClick={() => {
+              setUsername(registrationEmail);
+              selectTab("login");
+            }}
+          >
+            <span>Giriş yap</span>
+            <ArrowRight size={17} />
+          </button>
+        </div>
+      ) : (
+        <>
+          {view !== "mfa" ? (
+            <div
+              className={styles.authTabs}
+              role="tablist"
+              aria-label="Hesap işlemleri"
+              onKeyDown={(event) => {
+                if (busy || !["ArrowLeft", "ArrowRight"].includes(event.key))
+                  return;
+                event.preventDefault();
+                const next = tab === "login" ? "register" : "login";
+                selectTab(next);
+                event.currentTarget
+                  .querySelector<HTMLButtonElement>(`#tab-${next}`)
+                  ?.focus();
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                id="tab-login"
+                aria-controls="account-form"
+                tabIndex={tab === "login" ? 0 : -1}
+                disabled={busy}
+                aria-selected={tab === "login"}
+                onClick={() => selectTab("login")}
+              >
+                Giriş Yap
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-register"
+                aria-controls="account-form"
+                tabIndex={tab === "register" ? 0 : -1}
+                disabled={busy}
+                aria-selected={tab === "register"}
+                onClick={() => selectTab("register")}
+              >
+                Kayıt Ol
+              </button>
             </div>
-            <div className={styles.content}>
-              {view === "registered" ? (
-                <div className={styles.confirmation} role="status">
-                  <div className={styles.iconBadge}>
-                    <MailCheck size={22} />
-                  </div>
-                  <p className={styles.kicker}>HESABINIZ HAZIR</p>
-                  <h1 id="auth-title">Aramıza hoş geldiniz.</h1>
-                  <p className={styles.intro}>
-                    {registrationEmail
-                      ? `${registrationEmail} adresiyle hesabınız oluşturuldu.`
-                      : "Hesabınız başarıyla oluşturuldu."}{" "}
-                    E-posta bağlantılı doğrulama etkinleştirildiğinde doğrulama
-                    mesajınız bu adrese gönderilecek.
-                  </p>
+          ) : null}
+          <div
+            id="account-form"
+            className={styles.formView}
+            role={view === "form" ? "tabpanel" : undefined}
+            aria-labelledby={view === "form" ? `tab-${tab}` : undefined}
+          >
+            <h1 id="auth-title">
+              {view === "mfa"
+                ? "Doğrulama kodunu girin."
+                : tab === "login"
+                  ? "Tekrar hoş geldiniz."
+                  : "Hesabınızı oluşturun."}
+            </h1>
+            <p className={styles.intro}>
+              {view === "mfa"
+                ? "Authenticator uygulamanızdaki 6 haneli kodu kullanın."
+                : tab === "login"
+                  ? "Sepetinize, favorilerinize ve organizasyonlarınıza ulaşın."
+                  : "Favorilerinizi kaydedin ve siparişlerinizi takip edin."}
+            </p>
+            {error ? (
+              <div className={styles.error} role="alert" id="auth-error">
+                <CircleAlert size={18} />
+                <span>{error}</span>
+              </div>
+            ) : null}
+            {tab === "login" || view === "mfa" ? (
+              <form onSubmit={submitLogin} className={styles.form}>
+                {view === "form" ? (
+                  <>
+                    <label className={styles.field}>
+                      <span>E-posta</span>
+                      <input
+                        ref={usernameRef}
+                        type="email"
+                        autoComplete="email"
+                        required
+                        maxLength={254}
+                        disabled={busy}
+                        aria-invalid={Boolean(error)}
+                        value={username}
+                        onChange={(event) => {
+                          setUsername(event.target.value);
+                          setError("");
+                        }}
+                        placeholder="ornek@eposta.com"
+                      />
+                    </label>
+                    <div className={styles.field}>
+                      <div className={styles.fieldHeader}>
+                        <label htmlFor="auth-password">Parola</label>
+                        <Link href={resetHref} className={styles.helpButton}>
+                          Parolamı unuttum
+                        </Link>
+                      </div>
+                      <PasswordInput
+                        id="auth-password"
+                        autoComplete="current-password"
+                        required
+                        maxLength={256}
+                        disabled={busy}
+                        aria-invalid={Boolean(error)}
+                        value={password}
+                        onChange={(event) => {
+                          setPassword(event.target.value);
+                          setError("");
+                        }}
+                        onKeyDown={(event) =>
+                          setCapsLock(event.getModifierState("CapsLock"))
+                        }
+                        onKeyUp={(event) =>
+                          setCapsLock(event.getModifierState("CapsLock"))
+                        }
+                        onBlur={() => setCapsLock(false)}
+                      />
+                      {capsLock ? (
+                        <span className={styles.capsWarning} role="status">
+                          Caps Lock açık
+                        </span>
+                      ) : null}
+                    </div>
+                    <label className={styles.rememberChoice}>
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(event) => setRemember(event.target.checked)}
+                        disabled={busy}
+                      />
+                      <span>Bu cihazda beni hatırla</span>
+                    </label>
+                  </>
+                ) : (
+                  <label className={styles.field}>
+                    <span>6 haneli doğrulama kodu</span>
+                    <input
+                      ref={totpRef}
+                      className={styles.codeInput}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      required
+                      disabled={busy}
+                      value={totp}
+                      onChange={(event) =>
+                        setTotp(
+                          event.target.value.replace(/\D/g, "").slice(0, 6),
+                        )
+                      }
+                    />
+                  </label>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy || (view === "mfa" && totp.length !== 6)}
+                  className={styles.submit}
+                >
+                  <span>
+                    {busy ? (
+                      <>
+                        <LoaderCircle className={styles.spinner} size={18} />{" "}
+                        Doğrulanıyor…
+                      </>
+                    ) : view === "mfa" ? (
+                      "Kodu doğrula"
+                    ) : (
+                      "Giriş yap"
+                    )}
+                  </span>
+                  {!busy ? <ArrowRight size={17} /> : null}
+                </button>
+                {view === "mfa" ? (
                   <button
                     type="button"
-                    className={styles.submit}
+                    className={styles.backButton}
                     onClick={() => {
-                      setUsername(registrationEmail);
-                      selectTab("login");
+                      setView("form");
+                      setTotp("");
+                      setError("");
                     }}
                   >
-                    <span>GİRİŞ YAP</span>
-                    <ArrowRight size={17} />
+                    Farklı hesap kullan
                   </button>
-                </div>
-              ) : (
-                <>
-                  {view !== "mfa" ? (
-                    <div
-                      className={styles.authTabs}
-                      role="tablist"
-                      aria-label="Hesap işlemleri"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === "login"}
-                        onClick={() => selectTab("login")}
-                      >
-                        Giriş Yap
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === "register"}
-                        onClick={() => selectTab("register")}
-                      >
-                        Kayıt Ol
-                      </button>
-                    </div>
-                  ) : null}
-                  <p className={styles.kicker}>
-                    {view === "mfa"
-                      ? "GÜVENLİK DOĞRULAMASI"
-                      : tab === "login"
-                        ? "HESABINIZA GİRİŞ"
-                        : "YENİ HESAP"}
-                  </p>
-                  <h1 id="auth-title">
-                    {view === "mfa"
-                      ? "Doğrulama kodunu girin."
-                      : tab === "login"
-                        ? "Tekrar hoş geldiniz."
-                        : "Anılarınızı bir araya getirin."}
-                  </h1>
-                  <p className={styles.intro}>
-                    {view === "mfa"
-                      ? "Authenticator uygulamanızdaki 6 haneli kodu kullanın."
-                      : tab === "login"
-                        ? "Sepetinize, favorilerinize ve organizasyonlarınıza tek yerden ulaşın."
-                        : "Ücretsiz hesabınızı oluşturun; satın alma sonrasında aynı hesap organizasyon hesabınıza dönüşsün."}
-                  </p>
-                  {error ? (
-                    <div className={styles.error} role="alert" id="auth-error">
-                      <CircleAlert size={18} />
-                      <span>{error}</span>
-                    </div>
-                  ) : null}
-                  {tab === "login" || view === "mfa" ? (
-                    <form onSubmit={submitLogin} className={styles.form}>
-                      {view === "form" ? (
-                        <>
-                          <label className={styles.field}>
-                            <span>E-posta</span>
-                            <input
-                              ref={usernameRef}
-                              type="email"
-                              autoComplete="email"
-                              required
-                              maxLength={254}
-                              disabled={busy}
-                              aria-invalid={Boolean(error)}
-                              value={username}
-                              onChange={(event) => {
-                                setUsername(event.target.value);
-                                setError("");
-                              }}
-                            />
-                          </label>
-                          <div className={styles.field}>
-                            <div className={styles.fieldHeader}>
-                              <label htmlFor="auth-password">Parola</label>
-                              <Link
-                                href="/auth/reset-password"
-                                className={styles.helpButton}
-                              >
-                                Parolamı unuttum
-                              </Link>
-                            </div>
-                            <PasswordInput
-                              id="auth-password"
-                              autoComplete="current-password"
-                              required
-                              maxLength={256}
-                              disabled={busy}
-                              aria-invalid={Boolean(error)}
-                              value={password}
-                              onChange={(event) => {
-                                setPassword(event.target.value);
-                                setError("");
-                              }}
-                              onKeyDown={(event) =>
-                                setCapsLock(event.getModifierState("CapsLock"))
-                              }
-                              onKeyUp={(event) =>
-                                setCapsLock(event.getModifierState("CapsLock"))
-                              }
-                              onBlur={() => setCapsLock(false)}
-                            />
-                            {capsLock ? (
-                              <span
-                                className={styles.capsWarning}
-                                role="status"
-                              >
-                                Caps Lock açık
-                              </span>
-                            ) : null}
-                          </div>
-                          <label className={styles.rememberChoice}>
-                            <input
-                              type="checkbox"
-                              checked={remember}
-                              onChange={(event) =>
-                                setRemember(event.target.checked)
-                              }
-                              disabled={busy}
-                            />
-                            <span>Bu cihazda beni hatırla</span>
-                          </label>
-                        </>
-                      ) : (
-                        <label className={styles.field}>
-                          <span>6 haneli doğrulama kodu</span>
-                          <input
-                            ref={totpRef}
-                            className={styles.codeInput}
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            pattern="[0-9]{6}"
-                            maxLength={6}
-                            required
-                            disabled={busy}
-                            value={totp}
-                            onChange={(event) =>
-                              setTotp(
-                                event.target.value
-                                  .replace(/\D/g, "")
-                                  .slice(0, 6),
-                              )
-                            }
-                          />
-                        </label>
-                      )}
-                      <button
-                        type="submit"
-                        disabled={busy || (view === "mfa" && totp.length !== 6)}
-                        className={styles.submit}
-                      >
-                        <span>
-                          {busy ? (
-                            <>
-                              <LoaderCircle
-                                className={styles.spinner}
-                                size={18}
-                              />{" "}
-                              Doğrulanıyor…
-                            </>
-                          ) : view === "mfa" ? (
-                            "KODU DOĞRULA"
-                          ) : (
-                            "GİRİŞ YAP"
-                          )}
-                        </span>
-                        {!busy ? <ArrowRight size={17} /> : null}
-                      </button>
-                      {view === "mfa" ? (
-                        <button
-                          type="button"
-                          className={styles.backButton}
-                          onClick={() => {
-                            setView("form");
-                            setTotp("");
-                            setError("");
-                          }}
-                        >
-                          Farklı hesap kullan
-                        </button>
-                      ) : null}
-                    </form>
-                  ) : (
-                    <form onSubmit={submitRegistration} className={styles.form}>
-                      <label className={styles.field}>
-                        <span>Ad soyad</span>
-                        <input
-                          name="display_name"
-                          autoComplete="name"
-                          minLength={2}
-                          maxLength={100}
-                          required
-                          disabled={busy}
-                        />
-                      </label>
-                      <label className={styles.field}>
-                        <span>E-posta</span>
-                        <input
-                          name="email"
-                          type="email"
-                          autoComplete="email"
-                          maxLength={254}
-                          required
-                          disabled={busy}
-                        />
-                      </label>
-                      <label className={styles.field}>
-                        <span>
-                          Telefon <small>(isteğe bağlı)</small>
-                        </span>
-                        <input
-                          name="phone"
-                          type="tel"
-                          autoComplete="tel"
-                          inputMode="tel"
-                          pattern="0[0-9]{10}"
-                          maxLength={11}
-                          disabled={busy}
-                        />
-                      </label>
-                      <div className={styles.field}>
-                        <label htmlFor="register-password">Parola</label>
-                        <PasswordInput
-                          id="register-password"
-                          name="password"
-                          autoComplete="new-password"
-                          minLength={passwordLimits.min}
-                          maxLength={passwordLimits.max}
-                          required
-                          disabled={busy}
-                          value={registerPassword}
-                          onChange={(event) =>
-                            setRegisterPassword(event.target.value)
-                          }
-                        />
-                        <small>
-                          En az {passwordLimits.min} karakter, büyük ve küçük
-                          harf ile rakam kullanın.
-                        </small>
-                        <span className={styles.strength} data-score={strength}>
-                          Parola gücü:{" "}
-                          {strength < 2
-                            ? "Zayıf"
-                            : strength < 4
-                              ? "Orta"
-                              : "Güçlü"}
-                        </span>
-                      </div>
-                      <div className={styles.field}>
-                        <label htmlFor="register-confirm-password">
-                          Parola tekrar
-                        </label>
-                        <PasswordInput
-                          id="register-confirm-password"
-                          name="confirm_password"
-                          autoComplete="new-password"
-                          minLength={passwordLimits.min}
-                          maxLength={passwordLimits.max}
-                          required
-                          disabled={busy}
-                        />
-                      </div>
-                      <label className={styles.consent}>
-                        <input
-                          name="terms"
-                          type="checkbox"
-                          required
-                          disabled={busy}
-                        />
-                        <span>
-                          Üyelik koşullarını ve gizlilik bildirimini okudum,
-                          kabul ediyorum.
-                        </span>
-                      </label>
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className={styles.submit}
-                      >
-                        <span>
-                          {busy ? (
-                            <>
-                              <LoaderCircle
-                                className={styles.spinner}
-                                size={18}
-                              />{" "}
-                              Oluşturuluyor…
-                            </>
-                          ) : (
-                            "HESAP OLUŞTUR"
-                          )}
-                        </span>
-                        {!busy ? <ArrowRight size={17} /> : null}
-                      </button>
-                    </form>
+                ) : null}
+              </form>
+            ) : (
+              <form onSubmit={submitRegistration} className={styles.form}>
+                <label className={styles.field}>
+                  <span>Ad soyad</span>
+                  <input
+                    name="display_name"
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={100}
+                    required
+                    disabled={busy}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>E-posta</span>
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    required
+                    disabled={busy}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>
+                    Telefon <small>(isteğe bağlı)</small>
+                  </span>
+                  <input
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    pattern="0[0-9]{10}"
+                    maxLength={11}
+                    disabled={busy}
+                  />
+                </label>
+                <div className={styles.field}>
+                  <label htmlFor="register-password">Parola</label>
+                  <PasswordInput
+                    id="register-password"
+                    name="password"
+                    autoComplete="new-password"
+                    minLength={passwordLimits.min}
+                    maxLength={passwordLimits.max}
+                    required
+                    disabled={busy}
+                    value={registerPassword}
+                    onChange={(event) =>
+                      setRegisterPassword(event.target.value)
+                    }
+                  />
+                  <small>
+                    En az {passwordLimits.min} karakter, büyük ve küçük harf ile
+                    rakam kullanın.
+                  </small>
+                  {registerPassword && (
+                    <span className={styles.strength} data-score={strength}>
+                      Parola gücü{" "}
+                      {strength < 2 ? "Zayıf" : strength < 4 ? "Orta" : "Güçlü"}
+                    </span>
                   )}
-                  {view === "form" ? (
-                    <>
-                      {tab === "register" && <Link className={styles.backButton} href="/auth/register?type=business">
-                        İşletme hesabı oluştur veya işletmeni bağla
-                      </Link>}
-                      <div className={styles.divider}>
-                        <span>veya</span>
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.googleButton}
-                        disabled
-                        title="Google bağlantısı yapılandırıldığında etkinleşecek"
-                      >
-                        <span className={styles.googleMark}>G</span> Google ile
-                        devam et <small>Yakında</small>
-                      </button>
-                    </>
-                  ) : null}
-                  <p className={styles.sessionNote}>
-                    <ShieldCheck size={14} /> Güvenli bağlantı ve sunucu tarafı
-                    oturum ile korunur.
-                  </p>
-                </>
-              )}
-            </div>
+                </div>
+                <div className={styles.field}>
+                  <label htmlFor="register-confirm-password">
+                    Parola tekrar
+                  </label>
+                  <PasswordInput
+                    id="register-confirm-password"
+                    name="confirm_password"
+                    autoComplete="new-password"
+                    minLength={passwordLimits.min}
+                    maxLength={passwordLimits.max}
+                    required
+                    disabled={busy}
+                  />
+                </div>
+                <label className={styles.consent}>
+                  <input
+                    name="terms"
+                    type="checkbox"
+                    required
+                    disabled={busy}
+                  />
+                  <span>
+                    Üyelik koşullarını ve gizlilik bildirimini okudum, kabul
+                    ediyorum.
+                  </span>
+                </label>
+                <button type="submit" disabled={busy} className={styles.submit}>
+                  <span>
+                    {busy ? (
+                      <>
+                        <LoaderCircle className={styles.spinner} size={18} />{" "}
+                        Oluşturuluyor…
+                      </>
+                    ) : (
+                      "Hesap oluştur"
+                    )}
+                  </span>
+                  {!busy ? <ArrowRight size={17} /> : null}
+                </button>
+              </form>
+            )}
           </div>
-          <footer className={styles.footer}>
-            <span>© {new Date().getFullYear()} SHINEQR</span>
-            <Link href="/iletisim">Destek</Link>
-          </footer>
-        </div>
-      </section>
-    </main>
+          {view === "form" && (
+            <Link
+              className={styles.businessLink}
+              href="/auth/register?type=business"
+            >
+              İşletme hesabı oluştur veya işletmeni bağla
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          )}
+        </>
+      )}
+    </section>
   );
 }

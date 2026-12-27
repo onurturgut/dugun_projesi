@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCart } from "@/components/marketing/useCart";
 import { CalendarDays, Package, ShoppingBag, Trash2 } from "lucide-react";
-import { api, ApiError } from "@/lib/api";
-import type { CartItem } from "@/lib/models";
 import { digitalMemoryOrganization } from "@/lib/qr-wedding-packages";
 import { digitalMemoryOrderLabels } from "@/lib/checkout-order";
 import { UnifiedHeader } from "@/components/marketing/UnifiedHeader";
@@ -17,56 +15,7 @@ const money = new Intl.NumberFormat("tr-TR", {
 });
 
 export default function CartPage() {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [unauthorized, setUnauthorized] = useState(false);
-  const [error, setError] = useState("");
-  const started = useRef(false);
-
-  async function load() {
-    setLoading(true);
-    setError("");
-    setUnauthorized(false);
-    try {
-      const requestId = new URLSearchParams(window.location.search).get("resume");
-      if (requestId) {
-        const key = `shineqr:cart:${requestId}`;
-        const body = sessionStorage.getItem(key);
-        if (!body) throw new Error("Form bilgileri bulunamadı. Ürünü yeniden seçin.");
-        await api("/cart", { method: "POST", body });
-        window.history.replaceState(null, "", "/sepet");
-        sessionStorage.removeItem(key);
-      }
-      setItems(await api<CartItem[]>("/cart"));
-    } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 401)
-        setUnauthorized(true);
-      else
-        setError(reason instanceof Error ? reason.message : "Sepet yüklenemedi.");
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void load();
-  }, []);
-  async function remove(id: string) {
-    await api(`/cart/${id}`, { method: "DELETE" });
-    setItems((current) => current.filter((item) => item.id !== id));
-  }
-  const total = items.reduce(
-    (sum, item) =>
-      sum +
-      (item.product_category === "qr-wedding-paketleri"
-        ? item.package_snapshot.gross_cents
-        : 0),
-    0,
-  );
-  const hasQuoteOnlyItem = items.some(
-    (item) => item.product_category === "fiziksel-davetiyeler",
-  );
+  const { query, items, guest, total, hasQuoteOnlyItem, remove } = useCart({ resume: true });
   return (
     <div className={styles.page}>
       <UnifiedHeader />
@@ -79,9 +28,9 @@ export default function CartPage() {
             korunur. Teklifli fiziksel ürünler ayrıca belirtilir.
           </span>
         </header>
-        {loading ? (
+        {query.isLoading ? (
           <p>Sepet yükleniyor…</p>
-        ) : unauthorized ? (
+        ) : guest ? (
           <section className={styles.empty}>
             <ShoppingBag />
             <h2>Sepetinizi görmek için giriş yapın.</h2>
@@ -89,10 +38,10 @@ export default function CartPage() {
               Giriş yap
             </Link>
           </section>
-        ) : error ? (
+        ) : query.isError ? (
           <section className={styles.empty}>
-            <p role="alert">{error}</p>
-            <button type="button" onClick={() => void load()}>Tekrar dene</button>
+            <p role="alert">{query.error.message}</p>
+            <button type="button" onClick={() => void query.refetch()}>Tekrar dene</button>
             <Link href="/sepet">Sepete dön</Link>
           </section>
         ) : items.length === 0 ? (
@@ -103,6 +52,7 @@ export default function CartPage() {
           </section>
         ) : (
           <div className={styles.layout}>
+            {remove.isError && <p role="alert">Ürün sepetten çıkarılamadı. Tekrar deneyin.</p>}
             <section className={styles.items}>
               {items.map((item) => (
                 <article key={item.id}>
@@ -206,7 +156,7 @@ export default function CartPage() {
                         <small>Fiyat kapsam sonrası belirlenir</small>
                       </>
                     )}
-                    <button type="button" onClick={() => remove(item.id)}>
+                    <button type="button" disabled={remove.isPending || query.isFetching} onClick={() => remove.mutate(item.id)}>
                       <Trash2 /> Kaldır
                     </button>
                   </div>
@@ -225,10 +175,15 @@ export default function CartPage() {
                     : "Fiziksel ürün fiyatı kapsam sonrası belirlenir"
                   : "KDV dâhil"}
               </small>
-              {hasQuoteOnlyItem ? (
-                <Link href="/iletisim">Teklif için iletişime geç</Link>
-              ) : (
-                <Link href="/checkout">Siparişi tamamla</Link>
+              {items.map(item => item.product_category === "fiziksel-davetiyeler" && (
+                <Link key={item.id} href={`/checkout?physical=${item.id}`}>
+                  {item.product_snapshot.name} için teklif iste
+                </Link>
+              ))}
+              {items.some(item => item.product_category === "qr-wedding-paketleri") && (
+                <Link href={hasQuoteOnlyItem ? "/checkout?memory=1" : "/checkout"}>
+                  {hasQuoteOnlyItem ? "Dijital Anı siparişini tamamla" : "Siparişi tamamla"}
+                </Link>
               )}
               <p>Sepet kaydınız hesabınıza bağlıdır.</p>
             </aside>

@@ -1,5 +1,68 @@
 import { expect, test } from "@playwright/test";
 
+test("Favoriler ve Sepet panelleri sayfadan ayrılmadan ürünleri günceller", async ({ page, baseURL }) => {
+  await page.context().addCookies([{
+    name: "shineqr_consent",
+    value: encodeURIComponent(JSON.stringify({ necessary: true, analytics: false, marketing: false, version: 1 })),
+    url: baseURL!,
+  }]);
+  const account = { role: "customer", display_name: "Test" };
+  const favorites = [{
+    id: "favorite", category: "qr-wedding-paketleri", product_slug: "fildisi-muhur",
+    product_key: "qr-wedding-paketleri:fildisi-muhur",
+  }];
+  const cart = [
+    {
+      id: "memory", product_category: "qr-wedding-paketleri", product_name: "Fildişi Mühür",
+      collection_id: "fildisi-muhur-sunum-v1", package_snapshot: { name: "Dijital Anı", gross_cents: 120000 },
+      personalization: { event_type: "düğün", bride_name: "Deniz", groom_name: "Eren" },
+    },
+    {
+      id: "physical", product_category: "fiziksel-davetiyeler",
+      product_snapshot: { name: "Altın Damask", image: "/brand/shineqr-lockup.png" },
+      personalization: { invitation_quantity: 100 },
+    },
+  ];
+  await page.route("**/api/auth/me", route => route.fulfill({ json: account }));
+  await page.route("**/api/favorites", route => {
+    if (route.request().method() === "DELETE") {
+      favorites.pop();
+      return route.fulfill({ json: { ok: true } });
+    }
+    return route.fulfill({ json: favorites });
+  });
+  await page.route("**/api/cart", route => route.fulfill({ json: cart }));
+  await page.route("**/api/cart/physical", route => {
+    cart.pop();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/urunlerimiz");
+  const header = page.locator("header").first();
+  await header.getByRole("button", { name: "Favorilerim", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Favorilerim" });
+  await expect(panel.getByRole("link", { name: /Fildişi Mühür/ })).toHaveAttribute("href", "/urunlerimiz/qr-wedding-paketleri/fildisi-muhur");
+  await panel.getByRole("button", { name: "Fildişi Mühür favorilerden çıkar" }).click();
+  await expect(panel.getByText("Favorileriniz henüz boş.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await header.getByRole("button", { name: "Sepeti aç" }).click();
+  const bag = page.getByRole("dialog", { name: "Sepetim" });
+  await expect(bag.getByText("100 adet")).toBeVisible();
+  await expect(bag.getByRole("link", { name: "Sepeti görüntüle" })).toHaveAttribute("href", "/sepet");
+  await expect(bag.getByRole("link", { name: "Siparişi tamamla" })).toHaveCount(0);
+  await bag.getByRole("button", { name: "Altın Damask sepetten çıkar" }).click();
+  await expect(bag.getByRole("link", { name: "Siparişi tamamla" })).toHaveAttribute("href", "/checkout");
+  await expect(bag.getByText("Toplam · KDV dâhil")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/urunlerimiz$/);
+  if (await header.getByRole("button", { name: "Menüyü aç" }).isVisible()) {
+    await header.getByRole("button", { name: "Menüyü aç" }).click();
+    await page.getByRole("dialog", { name: "Mobil menü" }).getByRole("button", { name: "Sepet" }).click();
+    await expect(bag.getByText("Deniz&Eren")).toBeVisible();
+    await bag.getByRole("button", { name: "Paneli kapat" }).click();
+    await expect(bag).toBeHidden();
+  }
+});
+
 test("Misafir seçimi girişten sonra hesaba kaydedilir ve detaydan kaldırılır", async ({ page }) => {
   let signedIn = false;
   let favorites: unknown[] = [];

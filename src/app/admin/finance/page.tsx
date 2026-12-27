@@ -59,7 +59,7 @@ function OrderRow({ order, platform }: { order: Order; platform: boolean }) {
         {platform ? <Link href={"/admin/checkout-orders/" + order.id}>{order.order_number}</Link> : <strong>{order.order_number}</strong>}
         <small>{dateFormat.format(new Date(order.created_at))} {order.customer?.full_name && " · " + order.customer.full_name}</small>
       </div>
-      <div><b>{money(order.gross_cents)}</b><small>{checkoutOrderStatusLabel[order.status]}</small></div>
+      <div><b>{order.status === "awaiting_quote" ? "—" : money(order.gross_cents)}</b><small>{checkoutOrderStatusLabel[order.status]}</small></div>
       {reference && (
         <div>
           <b>{reference.partner_name}</b><small>{reference.code}</small>
@@ -69,7 +69,7 @@ function OrderRow({ order, platform }: { order: Order; platform: boolean }) {
         <div>
           {order.status === "paid" && commission ? (
             <><b>{money(commission.amount_cents)}</b><small>%{commission.rate_bps / 100} · {money(commission.eligible_net_cents)} KDV hariç</small></>
-          ) : <small>{order.status === "paid" ? "Komisyon kaydı yok" : order.status === "cancelled" ? "İptal" : "Ödeme bekleniyor"}</small>}
+          ) : <small>{order.status === "paid" ? "Komisyon kaydı yok" : checkoutOrderStatusLabel[order.status]}</small>}
         </div>
       )}
     </article>

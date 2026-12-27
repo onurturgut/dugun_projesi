@@ -111,3 +111,60 @@ test("Dijital Anı formu sepet ve ödeme ekranına taşınır", async ({ page })
   await page.getByLabel("Şehir").fill("İstanbul");
   await expect(title).toHaveValue("Seher ve Muhammed");
 });
+
+test("physical invitation quote shows payment instructions only after acceptance", async ({ page }) => {
+  const item = {
+    id: "physical-item",
+    product_category: "fiziksel-davetiyeler",
+    product_snapshot: { name: "Altın Damask", image: "/logo.png" },
+    personalization: {
+      bride_name: "Deniz", groom_name: "Eren", event_type: "Düğün",
+      event_date: "2030-06-15", invitation_quantity: 100, venue: "Test Salonu",
+    },
+  };
+  const order = {
+    id: "quote-order", order_number: "SHQ-TEST", payment_method: "bank_transfer",
+    payment_status: "pending", cart_snapshot: [item], organization: { title: "Deniz & Eren" },
+  };
+  await page.route("**/api/cart", route => route.fulfill({ json: [item] }));
+  await page.route("**/api/checkout/summary?physical=physical-item", route => route.fulfill({
+    json: {
+      items: [item], pricing: { gross_cents: 0, net_cents: 0, vat_cents: 0 },
+      customer: { full_name: "Test Kullanıcı", email: "test@example.test", phone: "05551234567" },
+      blockers: { empty_cart: false, quote_only_items: false },
+      payment_methods: { bank_transfer: { enabled: true }, online_link: { enabled: false } },
+    },
+  }));
+  await page.route("**/api/checkout/orders", async route => {
+    const request = route.request().postDataJSON();
+    expect(request.physical_item_id).toBe(item.id);
+    expect(request.consents).toBeUndefined();
+    await route.fulfill({ json: { order: { ...order, status: "awaiting_quote" } } });
+  });
+  const priced = { ...order, status: "quote_ready", gross_cents: 120000 };
+  await page.route("**/api/checkout/orders/quote-order", route => route.fulfill({ json: { order: priced } }));
+  await page.route("**/api/checkout/orders/quote-order/accept-quote", async route => {
+    expect(route.request().postDataJSON()).toEqual({
+      gross_cents: 120000, consents: { preliminary_information: true, distance_sales: true, privacy_notice: true },
+    });
+    await route.fulfill({ json: { order: { ...priced, status: "awaiting_transfer" }, bank_transfer: { configured: false } } });
+  });
+  await page.goto("/sepet");
+  const cookies = page.getByRole("button", { name: "Yalnızca zorunlu", exact: true });
+  if (await cookies.isVisible()) await cookies.click();
+  await page.getByRole("link", { name: "Altın Damask için teklif iste" }).click();
+  await expect(page.getByLabel("Organizasyon adı")).toHaveValue("Deniz & Eren");
+  await page.getByLabel("Şehir").fill("Elazığ");
+  await page.getByLabel("Fatura adresi").fill("Test Mahallesi Elazığ");
+  await page.locator('[name="privacy_notice"]').check();
+  await page.getByRole("button", { name: "Teklif iste" }).click();
+  await expect(page.getByText("Teklif talebiniz alındı.")).toBeVisible();
+  await expect(page.getByText("Ödenecek tutar")).toHaveCount(0);
+  await page.goto("/checkout?order=quote-order");
+  await expect(page.getByText(/KDV dâhil toplam/)).toBeVisible();
+  for (const name of ["preliminary_information", "distance_sales", "privacy_notice"]) {
+    await page.locator(`[name="${name}"]`).check();
+  }
+  await page.getByRole("button", { name: "Teklifi kabul et" }).click();
+  await expect(page.getByText("Ödenecek tutar")).toBeVisible();
+});

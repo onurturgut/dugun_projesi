@@ -54,7 +54,8 @@ test("auth UI keeps return navigation internal and exposes one login-registratio
   assert.match(page, /!value\.startsWith\("\/\/"\)/);
   assert.match(page, /type AuthTab = "login" \| "register"/);
   assert.match(page, /account_type: "individual"/);
-  assert.match(page, /Google ile\s+devam et/);
+  assert.match(page, /href=\{resetHref\}/);
+  assert.match(page, /href="\/auth\/register\?type=business"/);
   assert.match(page, /disabled/);
 });
 

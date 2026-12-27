@@ -74,6 +74,28 @@ export default function CheckoutOrderDetailPage() {
     ]);
   }
 
+  async function issueQuote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      await api(`${path}/quote`, {
+        method: "POST",
+        body: JSON.stringify({
+          gross_cents: Math.round(Number(data.get("gross")) * 100),
+          vat_rate_bps: Math.round(Number(data.get("vat")) * 100),
+        }),
+      });
+      await refreshOrders();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Teklif kaydedilemedi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -113,10 +135,33 @@ export default function CheckoutOrderDetailPage() {
           <>
             <CheckoutOrderCard order={order.data} />
             <DigitalMemoryOrderDetails items={order.data.cart_snapshot} />
+            {order.data.cart_snapshot.map(item => item.product_category === "fiziksel-davetiyeler" && (
+              <section className="admin-panel" key={item.id}>
+                <h2>Fiziksel davetiye bilgileri</h2>
+                <p>{item.personalization.bride_name} {item.personalization.bride_surname} · {item.personalization.groom_name} {item.personalization.groom_surname}</p>
+                <p>{item.personalization.invitation_print} · {item.personalization.envelope_print}</p>
+                <p>{item.personalization.invitation_text}</p>
+                <p>{item.personalization.order_note}</p>
+              </section>
+            ))}
           </>
         ) : null}
         {confirmation ? <p role="status">{confirmation}</p> : null}
         {error ? <p role="alert">{error}</p> : null}
+        {mayConfirm && order.data?.status === "awaiting_quote" && (
+          <form className="admin-panel" onSubmit={issueQuote}>
+            <h2>Fiziksel davetiye teklifi</h2>
+            <label className="form-field">
+              KDV dâhil toplam tutar (₺)
+              <input required type="number" name="gross" min="0.01" step="0.01" />
+            </label>
+            <label className="form-field">
+              KDV oranı (%)
+              <input required type="number" name="vat" min="0" max="100" step="0.01" />
+            </label>
+            <button className="admin-button primary" type="submit" disabled={busy}>Teklifi müşteriye sun</button>
+          </form>
+        )}
         {canCreateMissingOrganization ? (
           <section className="admin-panel">
             <p>

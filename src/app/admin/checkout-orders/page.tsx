@@ -49,7 +49,7 @@ export default function CheckoutOrdersPage() {
                   className="admin-button primary"
                   href={`/admin/checkout-orders/${order.id}`}
                 >
-                  {mayConfirm && canConfirmCheckoutPayment(order)
+                  {mayConfirm && order.status === "awaiting_quote" ? "Teklif hazırla" : mayConfirm && canConfirmCheckoutPayment(order)
                     ? "Ödemeyi doğrula"
                     : order.cart_snapshot.some(
                           (item) =>

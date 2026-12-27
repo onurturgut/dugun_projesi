@@ -9,8 +9,8 @@ import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
 import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
 import { isDigitalMemoryOrder, pendingCheckoutTransfer, pendingOnlinePayment } from "@/lib/checkout-order";
 import { ensureDigitalMemoryOrganization } from "./digital-memory-organization";
-import { bindCheckoutOwner, checkoutOwner } from "./checkout-owner";
-import { MongoServerError, type ClientSession, type Db } from "mongodb";
+import { bindCheckoutOwner, checkoutOrganization, checkoutOwner } from "./checkout-owner";
+import { MongoServerError, type ClientSession, type Db, type Filter } from "mongodb";
 import { z } from "zod";
 import {
   PutObjectCommand,
@@ -493,6 +493,169 @@ function checkoutOrderResult(order: CheckoutOrder) {
       account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
     },
   };
+}
+
+function checkoutCartSelection(physicalId?: string, memoryOnly?: boolean): Filter<CartItem> {
+  if (physicalId) return { id: physicalId, product_category: "fiziksel-davetiyeler" };
+  return memoryOnly ? { product_category: "qr-wedding-paketleri" } : {};
+}
+
+function checkoutWeddingBase(order: CheckoutOrder, owner: Account, now: string): Wedding {
+  return {
+    id: order.id,
+    slug: `davet-${order.id}`,
+    owner_id: owner.id,
+    customer_account_id: owner.id,
+    partner_id: owner.partner_id || "platform",
+    title: order.organization.title,
+    event_type: order.organization.event_type,
+    venue: order.organization.venue,
+    bride_name: "",
+    groom_name: "",
+    wedding_date: order.organization.event_date,
+    customer_name: order.customer.full_name,
+    customer_email: order.customer.email,
+    customer_phone: order.customer.phone,
+    lifecycle_status: "upcoming",
+    commercial_status: "payment_verified",
+    cover_images: [],
+    logo_url: "",
+    hero_message: "",
+    thank_you_message: "",
+    created_at: now,
+    upload_days: 0,
+    trash_days: 0,
+    uploads_open_at: now,
+    uploads_close_at: null,
+    expires_at: null,
+    upload_enabled: false,
+    purged_at: null,
+  };
+}
+
+async function linkPhysicalInvitation(database: Db, session: ClientSession, order: CheckoutOrder, now: string) {
+  const item = order.cart_snapshot[0];
+  if (item?.product_category !== "fiziksel-davetiyeler" || order.physical_invitation_organization_id) return null;
+  const owner = await checkoutOwner(database, session, order.user_id);
+  const existing = await checkoutOrganization(database, session, owner, order.organization.event_date);
+  const weddings = database.collection<Wedding>("weddings");
+  const id = existing?.id ?? order.id;
+  if (existing) {
+    await weddings.updateOne(
+      { id, owner_id: owner.id, partner_id: owner.partner_id || "platform" },
+      { $addToSet: { physical_invitation_order_ids: order.id }, $set: { updated_at: now } },
+      { session },
+    );
+  } else {
+    const organization = {
+      ...checkoutWeddingBase(order, owner, now),
+      bride_name: item.personalization.bride_name,
+      groom_name: item.personalization.groom_name,
+      physical_invitation_order_ids: [order.id],
+    };
+    await weddings.insertOne(organization, { session });
+    await bindCheckoutOwner(database, session, owner, organization);
+  }
+  await database.collection<CheckoutOrder>("checkout_orders").updateOne(
+    { id: order.id, user_id: owner.id },
+    { $set: { physical_invitation_organization_id: id, updated_at: now } },
+    { session },
+  );
+  return { id, created: !existing };
+}
+
+async function linkCheckoutInvitation(
+  database: Db,
+  session: ClientSession,
+  order: CheckoutOrder,
+  now: string,
+  details?: Pick<Wedding, "title"> & Pick<CustomerInvitationDraft["content"],
+    "event_date" | "event_time" | "bride_name" | "groom_name" | "venue"
+  >,
+) {
+  if (!order.invitation_draft_id || order.invitation_organization_id) return null;
+  const draft = await database.collection<CustomerInvitationDraft>("customer_invitation_drafts")
+    .findOne({ id: order.invitation_draft_id, user_id: order.user_id }, { session });
+  if (!draft) {
+    if (details) throw new HttpError(404, "Davetiye taslağı bulunamadı.");
+    return null;
+  }
+  const content = details ? {
+    ...draft.content,
+    bride_name: details.bride_name,
+    groom_name: details.groom_name,
+    event_date: details.event_date,
+    event_time: details.event_time,
+    venue: details.venue,
+  } : draft.content;
+  if (!invitationContentInput.safeParse(content).success) {
+    if (details) throw new HttpError(400, "Davetiye bilgilerini kontrol edin.");
+    return null;
+  }
+  const access = order.transfer_confirmation;
+  if (!access) throw new HttpError(409, "Ödeme onay kaydı bulunamadı.");
+  const owner = await checkoutOwner(database, session, order.user_id);
+  const weddings = database.collection<Wedding>("weddings");
+  const existing = await checkoutOrganization(database, session, owner, content.event_date, !details);
+  if (existing === undefined) return null;
+  if (existing && (existing.digital_invitation || digitalInvitationAccessEnabled(existing))) {
+    if (!details) return null;
+    throw new HttpError(409, "Bu organizasyonda zaten bir dijital davetiye var.");
+  }
+
+  const invitation: Pick<Wedding, "digital_invitation_access" | "digital_invitation"> = {
+    digital_invitation_access: {
+      granted: true,
+      granted_at: access.confirmed_at,
+      granted_by: access.confirmed_by,
+      reason: `checkout_invitation:${order.id}`,
+    },
+    digital_invitation: {
+      template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
+      status: "draft",
+      theme_id: content.theme_id,
+      content,
+      event_date: content.event_date,
+      event_time: content.event_time,
+      venue: content.venue,
+      map_url: content.map_url,
+      message: content.message,
+      updated_at: now,
+      updated_by: order.user_id,
+    },
+  };
+  const id = existing?.id ?? order.id;
+  const linked = await database.collection<CheckoutOrder>("checkout_orders").updateOne(
+    { id: order.id, user_id: owner.id, invitation_organization_id: { $exists: false } },
+    { $set: { invitation_organization_id: id, updated_at: now } },
+    { session },
+  );
+  if (!linked.matchedCount) throw new HttpError(409, "Davetiye siparişi zaten bağlandı.");
+  if (existing) {
+    const updated = await weddings.updateOne(
+      { id, owner_id: owner.id, partner_id: owner.partner_id || "platform",
+        digital_invitation: { $exists: false }, digital_invitation_access: { $exists: false } },
+      { $set: { ...invitation, updated_at: now } },
+      { session },
+    );
+    if (!updated.matchedCount) throw new HttpError(409, "Organizasyonun davetiye bilgileri değişti.");
+    return { id, created: false };
+  }
+
+  const organization: Wedding = {
+    ...checkoutWeddingBase(order, owner, now),
+    title: details?.title ?? order.organization.title,
+    event_type: content.event_type,
+    venue: content.venue,
+    bride_name: content.bride_name,
+    groom_name: content.groom_name,
+    wedding_date: content.event_date,
+    hero_message: content.message,
+    ...invitation,
+  };
+  await weddings.insertOne(organization, { session });
+  await bindCheckoutOwner(database, session, owner, organization);
+  return { id, created: true };
 }
 
 const publishedDigitalInvitation = (w: Wedding) => {
@@ -1593,6 +1756,28 @@ export async function handle(
         await transaction.endSession();
       }
     }
+    if (path[0] === "admin" && path[1] === "checkout-orders" && path.length === 4 &&
+        path[3] === "quote" && method === "POST" && user) {
+      requirePlatform(user);
+      requirePermission(user, "commission.manage");
+      const id = z.string().uuid().parse(path[2]);
+      const input = z.object({
+        gross_cents: z.number().int().positive().max(1_000_000_000),
+        vat_rate_bps: z.number().int().min(0).max(10_000),
+      }).strict().parse(await req.json());
+      const now = new Date().toISOString();
+      const net = netFromVatIncluded(input.gross_cents, input.vat_rate_bps);
+      const result = await database.collection<CheckoutOrder>("checkout_orders").updateOne(
+        { id, status: "awaiting_quote", payment_status: "pending", "cart_snapshot.0.product_category": "fiziksel-davetiyeler" },
+        { $set: {
+          status: "quote_ready", gross_cents: input.gross_cents, net_cents: net, vat_cents: input.gross_cents - net,
+          physical_quote: { ...input, issued_by: user.id, issued_at: now }, updated_at: now,
+        } },
+      );
+      if (!result.matchedCount) throw new HttpError(409, "Sipariş teklif beklemiyor.");
+      await audit(req, "checkout.physical_quote_issued", user, { order_id: id, ...input });
+      return json({ ok: true });
+    }
     if ((invitationPaymentsRoute || checkoutOrderDetail || checkoutOrderList) && user) {
       requirePlatform(user);
       requirePermission(user, method === "POST" ? "commission.manage" : "finance.view_all");
@@ -1665,13 +1850,16 @@ export async function handle(
             await recordReferralCommission(database, transaction, updated, now);
             const organization = isDigitalMemoryOrder(updated)
               ? await ensureDigitalMemoryOrganization(database, transaction, updated, now)
-              : null;
+              : updated.invitation_draft_id
+                ? await linkCheckoutInvitation(database, transaction, updated, now)
+                : await linkPhysicalInvitation(database, transaction, updated, now);
             return { alreadyConfirmed: false, organization };
           });
           if (result.alreadyConfirmed) return json({ ok: true, already_confirmed: true });
           if (result.organization) {
             invalidateSessionCache();
-            await audit(req, "wedding.created_from_checkout", user, { order_id: input.order_id, wedding_id: result.organization.id });
+            const action = result.organization.created ? "wedding.created_from_checkout" : "checkout.organization_linked";
+            await audit(req, action, user, { order_id: input.order_id, wedding_id: result.organization.id });
           }
         } catch (error) {
           if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
@@ -1707,7 +1895,7 @@ export async function handle(
       }).strict().parse(await req.json());
       const transaction = (await mongoClient()).startSession();
       try {
-        const organizationId = await transaction.withTransaction(async () => {
+        const organization = await transaction.withTransaction(async () => {
           const orders = database.collection<CheckoutOrder>("checkout_orders");
           const order = await orders.findOne({
             invitation_draft_id: input.draft_id,
@@ -1716,80 +1904,17 @@ export async function handle(
             payment_status: "paid",
           }, { session: transaction });
           if (!order) throw new HttpError(409, "Önce davetiye ödemesinin onaylanması gerekiyor.");
-          if (order.invitation_organization_id) return order.invitation_organization_id;
-          const draft = await database.collection<CustomerInvitationDraft>("customer_invitation_drafts")
-            .findOne({ id: input.draft_id, user_id: user.id }, { session: transaction });
-          if (!draft) throw new HttpError(404, "Davetiye taslağı bulunamadı.");
-          const content = {
-            ...draft.content,
-            bride_name: input.bride_name,
-            groom_name: input.groom_name,
-            event_date: input.event_date,
-            event_time: input.event_time,
-            venue: input.venue,
-          };
-          invitationContentInput.parse(content);
-          const now = new Date().toISOString();
-          const access = order.transfer_confirmation;
-          if (!access) throw new HttpError(409, "Ödeme onay kaydı bulunamadı.");
-          const owner = await checkoutOwner(database, transaction, order.user_id);
-          const organization: Wedding = {
-            id: order.id,
-            slug: `davet-${order.id}`,
-            owner_id: user.id,
-            customer_account_id: user.id,
-            partner_id: owner.partner_id || "platform",
-            title: input.title,
-            event_type: content.event_type,
-            venue: content.venue,
-            bride_name: content.bride_name,
-            groom_name: content.groom_name,
-            wedding_date: content.event_date,
-            customer_name: user.display_name,
-            customer_email: user.email,
-            customer_phone: user.phone,
-            lifecycle_status: "upcoming",
-            commercial_status: "payment_verified",
-            cover_images: [],
-            logo_url: "",
-            hero_message: content.message,
-            thank_you_message: "",
-            created_at: now,
-            upload_days: 0,
-            trash_days: 0,
-            uploads_open_at: now,
-            uploads_close_at: null,
-            expires_at: null,
-            upload_enabled: false,
-            purged_at: null,
-            digital_invitation_access: {
-              granted: true,
-              granted_at: access.confirmed_at,
-              granted_by: access.confirmed_by,
-              reason: `checkout_invitation:${order.id}`,
-            },
-            digital_invitation: {
-              template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
-              status: "draft",
-              theme_id: content.theme_id,
-              content,
-              event_date: content.event_date,
-              event_time: content.event_time,
-              venue: content.venue,
-              map_url: content.map_url,
-              message: content.message,
-              updated_at: now,
-              updated_by: user.id,
-            },
-          };
-          await orders.updateOne({ id: order.id, user_id: user.id }, { $set: { invitation_organization_id: organization.id, updated_at: now } }, { session: transaction });
-          await weddings.insertOne(organization, { session: transaction });
-          await bindCheckoutOwner(database, transaction, owner, organization);
-          return organization.id;
+          if (order.invitation_organization_id) return { id: order.invitation_organization_id, repeated: true, created: false };
+          const linked = await linkCheckoutInvitation(database, transaction, order, new Date().toISOString(), input);
+          if (!linked) throw new HttpError(409, "Davetiye siparişi bağlanamadı.");
+          return { ...linked, repeated: false };
         });
-        invalidateSessionCache();
-        await audit(req, "digital_invitation.organization_created", user, { wedding_id: organizationId });
-        return json({ id: organizationId });
+        if (!organization.repeated) {
+          invalidateSessionCache();
+          const action = organization.created ? "digital_invitation.organization_created" : "digital_invitation.organization_linked";
+          await audit(req, action, user, { wedding_id: organization.id });
+        }
+        return json({ id: organization.id });
       } finally {
         await transaction.endSession();
       }
@@ -1816,9 +1941,11 @@ export async function handle(
           },
         });
       }
+      const physicalId = z.string().uuid().optional().parse(req.nextUrl.searchParams.get("physical") ?? undefined);
+      const selection = checkoutCartSelection(physicalId, req.nextUrl.searchParams.get("memory") === "1");
       const items = (await database
         .collection<CartItem>("cart_items")
-        .find({ user_id: user.id }, { projection: { _id: 0 } })
+        .find({ user_id: user.id, ...selection }, { projection: { _id: 0 } })
         .sort({ created_at: -1 })
         .toArray()) as CartItem[];
       const payableItems = items.filter(
@@ -1852,7 +1979,7 @@ export async function handle(
         },
         blockers: {
           empty_cart: items.length === 0,
-          quote_only_items: items.some(
+          quote_only_items: !physicalId && items.some(
             (item) => item.product_category === "fiziksel-davetiyeler",
           ),
         },
@@ -1881,12 +2008,45 @@ export async function handle(
         .parse(await req.json());
       return json(await resolveCheckoutReference(database, code));
     }
+    const checkoutConsents = z.object({
+      preliminary_information: z.literal(true),
+      distance_sales: z.literal(true),
+      privacy_notice: z.literal(true),
+    });
+    if (path[0] === "checkout" && path[1] === "orders" && path.length === 4 &&
+        path[3] === "accept-quote" && method === "POST" && user) {
+      const id = z.string().uuid().parse(path[2]);
+      const input = z.object({
+        gross_cents: z.number().int().positive(),
+        consents: checkoutConsents,
+      }).strict().parse(await req.json());
+      const orders = database.collection<CheckoutOrder>("checkout_orders");
+      const quote = await orders.findOne({ id, user_id: user.id, status: "quote_ready", gross_cents: input.gross_cents });
+      if (!quote) throw new HttpError(409, "Teklif bulunamadı veya daha önce onaylandı.");
+      if (quote.payment_method === "online_link" && !onlinePaymentUrl())
+        throw new HttpError(503, "Online ödeme bağlantısı henüz etkinleştirilmedi.");
+      const now = new Date().toISOString();
+      const order = await orders.findOneAndUpdate(
+        { id, user_id: user.id, status: "quote_ready", gross_cents: input.gross_cents },
+        { $set: {
+          ...(quote.payment_method === "online_link" ? pendingOnlinePayment : pendingCheckoutTransfer),
+          consents: { ...input.consents, accepted_at: now, legal_document_version: LEGAL_DOCUMENT_VERSION },
+          updated_at: now,
+        } },
+        { returnDocument: "after", projection: { _id: 0, idempotency_key: 0 } },
+      );
+      if (!order) throw new HttpError(409, "Teklif daha önce onaylandı.");
+      await audit(req, "checkout.physical_quote_accepted", user, { order_id: id, gross_cents: input.gross_cents });
+      return json(checkoutOrderResult(order));
+    }
     if (route === "checkout/orders" && method === "POST" && user) {
       const input = z
         .object({
           idempotency_key: z.string().uuid(),
           payment_method: z.enum(["bank_transfer", "online_link"]),
           invitation_draft_id: z.string().uuid().optional(),
+          physical_item_id: z.string().uuid().optional(),
+          memory_only: z.literal(true).optional(),
           partner_reference: z.object({
             code: referralCode,
             partner_id: z.string().min(1).max(100),
@@ -1918,14 +2078,15 @@ export async function handle(
             city: z.string().trim().min(2).max(80),
             note: z.string().trim().max(600),
           }).optional(),
-          consents: z.object({
-            preliminary_information: z.literal(true),
-            distance_sales: z.literal(true),
-            privacy_notice: z.literal(true),
-          }),
+          consents: checkoutConsents.optional(),
+          privacy_notice: z.literal(true).optional(),
         })
         .strict()
         .parse(await req.json());
+      if ([input.invitation_draft_id, input.physical_item_id, input.memory_only].filter(Boolean).length > 1)
+        throw new HttpError(400, "Tek bir ürün grubu seçin.");
+      if (input.physical_item_id ? !input.privacy_notice : !input.consents)
+        throw new HttpError(400, "Gerekli onayları tamamlayın.");
       if (input.payment_method === "online_link" && !onlinePaymentUrl())
         throw new HttpError(
           503,
@@ -1960,14 +2121,15 @@ export async function handle(
             : undefined;
           if (reference && partnerReference?.partner_id !== reference.partner_id)
             throw new HttpError(409, "İşletme davet kodunu yeniden uygulayın.");
+          const selection = checkoutCartSelection(input.physical_item_id, input.memory_only);
           const items = draft ? [] : await database
             .collection<CartItem>("cart_items")
-            .find({ user_id: user.id }, { session: transaction })
+            .find({ user_id: user.id, ...selection }, { session: transaction, projection: { _id: 0 } })
             .sort({ created_at: -1 })
             .toArray();
           if (!draft && !items.length) throw new HttpError(400, "Sepetiniz boş.");
           if (
-            items.some(
+            !input.physical_item_id && items.some(
               (item) => item.product_category === "fiziksel-davetiyeler",
             )
           )
@@ -1975,12 +2137,13 @@ export async function handle(
               409,
               "Teklifli fiziksel davetiyeler online siparişle tamamlanamaz.",
             );
-          const snapshots = items as QrWeddingCartItem[];
-          const grossCents = draft ? invitationCheckoutPricing().gross_cents : snapshots.reduce(
+          const snapshots = items.map(item => ({ ...item }));
+          const memoryItems = snapshots.filter(item => item.product_category === "qr-wedding-paketleri");
+          const grossCents = draft ? invitationCheckoutPricing().gross_cents : memoryItems.reduce(
             (sum, item) => sum + item.package_snapshot.gross_cents,
             0,
           );
-          const netCents = draft ? invitationCheckoutPricing().net_cents : snapshots.reduce(
+          const netCents = draft ? invitationCheckoutPricing().net_cents : memoryItems.reduce(
             (sum, item) =>
               sum +
               netFromVatIncluded(
@@ -1997,11 +2160,12 @@ export async function handle(
             user_id: user.id,
             idempotency_key: input.idempotency_key,
             ...(input.payment_method === "online_link" ? pendingOnlinePayment : pendingCheckoutTransfer),
+            ...(input.physical_item_id ? { status: "awaiting_quote" as const } : {}),
             currency: "TRY",
             gross_cents: grossCents,
             net_cents: netCents,
             vat_cents: grossCents - netCents,
-            cart_snapshot: snapshots.map(({ ...item }) => item),
+            cart_snapshot: snapshots,
             customer: input.customer,
             organization: draft ? {
               title: [draft.content.bride_name, draft.content.groom_name].filter(Boolean).join(" & ") || "Dijital davetiye",
@@ -2013,11 +2177,11 @@ export async function handle(
             } : input.organization!,
             ...(draft ? { invitation_draft_id: draft.id } : {}),
             ...(partnerReference ? { partner_reference: partnerReference } : {}),
-            consents: {
+            ...(!input.physical_item_id && input.consents ? { consents: {
               ...input.consents,
               accepted_at: now,
               legal_document_version: LEGAL_DOCUMENT_VERSION,
-            },
+            } } : {}),
             created_at: now,
             updated_at: now,
           };
@@ -2030,7 +2194,7 @@ export async function handle(
           await orders.insertOne(created, { session: transaction });
           if (!draft)
             await database.collection<CartItem>("cart_items")
-              .deleteMany({ user_id: user.id }, { session: transaction });
+              .deleteMany({ user_id: user.id, id: { $in: items.map(item => item.id) } }, { session: transaction });
         });
       } finally {
         await transaction.endSession();

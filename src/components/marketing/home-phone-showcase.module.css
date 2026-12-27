@@ -94,7 +94,6 @@
   @keyframes settle { 50% { translate: 0 -3%; } }
 }
 .invitations {
-  background: #f6f2ec;
   padding: clamp(56px, 6vw, 92px) 5vw;
   text-align: center;
   scroll-margin-top: 64px;
