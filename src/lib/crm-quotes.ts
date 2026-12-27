@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { netFromVatIncluded } from "./finance";
+import { calculateCommissionCents, netFromVatIncluded, PARTNER_COMMISSION_BPS } from "./finance";
 import type {
   BusinessCatalogItem,
   CrmQuote,
@@ -52,24 +52,16 @@ export const crmQuoteConversionInput = z
     groom_name: z.string().trim().max(100).default(""),
     venue: z.string().trim().max(200).default(""),
     wedding_date: z.string().date().nullable().default(null),
-    payment_plan: z.enum(["full", "deferred"]),
-    preferred_payment_method: z.enum(["card", "cash", "bank_transfer"]),
-    payment_due_at: z.string().date().nullable().default(null),
+    payment_plan: z.literal("full"),
+    preferred_payment_method: z.enum(["card", "bank_transfer"]),
+    payment_due_at: z.null().default(null),
   })
-  .strict()
-  .superRefine((value, context) => {
-    if (value.payment_plan === "deferred" && !value.payment_due_at)
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["payment_due_at"],
-        message: "İleri tarihli ödemede son ödeme tarihi gerekli.",
-      });
-  });
+  .strict();
 
 export const quoteFinanceApprovalInput = z
   .object({
     eligible_line_ids: z.array(z.string().uuid()).max(100),
-    partner_rate_bps: z.number().int().min(0).max(10_000),
+    partner_rate_bps: z.literal(PARTNER_COMMISSION_BPS).default(PARTNER_COMMISSION_BPS),
     variable_cost_cents: z.number().int().min(0).max(1_000_000_000),
   })
   .strict()
@@ -98,14 +90,12 @@ export function quoteFinanceSnapshot(
   const eligibleNetCents = quote.lines
     .filter((line) => eligibleIds.has(line.id))
     .reduce((sum, line) => sum + line.line_net_cents, 0);
-  const partnerCommissionCents = Math.round(
-    (eligibleNetCents * input.partner_rate_bps) / 10_000,
-  );
+  const partnerCommissionCents = calculateCommissionCents(eligibleNetCents, PARTNER_COMMISSION_BPS);
   return {
     version: 1 as const,
     eligible_line_ids: [...eligibleIds],
     eligible_net_cents: eligibleNetCents,
-    partner_rate_bps: input.partner_rate_bps,
+    partner_rate_bps: PARTNER_COMMISSION_BPS,
     partner_commission_cents: partnerCommissionCents,
     platform_net_cents: quote.net_cents - partnerCommissionCents,
     variable_cost_cents: input.variable_cost_cents,

@@ -1,4 +1,5 @@
 import { V4Footer, V4Navbar, V4Theme } from "@/components/v4/ui";
+import { howItWorksHref } from "@/components/marketing/data";
 
 const navigation = [
   { href: "/urunlerimiz", label: "Ürünlerimiz" },
@@ -12,7 +13,7 @@ const footerGroups = [
   {
     title: "Keşfet",
     links: [
-      { href: "/nasil-calisir", label: "Nasıl çalışır?" },
+      { href: howItWorksHref, label: "Nasıl çalışır?" },
       { href: "/ozellikler", label: "Özellikler" },
       { href: "/isletmeler", label: "İşletmeler" },
       { href: "/paketler", label: "Paketler" },

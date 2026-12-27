@@ -50,19 +50,19 @@ export const eventInput = z.object({
   upload_days: z.number().int().min(1).max(90).optional(),
   trash_days: z.number().int().min(1).max(30).optional(),
   upload_enabled: z.boolean().optional(),
-  payment_plan: z.enum(["full", "deferred"]).optional(),
+  payment_plan: z.literal("full").optional(),
   preferred_payment_method: z
-    .enum(["card", "cash", "bank_transfer"])
+    .enum(["card", "bank_transfer"])
     .optional(),
-  deposit_rate_bps: z.literal(2000).optional(),
-  payment_due_at: z.string().date().nullable().optional(),
+  deposit_rate_bps: z.literal(0).optional(),
+  payment_due_at: z.null().optional(),
 });
 export const eventDraftInput = eventInput
   .partial()
   .extend({
     id: z.string().uuid().optional(),
-    payment_plan_template_id: z.string().uuid().nullable().optional(),
-    payment_plan_override_reason: z.string().trim().max(500).optional(),
+    payment_plan_template_id: z.null().optional(),
+    payment_plan_override_reason: z.literal("").optional(),
     wizard_step: z.number().int().min(1).max(7).default(1),
     customer_name: z.string().trim().max(100).default(""),
     customer_email: loginName.or(z.literal("")).default(""),
@@ -110,18 +110,6 @@ export const eventDraftInput = eventInput
       .default([]),
   })
   .superRefine((value, context) => {
-    if (value.payment_plan === "deferred" && !value.payment_due_at)
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["payment_due_at"],
-        message: "İleri tarihli ödemede son ödeme tarihi gereklidir.",
-      });
-    if (value.payment_plan === "deferred" && value.deposit_rate_bps !== 2000)
-      context.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["deposit_rate_bps"],
-        message: "İleri tarihli organizasyonlarda kapora oranı %20 olmalıdır.",
-      });
     const ids = value.add_on_selections.map((item) => item.product_id);
     if (new Set(ids).size !== ids.length)
       context.addIssue({
@@ -146,56 +134,6 @@ export const eventPublishInput = accountInput.pick({ password: true });
 export const approvalDecisionInput = z.object({
   decision: z.enum(["changes_requested", "rejected"]),
   reason: z.string().trim().min(3).max(1000),
-});
-export const agentNames = [
-  "accounting-analyst",
-  "architecture-guardian",
-  "business-analyst",
-  "code-reviewer",
-  "frontend-developer",
-  "marketing-strategist",
-  "orchestrator",
-  "qa-engineer",
-  "security-reviewer",
-  "senior-backend",
-  "system-operator",
-  "ui-ux-designer",
-] as const;
-export const agentReportInput = z.object({
-  run_id: z.string().uuid(),
-  agent_name: z.enum(agentNames),
-  task_title: z.string().trim().min(3).max(200),
-  status: z.enum(["complete", "needs-review", "blocked"]),
-  scope: z.array(z.string().trim().min(1).max(300)).min(1).max(100),
-  findings: z
-    .array(
-      z.object({
-        severity: z.enum(["critical", "warning", "info"]),
-        title: z.string().trim().min(3).max(200),
-        evidence: z.string().trim().min(1).max(4000),
-      }),
-    )
-    .max(100),
-  verification: z
-    .array(
-      z.object({
-        check: z.string().trim().min(1).max(500),
-        result: z.enum(["passed", "failed", "not_run"]),
-        evidence: z.string().trim().max(4000),
-      }),
-    )
-    .max(100),
-  risks: z.array(z.string().trim().min(1).max(1000)).max(50),
-  recommendation: z.enum(["approve", "revise", "reject"]),
-  handoff: z.object({
-    role: z.enum([...agentNames, "human-owner"]),
-    action: z.string().trim().min(3).max(1000),
-  }),
-  change_ref: z.string().trim().max(200).optional(),
-});
-export const agentReportReviewInput = z.object({
-  decision: z.enum(["approved", "changes_requested", "rejected"]),
-  note: z.string().trim().min(3).max(2000),
 });
 export const mediaIds = z.array(z.string().uuid()).min(1).max(200);
 export const uploadInput = z

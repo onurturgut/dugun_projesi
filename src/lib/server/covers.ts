@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import type { Account } from "@/lib/models";
+import { publicStorefrontFilter } from "@/lib/business-directory";
 import { db } from "./db";
 import { storage, deleteObject } from "./r2";
 import { eventFor, HttpError, requireAccount, requireManager } from "./access";
@@ -116,8 +117,7 @@ export async function coverResponse(id: string) {
       expires_at: { $gt: now },
     }),
     database.collection("partners").findOne({
-      active: true,
-      $or: [{ logo_url: url }, { "storefront.cover_images": url }],
+      $and: [publicStorefrontFilter, { $or: [{ logo_url: url }, { "storefront.cover_images": url }] }],
     }),
   ]);
   const active =

@@ -267,14 +267,6 @@ try {
         partialFilterExpression: { "storefront.slug": { $type: "string" } },
       },
     ),
-    db.collection("agent_reports").createIndex({ id: 1 }, { unique: true }),
-    db
-      .collection("agent_reports")
-      .createIndex({ run_id: 1, agent_name: 1 }, { unique: true }),
-    db.collection("agent_reports").createIndex({ created_at: -1 }),
-    db
-      .collection("agent_reports")
-      .createIndex({ review_status: 1, status: 1, created_at: -1 }),
     db.collection("media").createIndex({ storage_path: 1 }, { unique: true }),
     db
       .collection("media")

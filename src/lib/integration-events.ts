@@ -121,11 +121,5 @@ export function paymentIntentAmount(input: {
     throw new Error("Geçerli tam sayı kuruş tutarları gereklidir.");
   const remaining = input.gross_cents - input.paid_cents;
   if (remaining <= 0) throw new Error("Satışın ödenecek bakiyesi bulunmuyor.");
-  if (input.payment_plan === "deferred" && input.paid_cents === 0) {
-    const deposit = input.deposit_expected_cents;
-    if (!deposit || !Number.isInteger(deposit) || deposit <= 0 || deposit > remaining)
-      throw new Error("Geçerli kapora snapshot'ı bulunmuyor.");
-    return deposit;
-  }
   return remaining;
 }

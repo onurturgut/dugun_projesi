@@ -14,7 +14,10 @@ export async function api<T = unknown>(
 ): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: {
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...options.headers,
+    },
   });
   const data = await response.json();
   if (!response.ok)

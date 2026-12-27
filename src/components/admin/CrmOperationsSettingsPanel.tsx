@@ -300,7 +300,7 @@ export function CrmOperationsSettingsPanel() {
             <div>
               <span className="business-type-eyebrow">GELİNLİK SALONU</span>
               <h3>Prova ve teslimat</h3>
-              <p>Randevu, teslimat, iade ve kapora hatırlatmaları.</p>
+              <p>Randevu, teslimat ve iade hatırlatmaları.</p>
             </div>
           </header>
           <div className="partner-settings-grid">
@@ -352,23 +352,6 @@ export function CrmOperationsSettingsPanel() {
                     bridal: {
                       ...form.operations.bridal,
                       rental_return_reminders: checked,
-                    },
-                  },
-                })
-              }
-            />
-            <Toggle
-              label="Kapora bildirimleri"
-              description="Bekleyen kapora hareketlerini takip edin."
-              checked={form.operations.bridal.deposit_notifications}
-              onChange={(checked) =>
-                setForm({
-                  ...form,
-                  operations: {
-                    ...form.operations,
-                    bridal: {
-                      ...form.operations.bridal,
-                      deposit_notifications: checked,
                     },
                   },
                 })

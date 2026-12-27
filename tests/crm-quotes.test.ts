@@ -144,7 +144,7 @@ test("finance approval calculates partner commission from VAT-exclusive eligible
     { lines: [eligible, excluded], net_cents: totals.net_cents },
     {
       eligible_line_ids: [eligible.id],
-      partner_rate_bps: 3000,
+      partner_rate_bps: 1500,
       variable_cost_cents: 10_000,
     },
     "finance-user",
@@ -153,7 +153,7 @@ test("finance approval calculates partner commission from VAT-exclusive eligible
   assert.equal(snapshot.eligible_net_cents, eligible.line_net_cents);
   assert.equal(
     snapshot.partner_commission_cents,
-    Math.round(eligible.line_net_cents * 0.3),
+    Math.round(eligible.line_net_cents * 0.15),
   );
   assert.equal(
     snapshot.platform_net_cents,

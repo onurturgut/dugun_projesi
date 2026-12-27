@@ -127,6 +127,7 @@ export function UnifiedHeader() {
                   }
                   href={item.href}
                   key={item.href}
+                  onClick={() => setOpen(false)}
                 >
                   {item.label}
                 </Link>

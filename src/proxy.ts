@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { resolveRequestId } from "@/lib/request-id";
 
 const rootDomain = process.env.INVITATION_ROOT_DOMAIN || "davetiye.shineqr.com";
+// Retired static paths would otherwise resolve to the dynamic organization page.
+const retiredAdminPaths = new Set(["/admin/products", "/admin/design-center", "/admin/development-operations"]);
 
 export function proxy(request: NextRequest) {
   const requestId = resolveRequestId(
@@ -12,7 +14,9 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("x-shineqr-request-id", requestId);
   const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").split(":")[0].toLowerCase();
   let response: NextResponse;
-  if (request.nextUrl.pathname !== "/" || !host.endsWith(`.${rootDomain}`))
+  if (retiredAdminPaths.has(request.nextUrl.pathname.replace(/\/$/, "")))
+    response = new NextResponse("Sayfa bulunamadı.", { status: 404 });
+  else if (request.nextUrl.pathname !== "/" || !host.endsWith(`.${rootDomain}`))
     response = NextResponse.next({ request: { headers: requestHeaders } });
   else {
   const subdomain = host.slice(0, -(rootDomain.length + 1));

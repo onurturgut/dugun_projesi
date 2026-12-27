@@ -5,6 +5,7 @@ import styles from "./marketing.module.css";
 import type { StaticImageData } from "next/image";
 import { MarketingMotion } from "./MarketingMotion";
 import { UnifiedHeader } from "./UnifiedHeader";
+import { howItWorksHref } from "./data";
 
 export function MarketingShell({ children }: { children: React.ReactNode }) {
   return (
@@ -23,7 +24,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className={styles.footerLinks}>
           <Link href="/urunlerimiz">Ürünler</Link>
-          <Link href="/nasil-calisir">Nasıl çalışır?</Link>
+          <Link href={howItWorksHref}>Nasıl çalışır?</Link>
           <Link href="/ozellikler">Özellikler</Link>
           <Link href="/kullanim-alanlari">Kullanım alanları</Link>
           <Link href="/isletmeler">İşletmeleri keşfet</Link>

@@ -43,6 +43,24 @@ test("draft and suspended storefronts are not public", () => {
   );
 });
 
+test("temporary storefronts are only visible after publication and never expose claim information", () => {
+  const temporary: Partner = {
+    ...partner,
+    active: false,
+    temporary: { invite_hash: "internal-only" },
+    storefront: defaultStorefront(partner),
+  };
+  assert.equal(publicBusiness(temporary), null);
+  const result = publicBusiness({
+    ...temporary,
+    storefront: { ...defaultStorefront(partner), status: "published" },
+  });
+  assert.equal(result?.unverified, true);
+  assert.equal(result?.phone, null);
+  assert.equal(result?.address, null);
+  assert.equal(JSON.stringify(result).includes("internal-only"), false);
+});
+
 test("published storefront exposes only explicitly enabled contact fields", () => {
   const storefront = {
     ...defaultStorefront(partner),

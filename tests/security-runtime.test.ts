@@ -58,7 +58,7 @@ test("auth UI keeps return navigation internal and exposes one login-registratio
   assert.match(page, /disabled/);
 });
 
-test("checkout freezes server-priced cart snapshots and keeps 3D payment closed until a provider exists", () => {
+test("checkout freezes server-priced cart snapshots and requires a configured payment link", () => {
   const handler = source("src/lib/server/handler.ts");
   const checkout = source("src/app/checkout/page.tsx");
   assert.match(handler, /route === "checkout\/summary"/);
@@ -70,13 +70,13 @@ test("checkout freezes server-priced cart snapshots and keeps 3D payment closed 
   assert.match(handler, /LEGAL_DOCUMENT_VERSION/);
   assert.match(
     handler,
-    /3D Secure online ödeme sağlayıcısı henüz etkinleştirilmedi/,
+    /Online ödeme bağlantısı henüz etkinleştirilmedi/,
   );
   assert.match(handler, /idempotency_key: input\.idempotency_key/);
   const setup = source("scripts/setup.mjs");
   assert.match(setup, /checkout_orders_user_idempotency_uq/);
   assert.match(setup, /\{ user_id: 1, idempotency_key: 1 \}/);
-  assert.match(checkout, /payment_method: "bank_transfer"/);
-  assert.match(checkout, /value="credit_card_3ds"/);
+  assert.match(checkout, /payment_method: method/);
+  assert.match(checkout, /value="online_link"/);
   assert.match(checkout, /disabled/);
 });

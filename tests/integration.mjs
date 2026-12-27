@@ -82,6 +82,178 @@ const s3 = createServer(async (req, res) => {
 });
 const initial = "Temporary-test-password-123!",
   changed = "Changed-test-password-456!";
+async function verifyReferralFinance(db, admin, customer, checkout) {
+  for (const path of ["/admin/agent-reports", "/admin/qr-copy-options"]) {
+    await call(path, "GET", undefined, admin, 404);
+    await call(path, "POST", {}, admin, 404);
+  }
+  assert.ok((await call("/qr-copy-options")).data.length > 0);
+  const finance = await login("finance-test");
+  const businesses = await Promise.all(["a", "b"].map(async (key) => {
+    const username = `referral-${key}@example.com`;
+    const { data } = await call("/admin/partners", "POST", {
+      username, name: "Test " + key, display_name: "Test " + key, phone: "05320000001",
+      address: "Elazığ", password: initial,
+    }, admin, 201);
+    return { id: data.id, cookie: await activate(username), path: `/admin/partners/${data.id}/referral-code` };
+  }));
+  const [first, second] = businesses;
+  await call(first.path, "PATCH", { code: "FIRST" }, first.cookie, 403);
+  await call(first.path, "PATCH", { code: "FIRST" }, finance, 403);
+  await call("/admin/weddings/draft", "POST", { title: "Test" }, first.cookie, 403);
+  await call("/admin/weddings/draft", "POST", { payment_plan: "deferred" }, admin, 400);
+  await call("/admin/weddings/draft", "POST", { preferred_payment_method: "cash" }, admin, 400);
+  await call("/admin/weddings/draft", "POST", { payment_plan_template_id: randomUUID() }, admin, 400);
+  await call("/admin/payment-intents", "POST", {}, first.cookie, 403);
+  await call("/admin/business-crm/jobs/test/payments", "POST", {}, first.cookie, 403);
+  await call("/admin/finance/expenses", "GET", undefined, first.cookie, 403);
+  const assign = (business, code) => fetch(base + "/api" + business.path, {
+    method: "PATCH", headers: { cookie: admin, "content-type": "application/json" }, body: JSON.stringify({ code }),
+  });
+  const responses = await Promise.all([assign(first, "elazig-1"), assign(second, "ELAZIG-1")]);
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+  const winner = businesses[responses.findIndex((r) => r.ok)];
+  const other = businesses.find((item) => item !== winner);
+  const { data: reference } = await call("/checkout/partner-reference", "POST", { code: " elazig-1 " }, customer);
+  assert.equal(reference.partner_id, winner.id);
+  const payload = { ...checkout, payment_method: "online_link", partner_reference: {
+    code: reference.code, partner_id: winner.id,
+  } };
+  await call("/checkout/orders", "POST", { ...payload, partner_reference: { code: reference.code, partner_id: other.id } }, customer, 409);
+  const { data: { order, online_payment_url } } = await call("/checkout/orders", "POST", payload, customer, 201);
+  assert.equal(order.status, "awaiting_online");
+  assert.equal(new URL(online_payment_url).searchParams.get("amount"), String(order.gross_cents));
+  await call(winner.path, "PATCH", { code: "NEW-1" }, admin);
+  await call("/checkout/partner-reference", "POST", { code: "ELAZIG-1" }, customer, 400);
+  const path = "/admin/checkout-orders/" + order.id;
+  const payment = { reference: "TEST-REF-01", amount_cents: order.gross_cents };
+  await call(path, "POST", payment, winner.cookie, 403);
+  await call(path, "POST", { ...payment, amount_cents: 1 }, admin, 409);
+  await Promise.all([call(path, "POST", payment, admin), call(path, "POST", payment, admin)]);
+  const { data: paid } = await call(path, "GET", undefined, admin);
+  assert.equal(paid.partner_reference.code, "ELAZIG-1");
+  assert.equal(paid.referral_commission.rate_bps, 1500);
+  assert.equal(paid.referral_commission.amount_cents, Math.round(order.net_cents * 0.15));
+  const report = "/admin/finance/orders?partner=" + winner.id;
+  const { data: own } = await call(report, "GET", undefined, winner.cookie);
+  assert.equal(own.code, "NEW-1");
+  assert.equal(own.items.length, 1);
+  assert.equal(own.items[0].customer, undefined);
+  assert.equal(own.totals[0].commission, paid.referral_commission.amount_cents);
+  assert.equal((await call(report, "GET", undefined, other.cookie)).data.items.length, 0);
+  const saleId = randomUUID();
+  const eventId = randomUUID();
+  await db.collection("weddings").insertOne({
+    id: eventId, partner_id: other.id, approval_status: "approved", lifecycle_status: "draft",
+  });
+  await db.collection("sales").insertOne({
+    id: saleId, wedding_id: eventId, partner_id: other.id, status: "draft",
+    package_code: "plan-2", gross_cents: 120000, net_cents: 100000, vat_rate_bps: 2000,
+    paid_cents: 0, price_snapshot: { commissionable_net_cents: 80000, add_ons: [] },
+  });
+  const salePayment = "/admin/sales/" + saleId + "/confirm-payment";
+  const details = { payment_method: "bank_transfer", payment_reference: "TEST-SALE-1", paid_at: new Date().toISOString() };
+  await call(salePayment, "POST", details, winner.cookie, 403);
+  await call(salePayment, "POST", { ...details, payment_method: "cash" }, admin, 400);
+  await call(salePayment, "POST", { ...details, kind: "deposit" }, admin, 400);
+  await call(salePayment, "POST", { ...details, amount_cents: 20000 }, admin, 409);
+  assert.equal(await db.collection("payments").countDocuments({ sale_id: saleId }), 0);
+  const owner = await db.collection("users").findOne({ role: "owner" });
+  assert.ok(owner);
+  const choices = "/admin/finance/commission-partners";
+  const { data: businessesOnly } = await call(choices, "GET", undefined, admin);
+  assert.deepEqual(businessesOnly.map((item) => item.id).sort(), [winner.id, other.id].sort());
+  await call(choices, "GET", undefined, winner.cookie, 403);
+  for (const id of [owner.id, "platform", randomUUID()]) {
+    await call(salePayment, "POST", { ...details, commission_partner_id: id }, admin, 400);
+  }
+  const { data: sale } = await call(salePayment, "POST", { ...details, commission_partner_id: winner.id }, admin);
+  assert.equal(sale.commission_partner_id, winner.id);
+  assert.equal(sale.partner_id, other.id);
+  assert.equal((await db.collection("commission_ledger").findOne({ sale_id: saleId })).partner_id, winner.id);
+  const { data: commissionReport } = await call(report, "GET", undefined, winner.cookie);
+  assert.equal(commissionReport.organizationSales[0].commission_cents, 12000);
+  assert.equal(commissionReport.organizationSales[0].wedding_id, undefined);
+  assert.equal((await call(report, "GET", undefined, other.cookie)).data.organizationSales.length, 0);
+  assert.equal(sale.commission_cents, 12000);
+  assert.equal(sale.paid_cents, 120000);
+  assert.equal((await call("/admin/finance/sales", "GET", undefined, admin)).data[0].commission_cents, 12000);
+  await call("/admin/finance/sales", "GET", undefined, winner.cookie, 403);
+  const expenses = "/admin/finance/expenses";
+  const dashboard = "/admin/finance/dashboard";
+  await call(dashboard, "GET", undefined, winner.cookie, 403);
+  const { data: expense } = await call(expenses, "POST", {
+    name: "Test gideri", category: "Test", amount_cents: 12345, payment_status: "planned",
+    payment_account: "Banka",
+    kind: "variable", recurrence: "once", payment_date: "2026-12-27",
+  }, admin, 201);
+  await call(expenses + "/" + expense.id, "PATCH", { payment_status: "paid" }, admin);
+  const documentPath = expenses + "/" + expense.id + "/attachment";
+  const upload = async (content, type, filename) => {
+    const form = new FormData();
+    form.set("fields", JSON.stringify({ payment_account: "Kasa" }));
+    form.set("file", new Blob([content], { type }), filename);
+    return fetch(base + "/api" + expenses + "/" + expense.id, {
+      method: "PATCH", headers: { cookie: admin }, body: form,
+    });
+  };
+  assert.equal((await upload("invalid", "application/pdf", "test.pdf")).status, 400);
+  const pdf = "%PDF-1.4\n%%EOF";
+  assert.equal((await upload(pdf, "application/pdf", "test.pdf")).status, 200);
+  const download = (cookie) => fetch(base + "/api" + documentPath, { headers: { cookie } });
+  assert.equal((await download(winner.cookie)).status, 403);
+  assert.equal(await (await download(admin)).text(), pdf);
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]);
+  assert.equal((await upload(png, "image/png", "test.png")).status, 200);
+  assert.deepEqual(Buffer.from(await (await download(admin)).arrayBuffer()), png);
+  const summary = (await call(dashboard, "GET", undefined, admin)).data;
+  assert.equal(summary.sales, order.gross_cents + sale.gross_cents);
+  assert.equal(summary.commission, paid.referral_commission.amount_cents + sale.commission_cents);
+  const directId = randomUUID();
+  const directEvent = randomUUID();
+  await db.collection("weddings").insertOne({
+    id: directEvent, slug: "direct-sale", owner_id: owner.id, partner_id: other.id, approval_status: "approved", lifecycle_status: "draft",
+  });
+  await db.collection("sales").insertOne({
+    id: directId, idempotency_key: directId, wedding_id: directEvent, partner_id: other.id, status: "draft",
+    package_code: "plan-2", gross_cents: 120000, net_cents: 100000, vat_rate_bps: 2000,
+  });
+  const { data: direct } = await call("/admin/sales/" + directId + "/confirm-payment", "POST", {
+    ...details, payment_reference: "TEST-DIRECT-1",
+  }, admin);
+  assert.equal(direct.commission_cents, 0);
+  assert.equal(direct.commission_partner_id, null);
+  assert.equal(await db.collection("commission_ledger").countDocuments({ sale_id: directId }), 0);
+  const oldSale = {
+    id: randomUUID(), idempotency_key: randomUUID(), wedding_id: randomUUID(),
+    status: "paid", occurred_at: new Date().toISOString(), gross_cents: 750000,
+    net_cents: 625000, commission_cents: 187500, commission_rate_bps: 3000,
+  };
+  await db.collection("sales").insertMany([
+    { ...oldSale, partner_id: "platform" },
+    { ...oldSale, id: randomUUID(), idempotency_key: randomUUID(), wedding_id: randomUUID(), partner_id: owner.id },
+    { ...oldSale, id: randomUUID(), idempotency_key: randomUUID(), wedding_id: randomUUID(), partner_id: winner.id },
+  ]);
+  const listed = (await call("/admin/finance/sales", "GET", undefined, admin)).data;
+  const excluded = listed.find((item) => item.id === oldSale.id);
+  assert.equal(excluded.commission_cents, 0);
+  assert.equal(excluded.commission_rate_bps, 0);
+  assert.equal(excluded.commission_partner_id, null);
+  assert.equal(listed.find((item) => item.partner_id === owner.id).commission_cents, 0);
+  assert.equal(listed.find((item) => item.partner_id === winner.id).commission_cents, 187500);
+  assert.equal((await call(dashboard, "GET", undefined, admin)).data.commission, summary.commission + 187500);
+  assert.equal((await db.collection("sales").findOne({ id: oldSale.id })).commission_cents, 187500);
+  assert.equal(summary.paid, 12345);
+  assert.deepEqual(summary.accounts, [{ name: "Kasa", paid: 12345, planned: 0 }]);
+  assert.equal((await call(dashboard + "?to=2026-12-26", "GET", undefined, admin)).data.paid, 0);
+  assert.equal((await call(expenses, "GET", undefined, admin)).data[0].payment_status, "paid");
+  await call(expenses + "/" + expense.id, "DELETE", undefined, admin);
+  assert.equal((await download(admin)).status, 404);
+  assert.equal((await call(dashboard, "GET", undefined, admin)).data.paid, 0);
+  assert.equal((await call(expenses, "GET", undefined, admin)).data.length, 0);
+  console.log("PASS: referral uniqueness, tenant scope, online payment, fixed commission and expenses.");
+}
+
 async function call(path, method = "GET", body, cookie, status = 200) {
   const r = await fetch(base + "/api" + path, {
     method,
@@ -223,6 +395,7 @@ try {
         MONGODB_URI: mongoUri,
         MONGODB_DB: dbName,
         NEXT_DIST_DIR: ".next-test",
+        SHINEQR_ONLINE_PAYMENT_URL: "https://pay.example.test/?order={order_number}&amount={gross_cents}",
         R2_ACCOUNT_ID: "test",
         R2_ACCESS_KEY_ID: "test",
         R2_SECRET_ACCESS_KEY: "test",
@@ -250,6 +423,11 @@ try {
   }
   assert.ok(ready, "Test server did not start");
   console.log(`Test server ready: ${base}`);
+
+  if (process.argv.includes("--temporary-business-only")) {
+    await verifyTemporaryBusiness(db);
+    break integration;
+  }
 
   await db.collection("users").insertOne({
     id: randomUUID(),
@@ -319,7 +497,7 @@ try {
   console.log("PASS: published Digital Memory collections can be personalized and added to the customer cart.");
   if (process.argv.includes("--digital-memory-cart-only")) break integration;
 
-  if (process.argv.includes("--digital-memory-checkout-only")) {
+  if (process.argv.includes("--digital-memory-checkout-only") || process.argv.includes("--referral-only")) {
     const admin = await login("platform-test");
     const checkout = {
       idempotency_key: randomUUID(),
@@ -334,6 +512,10 @@ try {
       },
       consents: { preliminary_information: true, distance_sales: true, privacy_notice: true },
     };
+    if (process.argv.includes("--referral-only")) {
+      await verifyReferralFinance(db, admin, cartCustomer, checkout);
+      break integration;
+    }
     const { data: { order } } = await call("/checkout/orders", "POST", checkout, cartCustomer, 201);
     const payment = `/admin/checkout-orders/${order.id}`;
     const repair = `${payment}/organization`;
@@ -734,82 +916,6 @@ try {
   const a = await activate("partner-a@example.com"),
     b = await activate("partner-b@example.com");
   await call("/admin/partners", "GET", undefined, a, 403);
-  const agentRunId = randomUUID();
-  const agentReportInput = {
-    run_id: agentRunId,
-    agent_name: "code-reviewer",
-    task_title: "Entegrasyon raporu",
-    status: "needs-review",
-    scope: ["tests/integration.mjs"],
-    findings: [
-      {
-        severity: "info",
-        title: "Kontrol tamamlandı",
-        evidence: "API sözleşmesi doğrulandı.",
-      },
-    ],
-    verification: [
-      { check: "integration", result: "passed", evidence: "Test ortamı" },
-    ],
-    risks: ["İnsan incelemesi gerekli."],
-    recommendation: "approve",
-    handoff: { role: "human-owner", action: "Raporu inceleyin." },
-    change_ref: "stage-12",
-  };
-  await call("/admin/agent-reports", "POST", agentReportInput, a, 403);
-  const agentReport = (
-    await call("/admin/agent-reports", "POST", agentReportInput, platform, 201)
-  ).data;
-  assert.equal(agentReport.review_status, "pending");
-  assert.equal(
-    (
-      await call(
-        "/admin/agent-reports",
-        "POST",
-        { ...agentReportInput, task_title: "Tekrarlanan istek" },
-        platform,
-      )
-    ).data.id,
-    agentReport.id,
-  );
-  assert.equal(
-    await db
-      .collection("agent_reports")
-      .countDocuments({ run_id: agentRunId, agent_name: "code-reviewer" }),
-    1,
-  );
-  const reportListing = (
-    await call(
-      `/admin/agent-reports?agent_name=code-reviewer&search=stage-12`,
-      "GET",
-      undefined,
-      platform,
-    )
-  ).data;
-  assert.equal(reportListing.total, 1);
-  assert.equal(reportListing.summary.pending, 1);
-  await call(
-    `/admin/agent-reports/${agentReport.id}`,
-    "GET",
-    undefined,
-    a,
-    403,
-  );
-  const reviewedReport = (
-    await call(
-      `/admin/agent-reports/${agentReport.id}/review`,
-      "POST",
-      { decision: "approved", note: "İnsan incelemesi tamamlandı." },
-      platform,
-    )
-  ).data;
-  assert.equal(reviewedReport.review_status, "approved");
-  assert.equal(reviewedReport.reviews.length, 1);
-  assert.equal(
-    (await db.collection("agent_reports").findOne({ id: agentReport.id }))
-      .task_title,
-    "Entegrasyon raporu",
-  );
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Istanbul",
     year: "numeric",
@@ -829,7 +935,7 @@ try {
   });
   async function approvedEvent(
     slug,
-    partnerCookie,
+    businessId,
     ownerEmail,
     packageCode = "plan-2",
   ) {
@@ -839,13 +945,15 @@ try {
         "POST",
         {
           ...input(slug),
+          partner_id: businessId,
+          seller_partner_id: businessId,
           wizard_step: 7,
           customer_name: `${slug} müşterisi`,
           customer_email: ownerEmail,
           customer_phone: "05321234567",
           package_code: packageCode,
         },
-        partnerCookie,
+        platform,
         201,
       )
     ).data;
@@ -853,30 +961,10 @@ try {
       `/admin/weddings/${draft.id}/publish`,
       "POST",
       { password: initial },
-      partnerCookie,
+      platform,
       202,
     );
-    assert.equal(
-      (await db.collection("weddings").findOne({ id: draft.id }))
-        .approval_status,
-      "submitted",
-    );
-    await call(
-      "/admin/weddings/draft",
-      "POST",
-      { id: draft.id, title: "Onay beklerken değişmez" },
-      partnerCookie,
-      409,
-    );
-    await call(
-      `/admin/weddings/${draft.id}/approve`,
-      "POST",
-      undefined,
-      platform,
-    );
-    return (
-      await call(`/admin/weddings/${draft.id}`, "GET", undefined, platform)
-    ).data;
+    return (await call(`/admin/weddings/${draft.id}`, "GET", undefined, platform)).data;
   }
   await call(
     "/admin/weddings",
@@ -885,17 +973,18 @@ try {
     a,
     403,
   );
-  const eventA = await approvedEvent("event-a", a, "owner-a");
+  await call("/admin/weddings/draft", "POST", input("partner-draft"), a, 403);
+  const eventA = await approvedEvent("event-a", partnerA, "owner-a");
   assert.equal(
     eventA.partner_id,
     partnerA,
     "Partner must not choose another tenant",
   );
-  const eventB = await approvedEvent("event-b", b, "owner-b");
-  const eventA2 = await approvedEvent("event-a-2", a, "owner-a2", "plan-1");
+  const eventB = await approvedEvent("event-b", partnerB, "owner-b");
+  const eventA2 = await approvedEvent("event-a-2", partnerA, "owner-a2", "plan-1");
   const premiumInvitationEvent = await approvedEvent(
     "premium-invitation",
-    a,
+    partnerA,
     "owner-premium",
     "plan-3",
   );
@@ -1087,8 +1176,8 @@ try {
     )
   ).data;
   assert.equal(paidSale.status, "paid");
-  assert.equal(paidSale.commission_cents, 125_000);
-  assert.equal(paidSale.qualifying_ordinal, 2);
+  assert.equal(paidSale.commission_cents, 62_500);
+  assert.equal(paidSale.qualifying_ordinal, null);
   assert.equal(
     (await call(`/admin/weddings/${eventA.id}`, "GET", undefined, platform))
       .data.commercial_status,
@@ -1186,6 +1275,7 @@ try {
       "/admin/weddings/draft",
       "POST",
       {
+        partner_id: partnerA,
         title: "Güvenli taslak",
         wizard_step: 6,
         customer_name: "Taslak Müşteri",
@@ -1193,7 +1283,7 @@ try {
         customer_phone: "05321234568",
         password: "taslakta-asla-kalmamali",
       },
-      a,
+      platform,
       201,
     )
   ).data;
@@ -2572,4 +2662,84 @@ try {
   if (dbName.startsWith("test_platform_"))
     await mongo.db(dbName).dropDatabase();
   await mongo.close();
+}
+
+async function verifyTemporaryBusiness(db) {
+  const platform = await login("platform-test");
+  const finance = await login("finance-test");
+  const id = randomUUID();
+  const slug = "elazig-gecici-isletme";
+  const partnerPath = `/admin/partners/${id}`;
+  const claimPath = `${partnerPath}/claim`;
+  const payload = {
+    id, temporary: true, name: "Elazığ Test Salonu", phone: "05320000991",
+    address: "Merkez, Elazığ", business_types: ["venue"],
+    storefront: {
+      slug, status: "draft", short_description: "Elazığ merkezde düğün ve organizasyon hizmetleri.",
+      about: "", cover_images: [], service_cities: ["Elazığ"], featured_services: [],
+      whatsapp_phone: "", show_phone: true, show_address: true,
+    },
+  };
+  const publicPath = `/businesses/${slug}`;
+  const register = (code, email) => ({
+    account_type: "business", display_name: "Yetkili Test", email, password: initial, claim_code: code,
+  });
+  await call("/admin/partners", "POST", payload, undefined, 401);
+  await call("/admin/partners", "POST", payload, finance, 403);
+  await call("/admin/partners", "POST", { ...payload, username: "test@example.com" }, platform, 400);
+  await call("/admin/partners", "POST", payload, platform, 201);
+  assert.equal(await db.collection("users").countDocuments({ partner_id: id }), 0);
+  await call(publicPath, "GET", undefined, undefined, 404);
+  await call(partnerPath, "PATCH", { active: true }, platform, 409);
+  const form = new FormData();
+  form.append("file", new Blob([Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0])], { type: "image/png" }), "test.png");
+  form.append("partner_id", id);
+  form.append("draft_partner", "1");
+  const upload = await fetch(base + "/api/admin/covers", { method: "POST", headers: { cookie: platform }, body: form });
+  assert.equal(upload.status, 201);
+  const { url } = await upload.json();
+  payload.storefront.cover_images = [url];
+  await call(`${partnerPath}/temporary`, "PATCH", payload, platform);
+  assert.equal((await fetch(base + url)).status, 401);
+  payload.storefront.status = "published";
+  await call(`${partnerPath}/temporary`, "PATCH", payload, platform);
+  assert.equal((await fetch(base + url)).status, 200);
+  const published = (await call(publicPath)).data;
+  assert.equal(published.unverified, true);
+  assert.equal(published.phone, payload.phone);
+  assert.equal((await call("/businesses")).data.find(item => item.id === id).unverified, true);
+  assert.equal((await call("/partners")).data.some(item => item.id === id), false);
+  await call(claimPath, "POST", { action: "issue" }, undefined, 401);
+  await call(claimPath, "POST", { action: "issue" }, finance, 403);
+  const first = (await call(claimPath, "POST", { action: "issue" }, platform)).data;
+  await call("/auth/register", "POST", register(first.code, "declined@example.com"), undefined, 201);
+  const rejected = (await call(partnerPath, "GET", undefined, platform)).data.partner.temporary.pending;
+  await call(claimPath, "POST", { action: "reject", account_id: rejected.account_id }, platform);
+  assert.equal(await db.collection("users").countDocuments({ id: rejected.account_id }), 0);
+  assert.equal((await call(publicPath)).data.unverified, true);
+  const { code } = (await call(claimPath, "POST", { action: "issue" }, platform)).data;
+  await call("/auth/business-claim", "POST", { code: first.code }, undefined, 404);
+  assert.equal((await call("/auth/business-claim", "POST", { code })).data.name, payload.name);
+  assert.equal((await call(partnerPath, "GET", undefined, platform)).data.partner.temporary.invite_hash, undefined);
+  const attempts = await Promise.all(["first@example.com", "second@example.com"].map(email =>
+    fetch(base + "/api/auth/register", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify(register(code, email)) })));
+  assert.deepEqual(attempts.map(response => response.status).sort(), [201, 409]);
+  await call("/auth/business-claim", "POST", { code }, undefined, 404);
+  const { pending } = (await call(partnerPath, "GET", undefined, platform)).data.partner.temporary;
+  assert.equal(await db.collection("users").countDocuments({ pending_partner_id: id }), 1);
+  await call("/auth/login", "POST", { email: pending.email, password: initial }, undefined, 401);
+  await call(`/admin/accounts/${pending.account_id}`, "PATCH", { disabled: false }, platform, 404);
+  await call(claimPath, "POST", { action: "approve", account_id: randomUUID() }, platform, 409);
+  await call(claimPath, "POST", { action: "approve", account_id: pending.account_id }, finance, 403);
+  await call(`${partnerPath}/temporary`, "PATCH", payload, platform, 409);
+  await call(claimPath, "POST", { action: "approve", account_id: pending.account_id }, platform);
+  await call(claimPath, "POST", { action: "approve", account_id: pending.account_id }, platform, 409);
+  const owner = await login(pending.email);
+  assert.equal((await call("/auth/me", "GET", undefined, owner)).data.partner_id, id);
+  assert.equal((await call("/admin/storefront", "GET", undefined, owner)).data.storefront.slug, slug);
+  assert.equal((await call(publicPath)).data.unverified, undefined);
+  assert.equal((await call("/partners")).data.some(item => item.id === id), true);
+  assert.equal(await db.collection("partners").countDocuments({ "storefront.slug": slug }), 1);
+  console.log("PASS: temporary storefront, publication, invitation race and owner approval");
 }

@@ -550,6 +550,9 @@ export default function AuthPage() {
                   )}
                   {view === "form" ? (
                     <>
+                      {tab === "register" && <Link className={styles.backButton} href="/auth/register?type=business">
+                        İşletme hesabı oluştur veya işletmeni bağla
+                      </Link>}
                       <div className={styles.divider}>
                         <span>veya</span>
                       </div>

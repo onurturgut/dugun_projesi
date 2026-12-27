@@ -332,8 +332,6 @@ export type Permission =
   | "commission.manage"
   | "payout.approve"
   | "payout.mark_paid"
-  | "agent.report.view"
-  | "agent.report.manage"
   | "account.impersonate_readonly";
 export interface Account {
   id: string;
@@ -469,8 +467,8 @@ export interface CheckoutOrder {
   order_number: string;
   user_id: string;
   idempotency_key: string;
-  status: "awaiting_transfer" | "awaiting_3d" | "paid" | "cancelled";
-  payment_method: "bank_transfer" | "credit_card_3ds";
+  status: "awaiting_transfer" | "awaiting_online" | "awaiting_3d" | "paid" | "cancelled";
+  payment_method: "bank_transfer" | "online_link" | "credit_card_3ds";
   payment_status: "pending" | "requires_action" | "paid" | "failed";
   currency: "TRY";
   gross_cents: number;
@@ -478,6 +476,13 @@ export interface CheckoutOrder {
   net_cents: number;
   cart_snapshot: CartItem[];
   partner_reference?: CheckoutPartnerReference;
+  referral_commission?: {
+    policy_id: string;
+    policy_version: number;
+    eligible_net_cents: number;
+    rate_bps: number;
+    amount_cents: number;
+  } | null;
   invitation_draft_id?: string;
   invitation_organization_id?: string;
   digital_memory_organization_id?: string;
@@ -522,6 +527,12 @@ export type MediaPermissions = {
 };
 export interface Partner {
   id: string;
+  referral_code?: string;
+  temporary?: {
+    invite_hash?: string;
+    expires_at?: string;
+    pending?: { account_id: string; display_name: string; email: string; requested_at: string };
+  };
   name: string;
   phone?: string;
   address?: string;
@@ -617,60 +628,12 @@ export interface PartnerSettings {
   updated_at?: string;
   updated_by?: string;
 }
-export type AgentName =
-  | "accounting-analyst"
-  | "architecture-guardian"
-  | "business-analyst"
-  | "code-reviewer"
-  | "frontend-developer"
-  | "marketing-strategist"
-  | "orchestrator"
-  | "qa-engineer"
-  | "security-reviewer"
-  | "senior-backend"
-  | "system-operator"
-  | "ui-ux-designer";
-export type AgentReportStatus = "complete" | "needs-review" | "blocked";
-export type AgentReportReviewStatus =
-  "pending" | "approved" | "changes_requested" | "rejected";
-export interface AgentReportReview {
-  id: string;
-  decision: Exclude<AgentReportReviewStatus, "pending">;
-  note: string;
-  reviewed_at: string;
-  reviewed_by: string;
-}
-export interface AgentReport {
-  id: string;
-  run_id: string;
-  agent_name: AgentName;
-  task_title: string;
-  status: AgentReportStatus;
-  scope: string[];
-  findings: Array<{
-    severity: "critical" | "warning" | "info";
-    title: string;
-    evidence: string;
-  }>;
-  verification: Array<{
-    check: string;
-    result: "passed" | "failed" | "not_run";
-    evidence: string;
-  }>;
-  risks: string[];
-  recommendation: "approve" | "revise" | "reject";
-  handoff: { role: AgentName | "human-owner"; action: string };
-  change_ref?: string;
-  review_status: AgentReportReviewStatus;
-  reviews: AgentReportReview[];
-  created_at: string;
-  created_by: string;
-  updated_at: string;
-}
 export interface SaleRecord {
   id: string;
   idempotency_key: string;
   partner_id: string;
+  commission_partner_id?: string | null;
+  commission_partner_name?: string | null;
   wedding_id: string;
   package_code: PackageCode | "custom-quote";
   source?: "organization" | "crm_quote";
@@ -964,7 +927,7 @@ export interface Wedding {
   payment_plan_template_id?: string | null;
   payment_plan_snapshot?: PaymentPlanSnapshot | null;
   preferred_payment_method?: "card" | "cash" | "bank_transfer";
-  deposit_rate_bps?: 2000;
+  deposit_rate_bps?: 0 | 2000;
   deposit_expected_cents?: number | null;
   payment_due_at?: string | null;
   digital_invitation_access?: {
@@ -1243,6 +1206,8 @@ export interface PartnerCommissionPolicy {
 
 export interface ExpenseRecord {
   id: string;
+  payment_account?: string;
+  attachment?: { name: string; type: string; size: number };
   name: string;
   category: string;
   amount_cents: number;

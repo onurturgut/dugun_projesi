@@ -90,14 +90,14 @@ export function BusinessDetail({ slug }: { slug: string }) {
         <div className={styles.profileCopy}>
           <div className={styles.profileIdentity}>
             <span className={styles.profileLogo}>{item.logo_url.startsWith("/") ? <Image src={item.logo_url} alt="" width={72} height={72} /> : <Building2 />}</span>
-            <div><div className={styles.titleLine}><h1>{item.name}</h1>{isDemo ? <span className={styles.demoBadge}>Demo vitrin</span> : null}</div><span className={styles.verified}><BadgeCheck size={17} /> ShineQR Doğrulanmış İş Ortağı</span><p className={styles.metaLine}><Camera size={16} /> {businessType}<i /><MapPin size={16} /> {item.service_cities.join(", ")}</p></div>
+            <div><div className={styles.titleLine}><h1>{item.name}</h1>{isDemo ? <span className={styles.demoBadge}>Demo vitrin</span> : null}</div>{item.unverified ? <span className={styles.demoBadge}>İşletme tarafından henüz doğrulanmadı</span> : <span className={styles.verified}><BadgeCheck size={17} /> ShineQR Doğrulanmış İş Ortağı</span>}<p className={styles.metaLine}><Camera size={16} /> {businessType}<i /><MapPin size={16} /> {item.service_cities.join(", ")}</p></div>
           </div>
           <div className={styles.aboutCopy}><h2>Hakkımızda</h2><p>{item.about || item.short_description || "İşletme mağaza içeriğini henüz tamamlamadı."}</p></div>
           <div className={styles.quickActions}>
             {whatsappHref ? <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={styles.whatsapp}><Image src="/business-ui/whatsapp.svg" alt="" width={20} height={20} /> WhatsApp</a> : null}
             {item.phone ? <a href={`tel:${item.phone}`}><Image src="/business-ui/phone.svg" alt="" width={20} height={20} /> Ara</a> : null}
             {directionsHref ? <a href={directionsHref} target="_blank" rel="noopener noreferrer"><Image src="/business-ui/directions.svg" alt="" width={20} height={20} /> Yol Tarifi</a> : null}
-            <button type="button" className={styles.requestAction} onClick={openLeadForm} aria-expanded={showLeadForm} aria-controls="teklif-formu"><SiGoogleforms size={19} /> Talep</button>
+            {!item.unverified && <button type="button" className={styles.requestAction} onClick={openLeadForm} aria-expanded={showLeadForm} aria-controls="teklif-formu"><SiGoogleforms size={19} /> Talep</button>}
           </div>
         </div>
         <div className={styles.heroGallery}>
@@ -106,7 +106,7 @@ export function BusinessDetail({ slug }: { slug: string }) {
         </div>
       </section>
 
-      {showLeadForm ? <div id="teklif-formu" className={styles.leadFormReveal} tabIndex={-1}><LeadForm slug={slug} catalog={catalog.data || []} /></div> : null}
+      {!item.unverified && showLeadForm ? <div id="teklif-formu" className={styles.leadFormReveal} tabIndex={-1}><LeadForm slug={slug} catalog={catalog.data || []} /></div> : null}
 
       <div className={styles.storefrontColumns}>
         <div className={styles.storefrontMain}>
@@ -120,7 +120,7 @@ export function BusinessDetail({ slug }: { slug: string }) {
         </div>
 
         <aside className={styles.contactSidebar}>
-          <div className={styles.sidebarBusiness}><span className={styles.sidebarLogo}>{item.logo_url.startsWith("/") ? <Image src={item.logo_url} alt="" width={55} height={55} /> : <Building2 />}</span><div><h2>{item.name}</h2><p><BadgeCheck size={16} /> ShineQR<br />Doğrulanmış İş Ortağı</p></div></div>
+          <div className={styles.sidebarBusiness}><span className={styles.sidebarLogo}>{item.logo_url.startsWith("/") ? <Image src={item.logo_url} alt="" width={55} height={55} /> : <Building2 />}</span><div><h2>{item.name}</h2>{item.unverified ? <p>İşletme tarafından henüz doğrulanmadı</p> : <p><BadgeCheck size={16} /> ShineQR<br />Doğrulanmış İş Ortağı</p>}</div></div>
           <div className={styles.sidebarBlock}><h3>Bize Ulaşın</h3><p>{item.short_description}</p>{whatsappHref ? <a className={styles.sidebarWhatsapp} href={whatsappHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /><span>WhatsApp ile İletişim</span></a> : null}{item.phone ? <a href={`tel:${item.phone}`}><Phone size={18} /><span>Ara</span></a> : null}</div>
           {item.working_hours ? <div className={styles.sidebarBlock}><h3><Clock3 size={20} /> Çalışma Saatleri</h3>{isDemo ? <dl><div><dt>Pzt – Cuma</dt><dd>09:00 – 19:00</dd></div><div><dt>Cumartesi</dt><dd>09:00 – 18:00</dd></div><div><dt>Pazar</dt><dd>Kapalı</dd></div></dl> : <p>{item.working_hours}</p>}</div> : null}
           {socialLinks.length ? <div className={styles.sidebarBlock}><h3>Bizi Takip Edin</h3><div className={styles.socialLinks}>{socialLinks.map((social) => <a key={social.key} className={styles[social.key]} href={social.href || undefined} target="_blank" rel="noopener noreferrer" aria-label={`${item.name} ${social.label} sayfasını aç`}><Image src={social.icon} alt="" width={24} height={24} /><span>{social.label}</span><ChevronRight size={17} /></a>)}</div></div> : null}

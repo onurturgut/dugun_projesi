@@ -126,8 +126,7 @@ export default function BusinessCrmPage() {
             <p className="admin-kicker">İŞLETME CRM</p>
             <h1>Müşteri, satış ve operasyon merkezi</h1>
             <p>
-              Talepten teklife, organizasyondan tahsilata tüm müşteri sürecini
-              tek yerden yönetin.
+              Talepleri ve teklifleri yönetin. Müşterilerinizi davet kodunuzla ShineQR’a yönlendirin.
             </p>
           </div>
           <button
@@ -243,7 +242,7 @@ export default function BusinessCrmPage() {
                 <div className="admin-empty">
                   <h3>Henüz iş oluşturulmadı</h3>
                   <p>
-                    İlk müşteri işini oluşturarak takvim ve tahsilat takibine
+                    İlk müşteri işini oluşturarak takvim takibine
                     başlayın.
                   </p>
                 </div>
@@ -459,7 +458,7 @@ function DashboardView({
           <header>
             <div>
               <span>FİNANS</span>
-              <h2>Yaklaşan tahsilatlar</h2>
+              <h2>Önceki tahsilat kayıtları</h2>
             </div>
           </header>
           {receivables.length ? (
@@ -979,7 +978,7 @@ function JobDetail({
   job: BusinessCrmJob | null;
   refresh: (job?: BusinessCrmJob) => Promise<void>;
 }) {
-  const [finance, setFinance] = useState<"payment" | "expense" | null>(null);
+  const [finance, setFinance] = useState<"expense" | null>(null);
   const [documentType, setDocumentType] = useState("receipt");
   if (!job)
     return (
@@ -995,17 +994,7 @@ function JobDetail({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      const path = finance === "payment" ? "payments" : "expenses";
-      const body =
-        finance === "payment"
-          ? {
-              amount_cents: Math.round(Number(form.get("amount")) * 100),
-              due_at: form.get("date"),
-              paid_at: form.get("paid") === "on" ? form.get("date") : null,
-              method: form.get("method"),
-              note: form.get("note"),
-            }
-          : {
+      const body = {
               name: form.get("name"),
               category: form.get("category"),
               amount_cents: Math.round(Number(form.get("amount")) * 100),
@@ -1013,13 +1002,11 @@ function JobDetail({
               vendor: form.get("vendor"),
               note: form.get("note"),
             };
-      await api(`/admin/business-crm/jobs/${jobId}/${path}`, {
+      await api(`/admin/business-crm/jobs/${jobId}/expenses`, {
         method: "POST",
         body: JSON.stringify(body),
       });
-      toast.success(
-        finance === "payment" ? "Tahsilat eklendi." : "Gider eklendi.",
-      );
+      toast.success("Gider eklendi.");
       setFinance(null);
       await refresh();
     } catch (cause) {
@@ -1126,9 +1113,7 @@ function JobDetail({
       <section>
         <div className="section-title">
           <h3>Tahsilatlar</h3>
-          <button type="button" onClick={() => setFinance("payment")}>
-            <Plus size={15} /> Ekle
-          </button>
+          <small>Ödemeleri ShineQR alır.</small>
         </div>
         {job.payments.length ? (
           job.payments.map((item) => (
@@ -1203,9 +1188,7 @@ function JobDetail({
       </section>
       {finance ? (
         <form className="business-crm-inline-form" onSubmit={addFinance}>
-          <h3>{finance === "payment" ? "Tahsilat ekle" : "Gider ekle"}</h3>
-          {finance === "expense" ? (
-            <>
+          <h3>Gider ekle</h3>
               <Field name="name" label="Gider adı" required />
               <label>
                 <span>Kategori</span>
@@ -1218,32 +1201,13 @@ function JobDetail({
                 </select>
               </label>
               <Field name="vendor" label="Tedarikçi" />
-            </>
-          ) : (
-            <label>
-              <span>Ödeme yöntemi</span>
-              <select name="method">
-                <option value="bank_transfer">Havale/EFT</option>
-                <option value="cash">Nakit</option>
-                <option value="card">Kart</option>
-                <option value="other">Diğer</option>
-              </select>
-            </label>
-          )}
           <Field name="amount" label="Tutar (₺)" type="number" required />
           <Field
             name="date"
-            label={
-              finance === "payment" ? "Vade / ödeme tarihi" : "Ödeme tarihi"
-            }
+            label="Ödeme tarihi"
             type="date"
             required
           />
-          {finance === "payment" ? (
-            <label className="check">
-              <input name="paid" type="checkbox" /> Tahsil edildi
-            </label>
-          ) : null}
           <Field name="note" label="Not" />
           <footer>
             <button

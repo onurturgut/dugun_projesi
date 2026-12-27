@@ -22,6 +22,7 @@ const money = new Intl.NumberFormat("tr-TR", {
 const statusCopy: Record<CheckoutOrder["status"], string> = {
   awaiting_transfer: "Havale bekleniyor",
   awaiting_3d: "3D doğrulama bekleniyor",
+  awaiting_online: "Online ödeme bekleniyor",
   paid: "Ödeme tamamlandı",
   cancelled: "İptal edildi",
 };
@@ -120,6 +121,9 @@ export default function OrdersPage() {
                         ? ` · ${order.organization.city}`
                         : ""}
                     </p>
+                    {order.status === "awaiting_online" || order.status === "awaiting_transfer" ? (
+                      <Link href={`/checkout?order=${order.id}`}>Ödeme bilgilerini aç</Link>
+                    ) : null}
                     {order.digital_memory_organization_id ? (
                       <Link href={`/admin/${order.digital_memory_organization_id}`}>
                         Organizasyonu aç
@@ -152,7 +156,7 @@ export default function OrdersPage() {
                         <Landmark />{" "}
                         {order.payment_method === "bank_transfer"
                           ? "Havale / EFT"
-                          : "Online 3D"}
+                          : "Online ödeme"}
                       </dd>
                     </div>
                     <div>

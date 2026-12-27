@@ -1,8 +1,10 @@
 import { cardPresets } from "@/lib/design";
 
+export const howItWorksHref = "/#deneyim";
+
 export const navigation = [
   { href: "/urunlerimiz", label: "Ürünler" },
-  { href: "/nasil-calisir", label: "Nasıl çalışır?" },
+  { href: howItWorksHref, label: "Nasıl çalışır?" },
   { href: "/isletmeler", label: "İşletmeleri Keşfet" },
   { href: "/paketler", label: "Paketler" },
   { href: "/isletmeler-icin", label: "İşletmeler İçin" },

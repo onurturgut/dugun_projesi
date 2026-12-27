@@ -15,7 +15,8 @@ type RoleWorkspaceOverviewProps = {
 
 export function RoleWorkspaceOverview({ account, controls, creationOpen = false, onCreateOrganization }: RoleWorkspaceOverviewProps) {
   const workspace = workspaceForAccount(account);
-  const usesOrganizationCreation = workspace.primaryAction.label === "Yeni organizasyon" && onCreateOrganization;
+  const usesOrganizationCreation = account.role === "platform" &&
+    (!account.staff_role || account.staff_role === "platform_admin") && onCreateOrganization;
   return (
     <section className="role-workspace" aria-labelledby="role-workspace-title">
       <div className={`role-workspace-hero${controls ? " has-planning-controls" : ""}`}>
@@ -26,7 +27,7 @@ export function RoleWorkspaceOverview({ account, controls, creationOpen = false,
         </div>
         {usesOrganizationCreation ? (
           <button type="button" className="role-workspace-primary" aria-expanded={creationOpen} onClick={onCreateOrganization}>
-            {creationOpen ? "Formu kapat" : workspace.primaryAction.label}<ArrowUpRight size={17} aria-hidden="true" />
+            {creationOpen ? "Formu kapat" : "Yeni organizasyon"}<ArrowUpRight size={17} aria-hidden="true" />
           </button>
         ) : (
           <Link className="role-workspace-primary" href={workspace.primaryAction.href}>

@@ -4,9 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { invitationContentInput } from "./invitation-content-input";
+import { claimAction, claimCode, manageClaim, previewClaim, reserveClaim } from "./business-claim";
 import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
 import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
-import { isDigitalMemoryOrder, pendingCheckoutTransfer } from "@/lib/checkout-order";
+import { isDigitalMemoryOrder, pendingCheckoutTransfer, pendingOnlinePayment } from "@/lib/checkout-order";
 import { ensureDigitalMemoryOrganization } from "./digital-memory-organization";
 import { bindCheckoutOwner, checkoutOwner } from "./checkout-owner";
 import { MongoServerError, type ClientSession, type Db } from "mongodb";
@@ -18,6 +19,10 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { db, mongoClient } from "./db";
+import { downloadExpense, expenseDocuments, readExpenseInput } from "./expense-documents";
+import { financeDashboard } from "./finance-dashboard";
+import { commissionPartners, partnerSaleScope, reportCommissionAmount, reportedCommission } from "./commission-partners";
+import { assignReferral, financeOrders, recordReferralCommission, referralCode, resolveCheckoutReference } from "./referrals";
 import { hash, invalidateSessionCache, session } from "./auth";
 import { passwordFields, matches } from "./passwords";
 import {
@@ -41,9 +46,6 @@ import {
   mediaIds,
   uploadInput,
   uploadCompleteInput,
-  agentNames,
-  agentReportInput,
-  agentReportReviewInput,
 } from "./validation";
 import { storage, deleteObject, signedObjectUrl } from "./r2";
 import { mediaResponse, zipResponse } from "./media-response";
@@ -87,10 +89,8 @@ import type {
   AddOnProduct,
   ExpenseRecord,
   PackageConfiguration,
-  PartnerCommissionPolicy,
   PhotographerPackageConfiguration,
   TaxConfiguration,
-  AgentReport,
   PrintJob,
   PrintJobStatus,
   DesignRequest,
@@ -109,7 +109,6 @@ import type {
   PaymentIntentRecord,
   BusinessCrmJob,
   BusinessCrmDocument,
-  PaymentPlanTemplate,
   ProductFavorite,
   QrCopyOption,
   QrWeddingCartItem,
@@ -118,11 +117,6 @@ import type {
   CheckoutOrder,
 } from "@/lib/models";
 import {
-  freezePaymentPlan,
-  validatePaymentPlanInstallments,
-} from "@/lib/finance-mvp";
-import {
-  organizationDepositCents,
   organizationSellerPartnerId,
 } from "@/lib/organization-sales";
 import {
@@ -143,7 +137,6 @@ import {
 } from "@/lib/digital-invitation";
 import { audit } from "./audit";
 import {
-  commissionSnapshot,
   FAIR_USE_POLICY,
   GIB,
   hasCustomDesignEntitlement,
@@ -159,7 +152,7 @@ import {
 } from "@/lib/commercial-policy";
 import {
   calculateCommissionCents,
-  commissionRateForOrdinal,
+  fixedCommissionPolicy,
   breakEvenGrossCents,
   monthlyBreakEvenUnits,
   netFromVatIncluded,
@@ -167,7 +160,6 @@ import {
   targetMarginGrossCents,
 } from "@/lib/finance";
 import {
-  currentCommissionPolicy,
   currentPackage,
   currentPackages,
   currentPhotographerPackage,
@@ -212,6 +204,7 @@ import {
   defaultStorefront,
   mergePublicBusinesses,
   publicBusiness,
+  publicStorefrontFilter,
   storefrontPublicationIssues,
   type PublicBusiness,
 } from "@/lib/business-directory";
@@ -251,7 +244,6 @@ import {
 import {
   businessCrmExpenseInput,
   businessCrmJobInput,
-  businessCrmPaymentInput,
 } from "@/lib/business-crm";
 import {
   createTotpSecret,
@@ -385,18 +377,6 @@ async function ensureSaleDraft(
   );
 }
 
-async function organizationDepositExpectation(
-  database: Db,
-  grossCents: number,
-  photographerPackageRequested: boolean,
-) {
-  if (!photographerPackageRequested)
-    return organizationDepositCents(grossCents);
-  const photographerPackage = await currentPhotographerPackage(database);
-  return organizationDepositCents(
-    grossCents + photographerPackage.grossPriceCents,
-  );
-}
 async function ensureRequestedPhotographerSale(
   database: Db,
   event: Wedding,
@@ -488,41 +468,31 @@ const decodeCursor = (value: string | null): MediaCursor | null => {
     throw new HttpError(400, "Geçersiz sayfalama bilgisi.");
   }
 };
-const checkoutReferenceCode = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(businessStorefrontInput.shape.slug);
-
 const invitationCheckoutPricing = () => {
   const gross_cents = DIGITAL_INVITATION_PRICE_CENTS;
   const net_cents = netFromVatIncluded(gross_cents, DEFAULT_VAT_RATE_BPS);
   return { currency: "TRY", gross_cents, net_cents, vat_cents: gross_cents - net_cents } as const;
 };
 
+function onlinePaymentUrl(order?: CheckoutOrder) {
+  const template = process.env.SHINEQR_ONLINE_PAYMENT_URL;
+  if (!template?.includes("{order_number}") || !template.includes("{gross_cents}")) return null;
+  const url = URL.parse(template
+    .replaceAll("{order_number}", encodeURIComponent(order?.order_number ?? "preview"))
+    .replaceAll("{gross_cents}", String(order?.gross_cents ?? 0)));
+  return url?.protocol === "https:" && !url.username && !url.password ? url.href : null;
+}
+
 function checkoutOrderResult(order: CheckoutOrder) {
   return {
     order,
+    online_payment_url: order.status === "awaiting_online" ? onlinePaymentUrl(order) : null,
     bank_transfer: {
       configured: Boolean(process.env.BANK_TRANSFER_IBAN && process.env.BANK_TRANSFER_ACCOUNT_NAME),
       iban: process.env.BANK_TRANSFER_IBAN || null,
       account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
     },
   };
-}
-
-async function resolveCheckoutReference(database: Db, code: string, session?: ClientSession) {
-  const partners = await database.collection<Partner>("partners")
-    .find(
-      { active: true, "storefront.slug": code },
-      { projection: { _id: 0, id: 1, name: 1 }, session },
-    )
-    .limit(2)
-    .toArray();
-  if (partners.length !== 1)
-    throw new HttpError(400, "Bu referans kodu kullanılamıyor.");
-  const [partner] = partners;
-  return { code, partner_id: partner.id, partner_name: partner.name };
 }
 
 const publishedDigitalInvitation = (w: Wedding) => {
@@ -698,6 +668,28 @@ export async function handle(
     const database = await db(),
       weddings = database.collection<Wedding>("weddings"),
       media = database.collection<Media>("media");
+    if (path.length === 4 && path[0] === "admin" && path[1] === "partners" &&
+        path[3] === "referral-code" && method === "PATCH" && user) {
+      requirePlatform(user);
+      requirePermission(user, "partner.manage");
+      const { code } = z.object({ code: referralCode }).strict().parse(await req.json());
+      if (await assignReferral(database, path[2], code)) {
+        await audit(req, "partner.referral_code_updated", user, { partner_id: path[2], code });
+      }
+      return json({ code });
+    }
+    if (path.length === 4 && path[0] === "admin" && path[1] === "partners" &&
+        path[3] === "claim" && method === "POST" && user) {
+      requirePlatform(user);
+      requirePermission(user, "partner.manage");
+      const input = claimAction.parse(await req.json());
+      const result = await manageClaim(database, path[2], input);
+      await audit(req, `partner.claim_${input.action}`, user, {
+        partner_id: path[2],
+        ...(input.action !== "issue" ? { account_id: input.account_id } : {}),
+      });
+      return json(result);
+    }
     if (
       path.length === 4 &&
       path[0] === "admin" &&
@@ -1047,6 +1039,10 @@ export async function handle(
         role: account.role,
       });
     }
+    if (route === "auth/business-claim" && method === "POST") {
+      const { code } = z.object({ code: claimCode }).strict().parse(await req.json());
+      return json(await previewClaim(database, code));
+    }
     if (route === "auth/register" && method === "POST") {
       const input = z
         .object({
@@ -1061,9 +1057,16 @@ export async function handle(
           password: registrationPassword,
           business_name: z.string().trim().min(2).max(160).optional(),
           business_type: z.enum(BUSINESS_TYPES).optional(),
+          claim_code: claimCode.optional(),
         })
         .strict()
         .superRefine((value, context) => {
+          if (value.claim_code) {
+            if (value.account_type !== "business" || value.business_name || value.business_type ||
+                !z.string().email().safeParse(value.email).success)
+              context.addIssue({ code: "custom", path: ["claim_code"], message: "İşletme bağlantısını ve e-posta adresinizi kontrol edin." });
+            return;
+          }
           if (value.account_type === "business" && !value.business_name)
             context.addIssue({
               code: "custom",
@@ -1099,7 +1102,8 @@ export async function handle(
         created_at: new Date(),
       });
       const accountId = randomUUID();
-      const partnerId = input.account_type === "business" ? randomUUID() : null;
+      const partnerId = input.account_type === "business" && !input.claim_code ? randomUUID() : null;
+      let pendingPartner: string | null = null;
       const now = new Date().toISOString();
       const transaction = (await mongoClient()).startSession();
       try {
@@ -1122,6 +1126,11 @@ export async function handle(
                 { session: transaction },
               );
           }
+          pendingPartner = input.claim_code
+            ? await reserveClaim(database, transaction, input.claim_code, {
+                account_id: accountId, display_name: input.display_name, email: input.email,
+              })
+            : null;
           await database.collection("users").insertOne(
             {
               id: accountId,
@@ -1129,11 +1138,12 @@ export async function handle(
               display_name: input.display_name,
               phone: input.phone || undefined,
               ...(await passwordFields(input.password)),
-              role: partnerId ? "partner" : "customer",
+              role: input.account_type === "business" ? "partner" : "customer",
+              ...(pendingPartner ? { pending_partner_id: pendingPartner } : {}),
               ...(partnerId ? { staff_role: "partner_owner" } : {}),
               partner_id: partnerId,
               must_change_password: false,
-              disabled: false,
+              disabled: Boolean(pendingPartner),
               created_at: now,
             },
             { session: transaction },
@@ -1151,15 +1161,15 @@ export async function handle(
       }
       await audit(
         req,
-        "auth.registered",
+        input.claim_code ? "partner.claim_requested" : "auth.registered",
         {
           id: accountId,
-          role: partnerId ? "partner" : "customer",
+          role: input.account_type === "business" ? "partner" : "customer",
           partner_id: partnerId,
         },
-        { account_type: input.account_type },
+        { account_type: input.account_type, ...(pendingPartner ? { partner_id: pendingPartner } : {}) },
       );
-      return json({ ok: true, account_type: input.account_type }, 201);
+      return json({ ok: true, account_type: input.account_type, ...(input.claim_code ? { pending: true } : {}) }, 201);
     }
     if (route === "favorites" && method === "GET" && user) {
       return json(
@@ -1246,80 +1256,6 @@ export async function handle(
               text,
             })),
       );
-    }
-    if (route === "admin/qr-copy-options" && method === "GET" && user) {
-      requirePlatform(user);
-      return json(
-        await database
-          .collection<QrCopyOption>("qr_copy_options")
-          .find({}, { projection: { _id: 0 } })
-          .sort({ sort_order: 1, created_at: 1 })
-          .toArray(),
-      );
-    }
-    if (route === "admin/qr-copy-options" && method === "POST" && user) {
-      requirePlatform(user);
-      const input = z
-        .object({
-          text: z.string().trim().min(5).max(500),
-          sort_order: z.number().int().min(0).max(10_000).default(0),
-        })
-        .strict()
-        .parse(await req.json());
-      const now = new Date().toISOString();
-      const option: QrCopyOption = {
-        id: randomUUID(),
-        text: input.text,
-        active: true,
-        sort_order: input.sort_order,
-        created_at: now,
-        updated_at: now,
-        updated_by: user.id,
-      };
-      await database
-        .collection<QrCopyOption>("qr_copy_options")
-        .insertOne(option);
-      await audit(req, "product.qr_copy_created", user, {
-        option_id: option.id,
-      });
-      return json(option, 201);
-    }
-    if (
-      path[0] === "admin" &&
-      path[1] === "qr-copy-options" &&
-      path[2] &&
-      method === "PATCH" &&
-      user
-    ) {
-      requirePlatform(user);
-      const input = z
-        .object({
-          text: z.string().trim().min(5).max(500).optional(),
-          active: z.boolean().optional(),
-          sort_order: z.number().int().min(0).max(10_000).optional(),
-        })
-        .strict()
-        .refine((value) => Object.keys(value).length > 0)
-        .parse(await req.json());
-      const result = await database
-        .collection<QrCopyOption>("qr_copy_options")
-        .updateOne(
-          { id: path[2] },
-          {
-            $set: {
-              ...input,
-              updated_at: new Date().toISOString(),
-              updated_by: user.id,
-            },
-          },
-        );
-      if (!result.matchedCount)
-        throw new HttpError(404, "QR metni bulunamadı.");
-      await audit(req, "product.qr_copy_updated", user, {
-        option_id: path[2],
-        changes: Object.keys(input),
-      });
-      return json({ ok: true });
     }
     if (route === "cart" && method === "GET" && user) {
       return json(
@@ -1692,6 +1628,7 @@ export async function handle(
         const input = z.object({
           order_id: z.string().uuid(),
           reference: z.string().trim().min(3).max(120),
+          amount_cents: z.number().int().positive().optional(),
         }).strict().parse(checkoutOrderDetail ? { ...body, order_id: path[2] } : body);
         const now = new Date().toISOString();
         const referenceKey = input.reference.toUpperCase();
@@ -1704,7 +1641,10 @@ export async function handle(
         try {
           const result = await transaction.withTransaction(async () => {
             const updated = await orders.findOneAndUpdate(
-              { ...target, ...pendingCheckoutTransfer },
+              { ...target, $or: [
+                { ...pendingCheckoutTransfer, ...(input.amount_cents ? { gross_cents: input.amount_cents } : {}) },
+                ...(checkoutOrderDetail && input.amount_cents ? [{ ...pendingOnlinePayment, gross_cents: input.amount_cents }] : []),
+              ] },
               { $set: {
                 status: "paid", payment_status: "paid", updated_at: now,
                 transfer_confirmation: { reference: input.reference, confirmed_at: now, confirmed_by: user.id },
@@ -1713,7 +1653,7 @@ export async function handle(
             );
             if (!updated) {
               const paid = await orders.findOne(
-                { ...target, status: "paid", payment_status: "paid", payment_method: "bank_transfer" },
+                { ...target, status: "paid", payment_status: "paid" },
                 { session: transaction, projection: { transfer_confirmation: 1 } },
               );
               if (paid?.transfer_confirmation?.reference.toUpperCase() === referenceKey)
@@ -1722,6 +1662,7 @@ export async function handle(
               throw new HttpError(409, "Sipariş ödeme onayı beklemiyor.");
             }
             await references.insertOne({ _id: referenceKey, order_id: input.order_id }, { session: transaction });
+            await recordReferralCommission(database, transaction, updated, now);
             const organization = isDigitalMemoryOrder(updated)
               ? await ensureDigitalMemoryOrganization(database, transaction, updated, now)
               : null;
@@ -1743,8 +1684,8 @@ export async function handle(
             ? await orders.findOne({ id: used.order_id }, { projection: { order_number: 1 } })
             : null;
           throw new HttpError(409, other
-            ? "Bu banka referansı " + other.order_number + " numaralı siparişte kayıtlı. Banka kaydını kontrol edin."
-            : "Bu banka referansı başka bir siparişte kayıtlı. Banka kaydını kontrol edin.");
+            ? "Bu işlem referansı " + other.order_number + " numaralı siparişte kayıtlı. Ödeme kaydını kontrol edin."
+            : "Bu işlem referansı başka bir siparişte kayıtlı. Ödeme kaydını kontrol edin.");
         } finally {
           await transaction.endSession();
         }
@@ -1871,7 +1812,7 @@ export async function handle(
           blockers: { empty_cart: false, quote_only_items: false },
           payment_methods: {
             bank_transfer: { enabled: true },
-            credit_card_3ds: { enabled: false, provider_ready: false },
+            online_link: { enabled: Boolean(onlinePaymentUrl()) },
           },
         });
       }
@@ -1917,7 +1858,7 @@ export async function handle(
         },
         payment_methods: {
           bank_transfer: { enabled: true },
-          credit_card_3ds: { enabled: false, provider_ready: false },
+          online_link: { enabled: Boolean(onlinePaymentUrl()) },
         },
       });
     }
@@ -1935,7 +1876,7 @@ export async function handle(
     }
     if (route === "checkout/partner-reference" && method === "POST" && user) {
       const { code } = z
-        .object({ code: checkoutReferenceCode })
+        .object({ code: referralCode })
         .strict()
         .parse(await req.json());
       return json(await resolveCheckoutReference(database, code));
@@ -1944,10 +1885,10 @@ export async function handle(
       const input = z
         .object({
           idempotency_key: z.string().uuid(),
-          payment_method: z.enum(["bank_transfer", "credit_card_3ds"]),
+          payment_method: z.enum(["bank_transfer", "online_link"]),
           invitation_draft_id: z.string().uuid().optional(),
           partner_reference: z.object({
-            code: checkoutReferenceCode,
+            code: referralCode,
             partner_id: z.string().min(1).max(100),
           }).strict().optional(),
           customer: z
@@ -1985,10 +1926,10 @@ export async function handle(
         })
         .strict()
         .parse(await req.json());
-      if (input.payment_method === "credit_card_3ds")
+      if (input.payment_method === "online_link" && !onlinePaymentUrl())
         throw new HttpError(
           503,
-          "3D Secure online ödeme sağlayıcısı henüz etkinleştirilmedi.",
+          "Online ödeme bağlantısı henüz etkinleştirilmedi.",
         );
       if (!input.invitation_draft_id && !input.organization)
         throw new HttpError(400, "Organizasyon bilgilerini tamamlayın.");
@@ -2018,7 +1959,7 @@ export async function handle(
             ? await resolveCheckoutReference(database, reference.code, transaction)
             : undefined;
           if (reference && partnerReference?.partner_id !== reference.partner_id)
-            throw new HttpError(409, "Partner referans kodunu yeniden uygulayın.");
+            throw new HttpError(409, "İşletme davet kodunu yeniden uygulayın.");
           const items = draft ? [] : await database
             .collection<CartItem>("cart_items")
             .find({ user_id: user.id }, { session: transaction })
@@ -2055,9 +1996,7 @@ export async function handle(
             order_number: `SHQ-${now.slice(0, 10).replaceAll("-", "")}-${id.slice(0, 8).toUpperCase()}`,
             user_id: user.id,
             idempotency_key: input.idempotency_key,
-            status: "awaiting_transfer",
-            payment_method: "bank_transfer",
-            payment_status: "pending",
+            ...(input.payment_method === "online_link" ? pendingOnlinePayment : pendingCheckoutTransfer),
             currency: "TRY",
             gross_cents: grossCents,
             net_cents: netCents,
@@ -2120,17 +2059,7 @@ export async function handle(
           { projection: { _id: 0, idempotency_key: 0 } },
         );
       if (!order) throw new HttpError(404, "Sipariş bulunamadı.");
-      return json({
-        order,
-        bank_transfer: {
-          configured: Boolean(
-            process.env.BANK_TRANSFER_IBAN &&
-            process.env.BANK_TRANSFER_ACCOUNT_NAME,
-          ),
-          iban: process.env.BANK_TRANSFER_IBAN || null,
-          account_name: process.env.BANK_TRANSFER_ACCOUNT_NAME || null,
-        },
-      });
+      return json(checkoutOrderResult(order));
     }
     if (route === "auth/forgot-password" && method === "POST") {
       const { email } = z.object({ email: loginName }).parse(await req.json());
@@ -2454,7 +2383,7 @@ export async function handle(
       const partners = await database
         .collection<Partner>("partners")
         .find(
-          { active: true },
+          publicStorefrontFilter,
           {
             projection: {
               _id: 0,
@@ -2467,12 +2396,12 @@ export async function handle(
               created_at: 1,
               business_types: 1,
               storefront: 1,
+              temporary: { $cond: [{ $eq: [{ $type: "$temporary" }, "object"] }, {}, "$$REMOVE"] },
               settings: 1,
             },
           },
         )
         .sort({ name: 1 })
-        .limit(120)
         .toArray();
       return json(
         mergePublicBusinesses(
@@ -2487,13 +2416,14 @@ export async function handle(
       method === "GET"
     ) {
       const partner = await database.collection<Partner>("partners").findOne({
-        active: true,
+        $and: [publicStorefrontFilter],
         $or: [{ "storefront.slug": path[1] }, { id: path[1] }],
       });
       const business = partner ? publicBusiness(partner) : null;
       if (!partner && builtInPublicBusiness(path[1])) return json([]);
       if (!business || business.slug !== path[1])
         throw new HttpError(404, "İşletme mağazası bulunamadı.");
+      if (business.unverified) return json([]);
       const items = await database
         .collection<BusinessCatalogItem>("business_catalog_items")
         .find(
@@ -2514,6 +2444,7 @@ export async function handle(
       const input = publicLeadInput.parse(await req.json());
       const partner = await database.collection<Partner>("partners").findOne({
         active: true,
+        temporary: { $exists: false },
         "storefront.status": "published",
         "storefront.slug": path[1],
       });
@@ -2590,7 +2521,7 @@ export async function handle(
     if (path.length === 2 && path[0] === "businesses" && method === "GET") {
       const partner = await database.collection<Partner>("partners").findOne(
         {
-          active: true,
+          $and: [publicStorefrontFilter],
           $or: [{ "storefront.slug": path[1] }, { id: path[1] }],
         },
         { projection: { _id: 0 } },
@@ -2614,17 +2545,20 @@ export async function handle(
       if (!w) throw new HttpError(404, "Organizasyon bulunamadı.");
       return json(publicEvent(w));
     }
-    if (route === "admin/partners" && user) {
+    const editTemporary = path.length === 4 && path[0] === "admin" && path[1] === "partners" &&
+      path[3] === "temporary" && method === "PATCH";
+    if ((route === "admin/partners" || editTemporary) && user) {
       requirePlatform(user);
       if (method === "GET")
         return json(
           await database
             .collection("partners")
-            .find({}, { projection: { _id: 0 } })
+            .find(accountHasPermission(user, "partner.manage") ? {} : { temporary: { $exists: false } },
+              { projection: { _id: 0, "temporary.invite_hash": 0 } })
             .sort({ created_at: -1 })
             .toArray(),
         );
-      if (method === "POST") {
+      if (method === "POST" || editTemporary) {
         const creationHttpsUrl = z
           .string()
           .trim()
@@ -2636,14 +2570,16 @@ export async function handle(
                 z.string().url().safeParse(value).success),
             "Bağlantı HTTPS ile başlamalı.",
           );
-        const data = accountInput
+        const data = accountInput.partial()
           .extend({
+            temporary: z.boolean().default(false),
             username: z
               .string()
               .trim()
               .toLowerCase()
               .email("Geçerli bir e-posta adresi girin.")
-              .max(254),
+              .max(254)
+              .optional(),
             name: z.string().trim().min(1).max(120),
             phone: z
               .string()
@@ -2678,17 +2614,24 @@ export async function handle(
               .default([]),
           })
           .parse(await req.json());
+        const temporary = data.temporary;
+        if (temporary || editTemporary) requirePermission(user, "partner.manage");
+        if (temporary && (!data.storefront || data.initial_catalog.length || data.username || data.password || data.display_name))
+          throw new HttpError(400, "Geçici işletme için mağaza bilgilerini girin. Yetkili hesap daha sonra bağlanır.");
+        if (editTemporary && (!temporary || data.id !== path[2]))
+          throw new HttpError(400, "Geçici işletme bilgileri uyuşmuyor.");
+        const credentials = temporary ? null : accountInput.parse(data);
         const id = data.id || randomUUID();
         if (data.logo_url) await validateCovers([data.logo_url], id);
         if (data.storefront) {
-          if (data.storefront.cover_images.length < 5)
+          if (!temporary && data.storefront.cover_images.length < 5)
             throw new HttpError(400, "En az 5 işletme görseli yükleyin.");
           await validateCovers(data.storefront.cover_images, id);
         }
         for (const item of data.initial_catalog)
           if (item.image_url.startsWith("/api/covers/"))
             await validateCovers([item.image_url], id);
-        const fields = await passwordFields(data.password);
+        const fields = credentials ? await passwordFields(credentials.password) : null;
         const initialStaffRole = initialPartnerStaffRole(data.business_types);
         const partner = {
           id,
@@ -2697,8 +2640,7 @@ export async function handle(
           address: data.address,
           logo_url: data.logo_url,
           business_types: data.business_types,
-          active: true,
-          created_at: new Date().toISOString(),
+          active: !temporary,
         };
         const now = new Date().toISOString();
         const storefront = {
@@ -2733,7 +2675,7 @@ export async function handle(
             const duplicateStorefront = await database
               .collection("partners")
               .findOne(
-                { "storefront.slug": storefront.slug },
+                { "storefront.slug": storefront.slug, ...(editTemporary ? { id: { $ne: id } } : {}) },
                 { projection: { _id: 1 }, session: transaction },
               );
             if (duplicateStorefront)
@@ -2741,15 +2683,24 @@ export async function handle(
                 409,
                 "Bu mağaza adresi başka bir işletmede kullanılıyor.",
               );
-            await database.collection("users").insertOne(
+            if (editTemporary) {
+              const result = await database.collection("partners").updateOne(
+                { id, active: false, temporary: { $exists: true }, "temporary.pending": { $exists: false } },
+                { $set: { ...partner, storefront, settings, temporary: {} } },
+                { session: transaction },
+              );
+              if (!result.matchedCount) throw new HttpError(409, "İşletme artık düzenlenemiyor. Bağlantı talebini kontrol edin.");
+              return;
+            }
+            if (credentials) await database.collection("users").insertOne(
               {
                 id: randomUUID(),
-                email: data.username,
+                email: credentials.username,
                 ...fields,
                 role: "partner",
                 staff_role: initialStaffRole,
                 partner_id: id,
-                display_name: data.display_name,
+                display_name: credentials.display_name,
                 must_change_password: true,
                 disabled: false,
               },
@@ -2758,6 +2709,8 @@ export async function handle(
             await database.collection("partners").insertOne(
               {
                 ...partner,
+                created_at: now,
+                ...(temporary ? { temporary: {} } : {}),
                 storefront,
                 settings,
               },
@@ -2784,14 +2737,15 @@ export async function handle(
         } finally {
           await transaction.endSession();
         }
-        await audit(req, "partner.created", user, {
+        await audit(req, editTemporary ? "partner.temporary_updated" : "partner.created", user, {
           partner_id: id,
-          initial_staff_role: initialStaffRole,
+          temporary,
+          initial_staff_role: temporary ? null : initialStaffRole,
           storefront_status: storefront.status,
           storefront_slug: storefront.slug,
           initial_catalog_count: data.initial_catalog.length,
         });
-        return json({ id }, 201);
+        return json({ id }, editTemporary ? 200 : 201);
       }
     }
     if (
@@ -2804,8 +2758,9 @@ export async function handle(
       if (method === "GET") {
         const partner = await database
           .collection("partners")
-          .findOne({ id: path[2] }, { projection: { _id: 0 } });
+          .findOne({ id: path[2] }, { projection: { _id: 0, "temporary.invite_hash": 0 } });
         if (!partner) throw new HttpError(404, "İşletme bulunamadı.");
+        if (partner.temporary) requirePermission(user, "partner.manage");
         const [events, accounts, activity] = await Promise.all([
           weddings
             .find(
@@ -2912,6 +2867,7 @@ export async function handle(
         .collection("partners")
         .findOne({ id: path[2] });
       if (!currentPartner) throw new HttpError(404, "İşletme bulunamadı.");
+      if (currentPartner.temporary) throw new HttpError(409, "Geçici işletmeyi geçici kayıt ekranından yönetin.");
       if (data.logo_url !== undefined)
         await validateCovers([data.logo_url], path[2]);
       const transaction = (await mongoClient()).startSession();
@@ -2957,172 +2913,6 @@ export async function handle(
           .collection("maintenance_runs")
           .findOne({}, { sort: { at: -1 }, projection: { _id: 0 } }),
       });
-    }
-    if (route === "admin/agent-reports" && user) {
-      const reports = database.collection<AgentReport>("agent_reports");
-      if (method === "GET") {
-        requirePermission(user, "agent.report.view");
-        const page = Math.max(
-          1,
-          Number(req.nextUrl.searchParams.get("page")) || 1,
-        );
-        const limit = Math.min(
-          100,
-          Math.max(1, Number(req.nextUrl.searchParams.get("limit")) || 25),
-        );
-        const status = req.nextUrl.searchParams.get("status");
-        const reviewStatus = req.nextUrl.searchParams.get("review_status");
-        const agentName = req.nextUrl.searchParams.get("agent_name");
-        const search = req.nextUrl.searchParams.get("search")?.trim();
-        const filter: Record<string, unknown> = {};
-        if (status && ["complete", "needs-review", "blocked"].includes(status))
-          filter.status = status;
-        if (
-          reviewStatus &&
-          ["pending", "approved", "changes_requested", "rejected"].includes(
-            reviewStatus,
-          )
-        )
-          filter.review_status = reviewStatus;
-        if (
-          agentName &&
-          agentNames.includes(agentName as (typeof agentNames)[number])
-        )
-          filter.agent_name = agentName;
-        if (search)
-          filter.$or = [
-            { task_title: { $regex: escapeRegex(search), $options: "i" } },
-            { run_id: search },
-            { change_ref: { $regex: escapeRegex(search), $options: "i" } },
-          ];
-        const [items, total, summaryRows] = await Promise.all([
-          reports
-            .find(filter, { projection: { _id: 0 } })
-            .sort({ created_at: -1, id: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit)
-            .toArray(),
-          reports.countDocuments(filter),
-          reports
-            .aggregate<{
-              total: number;
-              pending: number;
-              blocked: number;
-              critical: number;
-              failed_checks: number;
-            }>([
-              {
-                $group: {
-                  _id: null,
-                  total: { $sum: 1 },
-                  pending: {
-                    $sum: {
-                      $cond: [{ $eq: ["$review_status", "pending"] }, 1, 0],
-                    },
-                  },
-                  blocked: {
-                    $sum: { $cond: [{ $eq: ["$status", "blocked"] }, 1, 0] },
-                  },
-                  critical: {
-                    $sum: {
-                      $cond: [
-                        {
-                          $gt: [
-                            {
-                              $size: {
-                                $filter: {
-                                  input: "$findings",
-                                  as: "finding",
-                                  cond: {
-                                    $eq: ["$$finding.severity", "critical"],
-                                  },
-                                },
-                              },
-                            },
-                            0,
-                          ],
-                        },
-                        1,
-                        0,
-                      ],
-                    },
-                  },
-                  failed_checks: {
-                    $sum: {
-                      $size: {
-                        $filter: {
-                          input: "$verification",
-                          as: "check",
-                          cond: { $eq: ["$$check.result", "failed"] },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-              { $project: { _id: 0 } },
-            ])
-            .toArray(),
-        ]);
-        return json({
-          items,
-          total,
-          page,
-          pages: Math.max(1, Math.ceil(total / limit)),
-          summary: summaryRows[0] || {
-            total: 0,
-            pending: 0,
-            blocked: 0,
-            critical: 0,
-            failed_checks: 0,
-          },
-        });
-      }
-      if (method === "POST") {
-        requirePermission(user, "agent.report.manage");
-        const input = agentReportInput.parse(await req.json());
-        const now = new Date().toISOString();
-        const report: AgentReport = {
-          id: randomUUID(),
-          ...input,
-          review_status: "pending",
-          reviews: [],
-          created_at: now,
-          created_by: user.id,
-          updated_at: now,
-        };
-        const inserted = await reports.updateOne(
-          { run_id: report.run_id, agent_name: report.agent_name },
-          { $setOnInsert: report },
-          { upsert: true },
-        );
-        const stored = await reports.findOne(
-          { run_id: report.run_id, agent_name: report.agent_name },
-          { projection: { _id: 0 } },
-        );
-        if (inserted.upsertedCount)
-          await audit(req, "agent_report.created", user, {
-            report_id: report.id,
-            run_id: report.run_id,
-            agent_name: report.agent_name,
-            recommendation: report.recommendation,
-          });
-        return json(stored, inserted.upsertedCount ? 201 : 200);
-      }
-    }
-    if (
-      path.length === 3 &&
-      path[0] === "admin" &&
-      path[1] === "agent-reports" &&
-      method === "GET" &&
-      user
-    ) {
-      requirePermission(user, "agent.report.view");
-      const report = await database
-        .collection<AgentReport>("agent_reports")
-        .findOne({ id: path[2] }, { projection: { _id: 0 } });
-      if (!report) throw new HttpError(404, "Agent raporu bulunamadı.");
-      return json(report);
     }
     if (
       path.length === 4 &&
@@ -3193,42 +2983,6 @@ export async function handle(
       });
       return json(updated);
     }
-    if (
-      path.length === 4 &&
-      path[0] === "admin" &&
-      path[1] === "agent-reports" &&
-      path[3] === "review" &&
-      method === "POST" &&
-      user
-    ) {
-      requirePermission(user, "agent.report.manage");
-      const input = agentReportReviewInput.parse(await req.json());
-      const now = new Date().toISOString();
-      const review = {
-        id: randomUUID(),
-        decision: input.decision,
-        note: input.note,
-        reviewed_at: now,
-        reviewed_by: user.id,
-      };
-      const result = await database
-        .collection<AgentReport>("agent_reports")
-        .findOneAndUpdate(
-          { id: path[2] },
-          {
-            $set: { review_status: input.decision, updated_at: now },
-            $push: { reviews: review },
-          },
-          { returnDocument: "after", projection: { _id: 0 } },
-        );
-      if (!result) throw new HttpError(404, "Agent raporu bulunamadı.");
-      await audit(req, "agent_report.reviewed", user, {
-        report_id: path[2],
-        decision: input.decision,
-        review_id: review.id,
-      });
-      return json(result);
-    }
     if (route === "admin/accounts" && user) {
       requirePlatform(user);
       const scope = {};
@@ -3237,7 +2991,7 @@ export async function handle(
           await database
             .collection("users")
             .find(
-              { ...scope, role: { $in: ["partner", "owner"] } },
+              { ...scope, role: { $in: ["partner", "owner"] }, pending_partner_id: { $exists: false } },
               {
                 projection: {
                   _id: 0,
@@ -3284,6 +3038,8 @@ export async function handle(
           user.role === "platform"
             ? data.partner_id || "platform"
             : user.partner_id!;
+        if (await database.collection("partners").findOne({ id: partner_id, temporary: { $exists: true } }))
+          throw new HttpError(409, "Geçici işletmeye yalnızca kayıt bağlantısıyla hesap bağlanabilir.");
         const id = randomUUID();
         await database.collection("users").insertOne({
           id,
@@ -3456,11 +3212,8 @@ export async function handle(
       });
     }
     if (route === "admin/payment-intents" && method === "POST" && user) {
-      if (
-        !accountHasPermission(user, "finance.view_own") &&
-        !accountHasPermission(user, "finance.view_all")
-      )
-        throw new HttpError(403, "Kart ödeme isteği oluşturma yetkiniz yok.");
+      requirePlatform(user);
+      requirePermission(user, "finance.view_all");
       const input = z
         .object({
           sale_id: z.string().uuid(),
@@ -3554,8 +3307,6 @@ export async function handle(
             amount_cents: paymentIntentAmount({
               gross_cents: sale.gross_cents,
               paid_cents: paidCents,
-              payment_plan: event.payment_plan,
-              deposit_expected_cents: event.deposit_expected_cents,
             }),
             currency: "TRY",
             return_url: returnUrl.toString(),
@@ -3921,17 +3672,15 @@ export async function handle(
           "İşletme CRM alanını yalnızca işletme sahibi yönetebilir.",
         );
       const now = new Date().toISOString();
-      const isPayment = path[4] === "payments";
-      const input = isPayment
-        ? businessCrmPaymentInput.parse(await req.json())
-        : businessCrmExpenseInput.parse(await req.json());
+      if (path[4] === "payments") throw new HttpError(403, "Tahsilatlar yalnızca ShineQR tarafından alınır.");
+      const input = businessCrmExpenseInput.parse(await req.json());
       const entry = {
         id: randomUUID(),
         ...input,
         created_at: now,
         created_by: user.id,
       };
-      const field = isPayment ? "payments" : "expenses";
+      const field = "expenses";
       const updated = await database
         .collection<BusinessCrmJob>("business_crm_jobs")
         .findOneAndUpdate(
@@ -3945,7 +3694,7 @@ export async function handle(
       if (!updated) throw new HttpError(404, "CRM işi bulunamadı.");
       await audit(
         req,
-        `business_crm.${isPayment ? "payment" : "expense"}_created`,
+        "business_crm.expense_created",
         user,
         { partner_id: user.partner_id, job_id: updated.id, entry_id: entry.id },
       );
@@ -4831,10 +4580,6 @@ export async function handle(
             [input.bride_name, input.groom_name].filter(Boolean).join(" & ") ||
             `${lead.customer_name} — ${lead.event_type}`;
           const frozenQuotePrice = quotePriceSnapshot(quote);
-          const depositExpectedCents =
-            input.payment_plan === "deferred"
-              ? organizationDepositCents(quote.gross_cents)
-              : null;
           const wedding: Wedding = {
             id: weddingId,
             slug: `crm-${quote.id}`,
@@ -4872,8 +4617,6 @@ export async function handle(
             add_on_selections: [],
             qr_quantity_selections: [],
             price_snapshot: frozenQuotePrice,
-            deposit_rate_bps: 2000,
-            deposit_expected_cents: depositExpectedCents,
             upload_days: 7,
             trash_days: 7,
             uploads_open_at: now,
@@ -6087,6 +5830,7 @@ export async function handle(
         throw new HttpError(400, "Kendi hesabınızı buradan değiştiremezsiniz.");
       const target = await database.collection("users").findOne({
         id: path[2],
+        pending_partner_id: { $exists: false },
         ...(user.role === "platform" ? {} : { partner_id: user.partner_id }),
         role: { $in: ["partner", "owner"] },
       });
@@ -6133,6 +5877,7 @@ export async function handle(
         );
       const target = await database.collection("users").findOne({
         id: path[2],
+        pending_partner_id: { $exists: false },
         ...(user.role === "platform" ? {} : { partner_id: user.partner_id }),
         role: { $in: ["partner", "owner"] },
       });
@@ -6285,7 +6030,8 @@ export async function handle(
       method === "POST" &&
       user
     ) {
-      requirePermission(user, "organization.update");
+      requirePlatform(user);
+      requirePermission(user, "commission.manage");
       const event = await eventFor(user, path[2]);
       const quote = await createPaymentQuote(database, event, user.id);
       await audit(req, "payment_quote.created", user, {
@@ -6294,109 +6040,6 @@ export async function handle(
         gross_cents: quote.gross_cents,
       });
       return json(quote, 201);
-    }
-    if (route === "admin/finance/payment-plans" && user) {
-      requirePermission(
-        user,
-        user.role === "platform" ? "finance.view_all" : "finance.view_own",
-      );
-      const plans = database.collection<PaymentPlanTemplate>(
-        "payment_plan_templates",
-      );
-      if (method === "GET")
-        return json(
-          await plans
-            .find(user.role === "platform" ? {} : { active: true }, {
-              projection: { _id: 0 },
-            })
-            .sort({ active: -1, name: 1 })
-            .toArray(),
-        );
-      if (method === "POST") {
-        requirePermission(user, "commission.manage");
-        const installmentSchema = z
-          .object({
-            id: z.string().trim().min(1).max(80),
-            label: z.string().trim().min(2).max(120),
-            percentage_bps: z.number().int().min(1).max(10_000),
-            due_rule: z.enum(["on_approval", "days_before_event"]),
-            days_before_event: z.number().int().min(0).max(730).nullable(),
-          })
-          .strict();
-        const input = z
-          .object({
-            name: z.string().trim().min(2).max(120),
-            description: z.string().trim().max(500).default(""),
-            installments: z.array(installmentSchema).min(1).max(24),
-          })
-          .strict()
-          .parse(await req.json());
-        try {
-          validatePaymentPlanInstallments(input.installments);
-        } catch (reason) {
-          throw new HttpError(
-            400,
-            reason instanceof Error ? reason.message : "Ödeme planı geçersiz.",
-          );
-        }
-        const now = new Date().toISOString();
-        const plan: PaymentPlanTemplate = {
-          id: randomUUID(),
-          ...input,
-          version: 1,
-          active: true,
-          created_at: now,
-          created_by: user.id,
-          updated_at: now,
-          updated_by: user.id,
-        };
-        await plans.insertOne(plan);
-        await audit(req, "finance.payment_plan.created", user, {
-          payment_plan_id: plan.id,
-          version: plan.version,
-        });
-        return json(plan, 201);
-      }
-    }
-    if (
-      path.length === 4 &&
-      path[0] === "admin" &&
-      path[1] === "finance" &&
-      path[2] === "payment-plans" &&
-      method === "PATCH" &&
-      user
-    ) {
-      requirePermission(user, "commission.manage");
-      const input = z
-        .object({ active: z.boolean() })
-        .strict()
-        .parse(await req.json());
-      const plans = database.collection<PaymentPlanTemplate>(
-        "payment_plan_templates",
-      );
-      const current = await plans.findOne({ id: path[3] });
-      if (!current) throw new HttpError(404, "Ödeme planı bulunamadı.");
-      const updated = await plans.findOneAndUpdate(
-        { id: current.id, version: current.version },
-        {
-          $set: {
-            active: input.active,
-            updated_at: new Date().toISOString(),
-            updated_by: user.id,
-          },
-          $inc: { version: 1 },
-        },
-        { returnDocument: "after", projection: { _id: 0 } },
-      );
-      if (!updated)
-        throw new HttpError(409, "Ödeme planı başka bir oturumda güncellendi.");
-      await audit(req, "finance.payment_plan.status_changed", user, {
-        payment_plan_id: current.id,
-        from: current.active,
-        to: input.active,
-        version: updated.version,
-      });
-      return json(updated);
     }
     if (route === "admin/finance/packages" && user && method === "GET") {
       requirePermission(
@@ -6465,7 +6108,6 @@ export async function handle(
           revisionLimit: z.number().int().min(0).max(100).nullable().optional(),
           includedEventCount: z.number().int().min(1).max(100).optional(),
           secondEventPrintingIncluded: z.boolean().optional(),
-          qualifiesForVolumeCommission: z.boolean().optional(),
           digitalInvitationIncluded: z.boolean().optional(),
           tableQrCount: z.number().int().min(0).max(10_000).optional(),
           campaign_starts_at: z.string().datetime().nullable().optional(),
@@ -6625,124 +6267,6 @@ export async function handle(
       });
       return json(next);
     }
-    if (route === "admin/finance/commission-policies" && user) {
-      if (method === "GET") {
-        requirePermission(
-          user,
-          user.role === "platform" ? "finance.view_all" : "commission.view_own",
-        );
-        const scope =
-          user.role === "platform"
-            ? { active: true }
-            : { active: true, partner_id: user.partner_id! };
-        const [policies, partners] = await Promise.all([
-          database
-            .collection<PartnerCommissionPolicy>("partner_commission_policies")
-            .find(scope, { projection: { _id: 0 } })
-            .sort({ partner_id: 1, version: -1 })
-            .toArray(),
-          database
-            .collection("partners")
-            .find(user.role === "platform" ? {} : { id: user.partner_id! }, {
-              projection: {
-                _id: 0,
-                id: 1,
-                name: 1,
-                business_types: 1,
-                active: 1,
-              },
-            })
-            .toArray(),
-        ]);
-        const latest = new Map<string, PartnerCommissionPolicy>();
-        for (const policy of policies)
-          if (!latest.has(policy.partner_id))
-            latest.set(policy.partner_id, policy);
-        const period = istanbulCalendarMonth(new Date());
-        const counters = await database
-          .collection("monthly_sales_counters")
-          .find({
-            partner_id: { $in: partners.map((item) => item.id) },
-            period,
-          })
-          .toArray();
-        return json(
-          partners.map((partner) => ({
-            ...partner,
-            policy: latest.get(String(partner.id)) || null,
-            period,
-            monthly_valid_sales: Number(
-              counters.find((item) => item.partner_id === partner.id)
-                ?.net_count || 0,
-            ),
-          })),
-        );
-      }
-      if (method === "POST") {
-        requirePermission(user, "commission.manage");
-        const input = z
-          .object({
-            partner_id: z.string().trim().min(1).max(100),
-            base_rate_bps: z.number().int().min(0).max(10_000),
-            threshold: z.number().int().min(1).max(10_000).default(10),
-            elevated_rate_bps: z.number().int().min(0).max(10_000),
-            tiered: z.boolean().default(true),
-            qualifying_package_codes: z
-              .array(z.enum(["plan-1", "plan-2", "plan-3"]))
-              .min(1),
-            effective_from: z.string().datetime(),
-          })
-          .parse(await req.json());
-        const now = new Date().toISOString();
-        const current = await database
-          .collection<PartnerCommissionPolicy>("partner_commission_policies")
-          .findOne(
-            { partner_id: input.partner_id, active: true },
-            { sort: { version: -1 } },
-          );
-        const policy: PartnerCommissionPolicy = {
-          id: randomUUID(),
-          ...input,
-          version: (current?.version || 0) + 1,
-          active: true,
-          created_at: now,
-          created_by: user.id,
-          updated_at: now,
-          updated_by: user.id,
-        };
-        const tx = (await mongoClient()).startSession();
-        try {
-          await tx.withTransaction(async () => {
-            await database
-              .collection<PartnerCommissionPolicy>(
-                "partner_commission_policies",
-              )
-              .insertOne(policy, { session: tx });
-            await database.collection("pricing_change_history").insertOne(
-              {
-                id: randomUUID(),
-                entity_type: "commission_policy",
-                entity_id: input.partner_id,
-                previous: current || null,
-                next: policy,
-                changed_fields: Object.keys(input),
-                changed_at: now,
-                changed_by: user.id,
-              },
-              { session: tx },
-            );
-          });
-        } finally {
-          await tx.endSession();
-        }
-        await audit(req, "commission.policy.updated", user, {
-          partner_id: input.partner_id,
-          previous: current || null,
-          next: policy,
-        });
-        return json(policy, 201);
-      }
-    }
     if (route === "admin/finance/tax" && user) {
       requirePermission(user, "finance.view_all");
       const taxes = database.collection<TaxConfiguration>("tax_configurations");
@@ -6796,14 +6320,75 @@ export async function handle(
       await audit(req, "tax.configuration.updated", user, { previous, next });
       return json(next);
     }
+    if (route === "admin/finance/dashboard" && method === "GET" && user) {
+      requirePlatform(user);
+      requirePermission(user, "finance.view_all");
+      return json(await financeDashboard(database, req.nextUrl.searchParams));
+    }
+    if (route === "admin/finance/sales" && method === "GET" && user) {
+      requirePlatform(user);
+      requirePermission(user, "finance.view_all");
+      const { from, to } = z.object({
+        from: z.string().date().optional(),
+        to: z.string().date().optional(),
+      }).parse(Object.fromEntries(req.nextUrl.searchParams));
+      const rows = await database.collection<SaleRecord>("sales").find(
+        from || to ? { occurred_at: {
+          ...(from ? { $gte: new Date(from + "T00:00:00+03:00").toISOString() } : {}),
+          ...(to ? { $lte: new Date(to + "T23:59:59.999+03:00").toISOString() } : {}),
+        } } : {},
+        { projection: {
+          _id: 0, id: 1, partner_id: 1, wedding_id: 1, status: 1, occurred_at: 1, paid_cents: 1,
+          gross_cents: 1, commission_cents: 1, commission_rate_bps: 1, package_code: 1,
+          commission_partner_id: 1, commission_partner_name: 1,
+          "quote_finance_snapshot.approved_at": 1,
+        } },
+      ).sort({ occurred_at: -1 }).toArray();
+      const [events, partners, historical] = await Promise.all([
+        weddings.find({ id: { $in: rows.map((row) => row.wedding_id) } }, {
+          projection: { id: 1, title: 1, seller_partner_id: 1 },
+        }).toArray(),
+        commissionPartners(database),
+        commissionPartners(database, undefined, undefined, true),
+      ]);
+      const byEvent = new Map(events.map((event) => [event.id, event]));
+      const names = new Map(partners.map((partner) => [partner.id, partner.name]));
+      const pastNames = new Map(historical.map((partner) => [partner.id, partner.name]));
+      return json(rows.map((row) => {
+        const event = byEvent.get(row.wedding_id);
+        const seller = event?.seller_partner_id;
+        if (row.status !== "draft") return { ...row, title: event?.title, ...reportedCommission(row, pastNames) };
+        return {
+          ...row, title: event?.title,
+          commission_partner_id: seller && names.has(seller) ? seller : null,
+          commission_partner_name: seller ? names.get(seller) : null,
+        };
+      }));
+    }
+    if (route === "admin/finance/commission-partners" && method === "GET" && user) {
+      requirePlatform(user);
+      requirePermission(user, "commission.manage");
+      return json(await commissionPartners(database));
+    }
+    if (route === "admin/finance/orders" && method === "GET" && user) {
+      return json(await financeOrders(database, user, req.nextUrl.searchParams));
+    }
     if (route === "admin/finance/expenses" && user) {
       requirePermission(user, "finance.view_all");
       const expenses = database.collection<ExpenseRecord>("expense_records");
+      const { from, to } = z.object({
+        from: z.string().date().optional(),
+        to: z.string().date().optional(),
+      }).parse(Object.fromEntries(req.nextUrl.searchParams));
       if (method === "GET")
         return json(
           await expenses
             .find(
               {
+                ...(from || to ? { payment_date: {
+                  ...(from ? { $gte: from } : {}),
+                  ...(to ? { $lte: to } : {}),
+                } } : {}),
                 $or: [
                   { archived_at: null },
                   { archived_at: { $exists: false } },
@@ -6812,14 +6397,16 @@ export async function handle(
               { projection: { _id: 0 } },
             )
             .sort({ payment_date: -1 })
-            .limit(500)
             .toArray(),
         );
+      if (method !== "POST") throw new HttpError(405, "Geçersiz işlem.");
+      const upload = await readExpenseInput(req);
       const input = z
         .object({
           name: z.string().trim().min(2).max(160),
           category: z.string().trim().min(2).max(80),
-          amount_cents: z.number().int().min(0),
+          payment_account: z.string().trim().max(100).optional(),
+          amount_cents: z.number().int().positive().safe(),
           vat_rate_bps: z.number().int().min(0).max(10_000).default(2000),
           deductible_vat: z.boolean().default(false),
           kind: z.enum(["fixed", "variable"]),
@@ -6829,11 +6416,12 @@ export async function handle(
           order_id: z.string().trim().optional(),
           estimated: z.boolean().default(false),
         })
-        .parse(await req.json());
+        .parse(upload.fields);
       const now = new Date().toISOString();
       const expense: ExpenseRecord = {
         id: randomUUID(),
         ...input,
+        ...(upload.attachment && { attachment: upload.attachment }),
         currency: "TRY",
         created_at: now,
         created_by: user.id,
@@ -6844,6 +6432,9 @@ export async function handle(
       try {
         await transaction.withTransaction(async () => {
           await expenses.insertOne(expense, { session: transaction });
+          if (upload.bytes) {
+            await expenseDocuments(database).insertOne({ _id: expense.id, bytes: upload.bytes }, { session: transaction });
+          }
           await database.collection("pricing_change_history").insertOne(
             {
               id: randomUUID(),
@@ -6851,7 +6442,7 @@ export async function handle(
               entity_id: expense.id,
               previous: null,
               next: expense,
-              changed_fields: Object.keys(input),
+              changed_fields: [...Object.keys(input), ...(upload.attachment ? ["attachment"] : [])],
               changed_at: now,
               changed_by: user.id,
             },
@@ -6868,7 +6459,7 @@ export async function handle(
       return json(expense, 201);
     }
     if (
-      path.length === 4 &&
+      (path.length === 4 || (path.length === 5 && path[4] === "attachment" && method === "GET")) &&
       path[0] === "admin" &&
       path[1] === "finance" &&
       path[2] === "expenses" &&
@@ -6884,6 +6475,10 @@ export async function handle(
         { projection: { _id: 0 } },
       );
       if (!previous) throw new HttpError(404, "Gider kaydı bulunamadı.");
+      if (path[4] === "attachment") {
+        await audit(req, "expense.attachment_downloaded", user, { expense_id: previous.id });
+        return downloadExpense(database, previous);
+      }
       const now = new Date().toISOString();
       if (method === "DELETE") {
         const next = {
@@ -6896,8 +6491,8 @@ export async function handle(
         const transaction = (await mongoClient()).startSession();
         try {
           await transaction.withTransaction(async () => {
-            await expenses.updateOne(
-              { id: path[3] },
+            const archived = await expenses.updateOne(
+              { id: path[3], updated_at: previous.updated_at, archived_at: null },
               {
                 $set: {
                   archived_at: now,
@@ -6908,6 +6503,7 @@ export async function handle(
               },
               { session: transaction },
             );
+            if (!archived.matchedCount) throw new HttpError(409, "Gider değişti. Listeyi yenileyin.");
             await database.collection("pricing_change_history").insertOne(
               {
                 id: randomUUID(),
@@ -6933,11 +6529,13 @@ export async function handle(
         return json(next);
       }
       if (method === "PATCH") {
+        const upload = await readExpenseInput(req);
         const changes = z
           .object({
             name: z.string().trim().min(2).max(160).optional(),
             category: z.string().trim().min(2).max(80).optional(),
-            amount_cents: z.number().int().min(0).optional(),
+            payment_account: z.string().trim().max(100).optional(),
+            amount_cents: z.number().int().positive().safe().optional(),
             vat_rate_bps: z.number().int().min(0).max(10_000).optional(),
             deductible_vat: z.boolean().optional(),
             kind: z.enum(["fixed", "variable"]).optional(),
@@ -6948,24 +6546,31 @@ export async function handle(
             estimated: z.boolean().optional(),
           })
           .refine(
-            (value) => Object.keys(value).length > 0,
+            (value) => !!upload.attachment || Object.keys(value).length > 0,
             "En az bir alan değiştirilmeli.",
           )
-          .parse(await req.json());
+          .parse(upload.fields);
+        const updates = { ...changes, ...(upload.attachment && { attachment: upload.attachment }) };
         const next = {
           ...previous,
-          ...changes,
+          ...updates,
           updated_at: now,
           updated_by: user.id,
         };
         const transaction = (await mongoClient()).startSession();
         try {
           await transaction.withTransaction(async () => {
-            await expenses.updateOne(
-              { id: path[3] },
-              { $set: { ...changes, updated_at: now, updated_by: user.id } },
+            const result = await expenses.updateOne(
+              { id: path[3], updated_at: previous.updated_at, archived_at: null },
+              { $set: { ...updates, updated_at: now, updated_by: user.id } },
               { session: transaction },
             );
+            if (!result.matchedCount) throw new HttpError(409, "Gider değişti. Listeyi yenileyin.");
+            if (upload.bytes) {
+              await expenseDocuments(database).updateOne(
+                { _id: previous.id }, { $set: { bytes: upload.bytes } }, { upsert: true, session: transaction },
+              );
+            }
             await database.collection("pricing_change_history").insertOne(
               {
                 id: randomUUID(),
@@ -6973,7 +6578,7 @@ export async function handle(
                 entity_id: path[3],
                 previous,
                 next,
-                changed_fields: Object.keys(changes),
+                changed_fields: Object.keys(updates),
                 changed_at: now,
                 changed_by: user.id,
               },
@@ -7029,13 +6634,7 @@ export async function handle(
           ])
           .toArray(),
       ]);
-      const partnerId =
-        req.nextUrl.searchParams.get("partner_id") || "platform";
-      const commissionPolicy = await currentCommissionPolicy(
-        database,
-        partnerId,
-        new Date().toISOString(),
-      );
+      const commissionPolicy = fixedCommissionPolicy(new Date().toISOString());
       const packageRows = packageResult.items.map((item) => {
         const miniCost =
           products.find(
@@ -7059,7 +6658,7 @@ export async function handle(
           item.miniQrCount * miniCost +
           (item.tableQrCount || 0) * tableCost +
           item.welcomeSignCount * signCost;
-        const rate = commissionRateForOrdinal(commissionPolicy, item.code, 1);
+        const rate = commissionPolicy.base_rate_bps;
         const result = profitability({
           gross_cents: item.grossPriceCents,
           vat_rate_bps: item.vat_rate_bps,
@@ -7155,8 +6754,8 @@ export async function handle(
       const scope =
         user.role === "platform"
           ? { status: "paid" as const }
-          : { status: "paid" as const, partner_id: user.partner_id! };
-      const [salesRows, expenses] = await Promise.all([
+          : { status: "paid" as const, ...partnerSaleScope(user.partner_id!) };
+      const [salesRows, expenses, businesses] = await Promise.all([
         database
           .collection<SaleRecord>("sales")
           .find(scope, { projection: { _id: 0 } })
@@ -7174,13 +6773,15 @@ export async function handle(
               })
               .toArray()
           : Promise.resolve([]),
+        commissionPartners(database, undefined, undefined, true),
       ]);
+      const businessNames = new Map(businesses.map((business) => [business.id, business.name]));
       const totals = salesRows.reduce(
         (sum, sale) => ({
           gross_cents: sum.gross_cents + sale.gross_cents,
           net_cents: sum.net_cents + sale.net_cents,
           vat_cents: sum.vat_cents + sale.vat_cents,
-          commission_cents: sum.commission_cents + sale.commission_cents,
+          commission_cents: sum.commission_cents + reportedCommission(sale, businessNames).commission_cents,
           variable_cost_cents:
             sum.variable_cost_cents + (sale.variable_cost_cents || 0),
         }),
@@ -7658,10 +7259,12 @@ export async function handle(
         user,
         user.role === "platform" ? "finance.view_all" : "finance.view_own",
       );
+      const businesses = await commissionPartners(database, undefined, undefined, true);
+      const businessIds = businesses.map((business) => business.id);
       const partnerScope =
-        user.role === "platform" ? {} : { id: user.partner_id! };
+        user.role === "platform" ? { id: { $in: businessIds } } : { id: user.partner_id! };
       const saleScope =
-        user.role === "platform" ? {} : { partner_id: user.partner_id! };
+        user.role === "platform" ? {} : partnerSaleScope(user.partner_id!);
       const sales = database.collection<SaleRecord>("sales");
       const [partners, totals, monthly, organizations] = await Promise.all([
         database
@@ -7681,9 +7284,10 @@ export async function handle(
         sales
           .aggregate([
             { $match: saleScope },
+            { $set: { commission_cents: reportCommissionAmount(businessIds) } },
             {
               $group: {
-                _id: "$partner_id",
+                _id: { $ifNull: ["$commission_partner_id", "$partner_id"] },
                 paid_sales: {
                   $sum: { $cond: [{ $eq: ["$status", "paid"] }, 1, 0] },
                 },
@@ -7719,9 +7323,10 @@ export async function handle(
         sales
           .aggregate([
             { $match: saleScope },
+            { $set: { commission_cents: reportCommissionAmount(businessIds) } },
             {
               $group: {
-                _id: { partner_id: "$partner_id", period: "$period" },
+                _id: { partner_id: { $ifNull: ["$commission_partner_id", "$partner_id"] }, period: "$period" },
                 paid_sales: {
                   $sum: { $cond: [{ $eq: ["$status", "paid"] }, 1, 0] },
                 },
@@ -7750,9 +7355,10 @@ export async function handle(
         sales
           .aggregate([
             { $match: saleScope },
+            { $set: { commission_cents: reportCommissionAmount(businessIds) } },
             {
               $group: {
-                _id: { partner_id: "$partner_id", wedding_id: "$wedding_id" },
+                _id: { partner_id: { $ifNull: ["$commission_partner_id", "$partner_id"] }, wedding_id: "$wedding_id" },
                 paid_sales: {
                   $sum: { $cond: [{ $eq: ["$status", "paid"] }, 1, 0] },
                 },
@@ -7854,7 +7460,10 @@ export async function handle(
           user.role === "platform" ? "finance.view_all" : "finance.view_own",
         );
         const scope =
-          user.role === "platform" ? {} : { partner_id: user.partner_id! };
+          user.role === "platform" ? {} : partnerSaleScope(user.partner_id!);
+        const businesses = await commissionPartners(database, undefined, undefined, true);
+        const businessNames = new Map(businesses.map((business) => [business.id, business.name]));
+        const commission = reportCommissionAmount([...businessNames.keys()]);
         const [items, totals] = await Promise.all([
           sales
             .find(scope, { projection: { _id: 0 } })
@@ -7892,7 +7501,7 @@ export async function handle(
                     $sum: {
                       $cond: [
                         { $eq: ["$status", "paid"] },
-                        "$commission_cents",
+                        commission,
                         0,
                       ],
                     },
@@ -7901,7 +7510,7 @@ export async function handle(
                     $sum: {
                       $cond: [
                         { $eq: ["$status", "paid"] },
-                        "$platform_cents",
+                        { $subtract: ["$net_cents", commission] },
                         0,
                       ],
                     },
@@ -8080,9 +7689,16 @@ export async function handle(
               item.price_snapshot?.add_ons ||
               event?.price_snapshot?.add_ons ||
               [];
+            if (user.role === "partner" && item.commission_partner_id && item.partner_id !== user.partner_id) {
+              return {
+                id: item.id, partner_id: item.commission_partner_id, status: item.status,
+                occurred_at: item.occurred_at, gross_cents: item.gross_cents,
+                commission_cents: item.commission_cents, commission_rate_bps: item.commission_rate_bps,
+              };
+            }
             return {
               ...(user.role === "platform"
-                ? item
+                ? { ...item, ...reportedCommission(item, businessNames) }
                 : {
                     id: item.id,
                     partner_id: item.partner_id,
@@ -8094,6 +7710,7 @@ export async function handle(
                     recorded_at: item.recorded_at,
                     gross_cents: item.gross_cents,
                     commission_cents: item.commission_cents,
+                    commission_rate_bps: item.commission_rate_bps,
                     payment_method: item.payment_method,
                     paid_at: item.paid_at,
                   }),
@@ -8196,14 +7813,13 @@ export async function handle(
       requirePermission(user, "commission.manage");
       const payment = z
         .object({
-          payment_method: z.enum(["bank_transfer", "cash", "card", "other"]),
+          payment_method: z.enum(["bank_transfer", "card"]),
           payment_reference: z.string().trim().min(3).max(120),
           paid_at: z.string().datetime(),
           amount_cents: z.number().int().min(1).optional(),
-          kind: z
-            .enum(["deposit", "installment", "settlement"])
-            .default("settlement"),
-          due_at: z.string().datetime().nullable().optional(),
+          kind: z.literal("settlement").default("settlement"),
+          due_at: z.null().optional(),
+          commission_partner_id: z.string().trim().min(1).max(100).nullable().optional(),
         })
         .parse(await req.json());
       const sales = database.collection<SaleRecord>("sales");
@@ -8251,8 +7867,6 @@ export async function handle(
           409,
           "Teklif kaynaklı satışta tahsilattan önce finans ve komisyon eşleştirmesi onaylanmalıdır.",
         );
-      const paymentPackageCode =
-        draft.package_code === "custom-quote" ? null : draft.package_code;
       const paymentEvent = await weddings.findOne({
         id: draft.wedding_id,
         lifecycle_status: "draft",
@@ -8277,149 +7891,33 @@ export async function handle(
         throw new HttpError(409, "Satış tutarı zaten tamamen tahsil edilmiş.");
       if (amount > remaining)
         throw new HttpError(409, "Tahsilat kalan bakiyeyi aşamaz.");
-      if (paymentEvent.payment_plan === "deferred" && paidBefore === 0) {
-        if (payment.kind !== "deposit")
-          throw new HttpError(
-            409,
-            "İleri tarihli satışın ilk tahsilatı kapora olarak kaydedilmelidir.",
-          );
-        if (
-          !paymentEvent.deposit_expected_cents ||
-          amount !== paymentEvent.deposit_expected_cents
-        )
-          throw new HttpError(
-            409,
-            `İlk kapora tutarı ${paymentEvent.deposit_expected_cents || 0} kuruş olmalıdır.`,
-          );
-      }
+      if (amount !== remaining) throw new HttpError(409, "Kalan tutarın tamamı tek seferde ödenmelidir.");
       const customerAccountId =
         paymentEvent.customer_account_id || randomUUID();
-      if (!paymentEvent.customer_account_id)
-        await weddings.updateOne(
-          { id: paymentEvent.id },
-          { $set: { customer_account_id: customerAccountId } },
-        );
-      if (amount < remaining) {
-        const row: PaymentRecord = {
-          id: randomUUID(),
-          idempotency_key: `sale-payment:${draft.id}:${payment.payment_reference}`,
-          partner_id: draft.partner_id,
-          wedding_id: draft.wedding_id,
-          sale_id: draft.id,
-          customer_account_id: customerAccountId,
-          kind: payment.kind,
-          status: "verified",
-          amount_cents: amount,
-          currency: "TRY",
-          method: payment.payment_method,
-          reference: payment.payment_reference,
-          paid_at: payment.paid_at,
-          recorded_at: new Date().toISOString(),
-          recorded_by: user.id,
-        };
-        const partialSession = (await mongoClient()).startSession();
-        try {
-          await partialSession.withTransaction(async () => {
-            await payments.insertOne(row, { session: partialSession });
-            const changed = await sales.updateOne(
-              {
-                id: draft.id,
-                status: "draft",
-                paid_cents: draft.paid_cents ?? { $exists: false },
-              },
-              {
-                $set: {
-                  customer_account_id: customerAccountId,
-                  due_at: payment.due_at ?? null,
-                  paid_cents: paidBefore + amount,
-                  payment_status: "partial",
-                },
-              },
-              { session: partialSession },
-            );
-            if (!changed.modifiedCount)
-              throw new HttpError(
-                409,
-                "Satış bakiyesi başka bir oturumda değişti. Yenileyip tekrar deneyin.",
-              );
-          });
-        } catch (reason) {
-          if (reason instanceof MongoServerError && reason.code === 11000)
-            throw new HttpError(
-              409,
-              "Bu ödeme referansı daha önce kullanılmış.",
-            );
-          throw reason;
-        } finally {
-          await partialSession.endSession();
-        }
-        await audit(req, "sale.partial_payment_confirmed", user, {
-          sale_id: draft.id,
-          payment_id: row.id,
-          amount_cents: amount,
-        });
-        return json({
-          ...draft,
-          customer_account_id: customerAccountId,
-          paid_cents: paidBefore + amount,
-          payment_status: "partial",
-          due_at: payment.due_at ?? null,
-        });
-      }
       const period = istanbulCalendarMonth(payment.paid_at);
       const transaction = (await mongoClient()).startSession();
       let paid: SaleRecord | null = null;
       try {
         await transaction.withTransaction(async () => {
-          const commissionPolicy = paymentPackageCode
-            ? await currentCommissionPolicy(
-                database,
-                draft.partner_id,
-                payment.paid_at,
-                transaction,
-              )
-            : null;
-          let ordinal: number | null = null;
-          if (
-            commissionPolicy?.tiered &&
-            paymentPackageCode &&
-            commissionPolicy.qualifying_package_codes.includes(
-              paymentPackageCode,
-            )
-          ) {
-            const counter = await database
-              .collection("monthly_sales_counters")
-              .findOneAndUpdate(
-                { partner_id: draft.partner_id, period },
-                {
-                  $setOnInsert: {
-                    partner_id: draft.partner_id,
-                    period,
-                    refunded_count: 0,
-                  },
-                  $inc: { paid_count: 1, net_count: 1 },
-                  $set: { updated_at: new Date().toISOString() },
-                },
-                { upsert: true, returnDocument: "after", session: transaction },
-              );
-            ordinal = Number(counter?.net_count || 1);
-          }
+          const commissionPolicy = fixedCommissionPolicy(payment.paid_at);
+          const requestedPartner = payment.commission_partner_id === undefined
+            ? paymentEvent.seller_partner_id : payment.commission_partner_id;
+          const [beneficiary] = requestedPartner && requestedPartner !== "platform"
+            ? await commissionPartners(database, requestedPartner, transaction) : [];
+          if (payment.commission_partner_id && !beneficiary)
+            throw new HttpError(400, "Yalnızca aktif işletme partneri seçilebilir.");
+          if (quoteFinance && beneficiary && beneficiary.id !== draft.partner_id)
+            throw new HttpError(409, "Onaylı teklifin işletmesi değiştirilemez.");
           const eligibleNetCents = quoteFinance
             ? quoteFinance.eligible_net_cents
             : (draft.price_snapshot?.commissionable_net_cents ??
               netFromVatIncluded(
-                draft.price_snapshot?.commissionable_gross_cents ||
+                  draft.price_snapshot?.commissionable_gross_cents ??
                   draft.gross_cents,
                 draft.vat_rate_bps ?? 0,
               ));
-          const commissionRateBps = quoteFinance
-            ? quoteFinance.partner_rate_bps
-            : commissionRateForOrdinal(
-                commissionPolicy!,
-                paymentPackageCode!,
-                ordinal,
-              );
-          const commissionCents = quoteFinance
+          const commissionRateBps = beneficiary ? quoteFinance?.partner_rate_bps ?? commissionPolicy.base_rate_bps : 0;
+          const commissionCents = beneficiary && quoteFinance
             ? quoteFinance.partner_commission_cents
             : calculateCommissionCents(eligibleNetCents, commissionRateBps);
           paid = await sales.findOneAndUpdate(
@@ -8437,12 +7935,12 @@ export async function handle(
                 due_at: payment.due_at ?? null,
                 paid_cents: paidBefore + amount,
                 payment_status: "paid",
-                qualifying_ordinal: ordinal,
+                qualifying_ordinal: null,
+                commission_partner_id: beneficiary?.id ?? null,
+                commission_partner_name: beneficiary?.name ?? null,
                 commission_rate_bps: commissionRateBps,
                 commission_cents: commissionCents,
-                ...(commissionPolicy
-                  ? { commission_policy_snapshot: commissionPolicy }
-                  : {}),
+                ...(!quoteFinance && beneficiary ? { commission_policy_snapshot: commissionPolicy } : {}),
                 platform_cents: draft.net_cents - commissionCents,
               },
             },
@@ -8450,6 +7948,13 @@ export async function handle(
           );
           if (!paid)
             throw new HttpError(409, "SatÄ±ÅŸ baÅŸka bir oturumda onaylandÄ±.");
+          if (!paymentEvent.customer_account_id) {
+            await weddings.updateOne(
+              { id: paymentEvent.id },
+              { $set: { customer_account_id: customerAccountId } },
+              { session: transaction },
+            );
+          }
           await payments.insertOne(
             {
               id: randomUUID(),
@@ -8470,11 +7975,11 @@ export async function handle(
             },
             { session: transaction },
           );
-          await database.collection("commission_ledger").insertOne(
+          if (beneficiary && paid.commission_cents > 0) await database.collection("commission_ledger").insertOne(
             {
               id: randomUUID(),
               sale_id: paid.id,
-              partner_id: paid.partner_id,
+              partner_id: beneficiary.id,
               type: "accrual",
               amount_cents: paid.commission_cents,
               period,
@@ -8554,11 +8059,11 @@ export async function handle(
               409,
               "Satış bulunamadı veya daha önce iade edildi.",
             );
-          await database.collection("commission_ledger").insertOne(
+          if (refunded.commission_cents > 0) await database.collection("commission_ledger").insertOne(
             {
               id: randomUUID(),
               sale_id: refunded.id,
-              partner_id: refunded.partner_id,
+              partner_id: refunded.commission_partner_id ?? refunded.partner_id,
               type: "reversal",
               amount_cents: -refunded.commission_cents,
               period: refunded.period,
@@ -9053,7 +8558,7 @@ export async function handle(
       requirePermission(user, "commission.manage");
       const payment = z
         .object({
-          payment_method: z.enum(["bank_transfer", "cash", "card", "other"]),
+          payment_method: z.enum(["bank_transfer", "card"]),
           payment_reference: z.string().trim().min(3).max(120),
           paid_at: z.string().datetime(),
         })
@@ -10423,9 +9928,8 @@ export async function handle(
         });
       }
       if (method === "POST") {
-        // Legacy direct creation remains available to platform operators only.
-        // Partners must use the draft -> submit -> platform approval workflow.
         requirePlatform(user);
+        requirePermission(user, "organization.create");
         const data = eventInput.parse(await req.json());
         const partner_id =
           user.role === "platform"
@@ -10507,6 +10011,7 @@ export async function handle(
       }
     }
     if (route === "admin/weddings/draft" && method === "POST" && user) {
+      if (user.role === "partner" && !user.partner_id) throw new HttpError(403, "İşletme bağlantısı gerekli.");
       const data = eventDraftInput.parse(await req.json());
       requirePermission(
         user,
@@ -10544,46 +10049,8 @@ export async function handle(
           package_code,
           add_on_selections,
           qr_quantity_selections,
-          payment_plan_template_id,
-          payment_plan_override_reason,
           ...changes
         } = data;
-        let paymentPlanChanges: Partial<Wedding> = {};
-        let paymentPlanWasOverridden = false;
-        if (payment_plan_template_id) {
-          const template = await database
-            .collection<PaymentPlanTemplate>("payment_plan_templates")
-            .findOne({ id: payment_plan_template_id, active: true });
-          if (!template)
-            throw new HttpError(400, "Aktif ödeme planı bulunamadı.");
-          const changesTemplate =
-            existing.payment_plan_snapshot?.template_id &&
-            existing.payment_plan_snapshot.template_id !== template.id;
-          paymentPlanWasOverridden = !!changesTemplate;
-          if (changesTemplate && user.role !== "platform")
-            throw new HttpError(
-              403,
-              "Seçilmiş ödeme planını yalnızca süperadmin değiştirebilir.",
-            );
-          if (
-            changesTemplate &&
-            (!payment_plan_override_reason ||
-              payment_plan_override_reason.trim().length < 3)
-          )
-            throw new HttpError(
-              400,
-              "Ödeme planı istisnası için gerekçe zorunludur.",
-            );
-          paymentPlanChanges = {
-            payment_plan_template_id: template.id,
-            payment_plan_snapshot: freezePaymentPlan(
-              template,
-              user.id,
-              new Date().toISOString(),
-              changesTemplate ? payment_plan_override_reason!.trim() : null,
-            ),
-          };
-        }
         const effectivePackageCode =
           package_code || existing.package_code || "plan-1";
         const effectivePackage = package_code
@@ -10633,14 +10100,6 @@ export async function handle(
               : "Ek ürün seçimi geçersiz.",
           );
         }
-        const depositExpectedCents =
-          data.payment_plan === "deferred"
-            ? await organizationDepositExpectation(
-                database,
-                pricing.gross_cents,
-                data.photographer_package_requested,
-              )
-            : null;
         const packageChanges = package_code
           ? {
               package_code,
@@ -10657,7 +10116,10 @@ export async function handle(
             $set: {
               ...changes,
               ...packageChanges,
-              ...paymentPlanChanges,
+              ...(changes.payment_plan === "full" ? {
+                deposit_rate_bps: 0, deposit_expected_cents: null, payment_due_at: null,
+                payment_plan_template_id: null, payment_plan_snapshot: null,
+              } : {}),
               participant_partner_ids: [
                 ...new Set(
                   [
@@ -10672,8 +10134,6 @@ export async function handle(
               qr_quantity_selections,
               price_snapshot: pricing,
               seller_partner_id: sellerPartnerId,
-              deposit_rate_bps: 2000,
-              deposit_expected_cents: depositExpectedCents,
               updated_at: new Date().toISOString(),
             },
           },
@@ -10682,13 +10142,6 @@ export async function handle(
           wedding_id: existing.id,
           wizard_step: changes.wizard_step,
         });
-        if (paymentPlanWasOverridden)
-          await audit(req, "wedding.payment_plan_overridden", user, {
-            wedding_id: existing.id,
-            from: existing.payment_plan_snapshot?.template_id || null,
-            to: payment_plan_template_id,
-            reason: payment_plan_override_reason!.trim(),
-          });
         return json(
           await weddings.findOne(
             { id: existing.id },
@@ -10787,21 +10240,6 @@ export async function handle(
           reason instanceof Error ? reason.message : "Ek ürün seçimi geçersiz.",
         );
       }
-      const depositExpectedCents =
-        data.payment_plan === "deferred"
-          ? await organizationDepositExpectation(
-              database,
-              pricing.gross_cents,
-              data.photographer_package_requested,
-            )
-          : null;
-      const paymentPlanTemplate = data.payment_plan_template_id
-        ? await database
-            .collection<PaymentPlanTemplate>("payment_plan_templates")
-            .findOne({ id: data.payment_plan_template_id, active: true })
-        : null;
-      if (data.payment_plan_template_id && !paymentPlanTemplate)
-        throw new HttpError(400, "Aktif ödeme planı bulunamadı.");
       const draft: Wedding = {
         id,
         slug: data.slug || `taslak-${id}`,
@@ -10847,12 +10285,9 @@ export async function handle(
         add_on_selections: normalizedSelections,
         qr_quantity_selections: qrSelections,
         price_snapshot: pricing,
-        deposit_rate_bps: 2000,
-        deposit_expected_cents: depositExpectedCents,
-        payment_plan_template_id: paymentPlanTemplate?.id || null,
-        payment_plan_snapshot: paymentPlanTemplate
-          ? freezePaymentPlan(paymentPlanTemplate, user.id, now)
-          : null,
+        payment_plan: "full",
+        preferred_payment_method: data.preferred_payment_method || "bank_transfer",
+        payment_due_at: null,
         upload_days: packageUploadDays(packageCode),
         trash_days: data.trash_days || 7,
         uploads_open_at: now,
@@ -11911,7 +11346,13 @@ export async function handle(
           event.approval_status !== "submitted"
         )
           throw new HttpError(409, "Bu organizasyon onay beklemiyor.");
-        const validated = eventInput.safeParse(event);
+        const validated = eventInput.safeParse({
+          ...event,
+          payment_plan: "full",
+          preferred_payment_method: event.preferred_payment_method === "card" ? "card" : "bank_transfer",
+          deposit_rate_bps: 0,
+          payment_due_at: null,
+        });
         if (!validated.success)
           throw new HttpError(
             400,
@@ -12077,7 +11518,13 @@ export async function handle(
         );
         if (event.lifecycle_status !== "draft")
           throw new HttpError(409, "Bu organizasyon zaten yayınlanmış.");
-        const validated = eventInput.safeParse(event);
+        const validated = eventInput.safeParse({
+          ...event,
+          payment_plan: "full",
+          preferred_payment_method: event.preferred_payment_method === "card" ? "card" : "bank_transfer",
+          deposit_rate_bps: 0,
+          payment_due_at: null,
+        });
         if (!validated.success)
           throw new HttpError(
             400,

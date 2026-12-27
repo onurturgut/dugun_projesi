@@ -23,9 +23,9 @@ const commonBusinessModules: WorkspaceModule[] = [
     metricLabel: "CRM",
   },
   {
-    title: "Finans ve hakediş",
-    description: "Satış, tahsilat, komisyon ve hakedişlerin güncel durumunu izleyin.",
-    href: "/admin/finance-center",
+    title: "Davet kodu ve komisyon",
+    description: "Davet kodunuzu paylaşın ve yönlendirdiğiniz siparişleri izleyin.",
+    href: "/admin/finance",
     metricLabel: "Finans",
   },
   {
@@ -45,7 +45,7 @@ const businessCopy: Record<BusinessType, Pick<RoleWorkspace, "eyebrow" | "title"
   venue: {
     eyebrow: "DÜĞÜN SALONU ÇALIŞMA ALANI",
     title: "Takvim, müşteri ve salon operasyonu",
-    description: "Salon müsaitliği, organizasyon detayları, ek hizmetler ve tahsilatları birlikte yönetin.",
+    description: "Salon müsaitliğini ve mevcut organizasyonları yönetin. Müşterilerinizi davet kodunuzla yönlendirin.",
   },
   planner: {
     eyebrow: "ORGANİZASYON ÇALIŞMA ALANI",
@@ -94,7 +94,7 @@ const businessCopy: Record<BusinessType, Pick<RoleWorkspace, "eyebrow" | "title"
   },
 };
 
-export function workspaceForAccount(account: Pick<Account, "role" | "staff_role" | "business_types">): RoleWorkspace {
+export function workspaceForAccount(account: Pick<Account, "role" | "staff_role" | "business_types" | "owner_event_id">): RoleWorkspace {
   if (account.role === "platform") {
     return {
       eyebrow: "SHINEQR PLATFORM",
@@ -103,7 +103,7 @@ export function workspaceForAccount(account: Pick<Account, "role" | "staff_role"
       primaryAction: { label: "İşletmeleri görüntüle", href: "/admin/partners" },
       modules: [
         { title: "İşletmeler", description: "Onay, mağaza ve hesap durumlarını yönetin.", href: "/admin/partners", metricLabel: "Ağ" },
-        { title: "Finans merkezi", description: "Satış, tahsilat ve hakedişleri denetleyin.", href: "/admin/finance-center", metricLabel: "Finans" },
+        { title: "Finans", description: "Siparişleri, komisyonları ve giderleri izleyin.", href: "/admin/finance", metricLabel: "Finans" },
         { title: "Sistem operasyonu", description: "Olay, denetim ve operasyon kayıtlarını inceleyin.", href: "/admin/operations", metricLabel: "Operasyon" },
       ],
     };
@@ -116,7 +116,7 @@ export function workspaceForAccount(account: Pick<Account, "role" | "staff_role"
       primaryAction: { label: "Etkinliğimi aç", href: "/admin" },
       modules: [
         { title: "Albüm ve medya", description: "Misafir ve profesyonel çekimleri görüntüleyin.", href: "/admin", metricLabel: "Albüm" },
-        { title: "Dijital davetiye", description: "Davetiyenizi düzenleyin ve paylaşın.", href: "/admin/design-center", metricLabel: "Davetiye" },
+        { title: "Dijital davetiye", description: "Davetiyenizi düzenleyin ve paylaşın.", href: account.owner_event_id ? `/admin/${account.owner_event_id}/invitation` : "/admin", metricLabel: "Davetiye" },
         { title: "Paylaşım güvenliği", description: "QR erişimini ve paylaşım tercihlerini yönetin.", href: "/account/settings", metricLabel: "Gizlilik" },
       ],
     };
@@ -137,7 +137,12 @@ export function workspaceForAccount(account: Pick<Account, "role" | "staff_role"
     : { title: "Organizasyonlar", description: "Yaklaşan işleri, görevleri ve müşteri detaylarını açın.", href: "/admin", metricLabel: "Operasyon" };
   return {
     ...copy,
-    primaryAction: { label: businessType === "print_vendor" ? "Baskı işlerini aç" : "Yeni organizasyon", href: businessType === "print_vendor" ? "/admin/print-jobs" : "/admin?new=1" },
-    modules: [operationalModule, ...commonBusinessModules],
+    primaryAction: businessType === "print_vendor"
+      ? { label: "Baskı işlerini aç", href: "/admin/print-jobs" }
+      : !account.staff_role || account.staff_role === "partner_owner"
+        ? { label: "Davet kodumu paylaş", href: "/admin/finance" }
+        : { label: "Organizasyonlarım", href: "/admin" },
+    modules: [operationalModule, ...commonBusinessModules.filter((item) =>
+      item.href !== "/admin/finance" || !account.staff_role || account.staff_role === "partner_owner")],
   };
 }

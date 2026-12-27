@@ -1,5 +1,17 @@
 ﻿import { expect, test } from "@playwright/test";
 
+test("İş ortaklarımız listesinde Onur ile başlayan adlar gösterilmez", async ({ page }) => {
+  const names = ["onur_baskıcı", "Onur Düğün", "  ONURMEN Fotoğrafçı", "Mavi Kare Stüdyo", "Stüdyo Onur"];
+  await page.route("**/api/partners", (route) => route.fulfill({
+    json: names.map((name, id) => ({ id: String(id), name })),
+  }));
+  await page.goto("/");
+  const partners = page.getByRole("region", { name: "İş Ortaklarımız" });
+  await expect(partners.getByText("Mavi Kare Stüdyo", { exact: true })).toHaveCount(2);
+  await expect(partners.getByText("Stüdyo Onur", { exact: true })).toHaveCount(2);
+  await expect(partners.getByText(/^\s*onur/i)).toHaveCount(0);
+});
+
 test("İş ortaklarının ardından Elazığ rehberi ve işletme maketleri görünür", async ({ page, request }) => {
   const businesses: { slug: string }[] = await (await request.get("/api/businesses")).json();
   await page.goto("/");

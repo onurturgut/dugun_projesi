@@ -67,7 +67,7 @@ try {
     );
     for (const partner of missingPolicies) await db.collection("partner_commission_policies").updateOne(
       { partner_id: partner.id, active: true },
-      { $setOnInsert: { id: randomUUID(), partner_id: partner.id, version: 1, base_rate_bps: 3000, threshold: 10, elevated_rate_bps: 4000, tiered: true, qualifying_package_codes: ["plan-2", "plan-3"], effective_from: "1970-01-01T00:00:00.000Z", active: true, created_at: now, created_by: "finance-center-migration", updated_at: now, updated_by: "finance-center-migration" } },
+      { $setOnInsert: { id: randomUUID(), partner_id: partner.id, version: 1, base_rate_bps: 1500, threshold: 0, elevated_rate_bps: 1500, tiered: false, qualifying_package_codes: [], effective_from: now, active: true, created_at: now, created_by: "finance-center-migration", updated_at: now, updated_by: "finance-center-migration" } },
       { upsert: true },
     );
     await db.collection("tax_configurations").updateOne(

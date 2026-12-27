@@ -127,7 +127,7 @@ export async function createMinimalCreamWelcomePrintPdf(
   pdf.setTitle(
     `ShineQR Minimal Krem Karşılama Tabelası - ${designNames(design, title)}`,
   );
-  pdf.setCreator("ShineQR Tasarım Merkezi");
+  pdf.setCreator("ShineQR");
   pdf.setProducer("ShineQR Baskı Otomasyonu");
   const [background, montserratLight, montserrat, allura] = await Promise.all([
     pdf.embedPng(assets.background),

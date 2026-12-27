@@ -36,13 +36,6 @@ type DraftLine = {
   unit_gross_cents: number;
   vat_rate_bps: number;
 };
-type QuoteConversion = {
-  quote_id: string;
-  customer_account_id: string;
-  wedding_id: string;
-  sale_id: string;
-};
-
 const nextStatuses: CrmQuoteStatus[] = [
   "sent",
   "viewed",
@@ -66,16 +59,6 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
   const [validUntil, setValidUntil] = useState("");
   const [note, setNote] = useState("");
   const [decisionEvidence, setDecisionEvidence] = useState("");
-  const [brideName, setBrideName] = useState("");
-  const [groomName, setGroomName] = useState("");
-  const [venue, setVenue] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [paymentPlan, setPaymentPlan] = useState<"full" | "deferred">("full");
-  const [preferredPaymentMethod, setPreferredPaymentMethod] = useState<
-    "card" | "cash" | "bank_transfer"
-  >("bank_transfer");
-  const [paymentDueAt, setPaymentDueAt] = useState("");
-  const [conversion, setConversion] = useState<QuoteConversion | null>(null);
   const [saving, setSaving] = useState(false);
 
   const quotes = useQuery({
@@ -220,39 +203,6 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
       );
     }
     if (quote.status === "draft") await updateStatus(quote, "sent");
-  }
-
-  async function convertQuote(quote: CrmQuote) {
-    setSaving(true);
-    try {
-      const result = await api<QuoteConversion>(
-        `/admin/crm/quotes/${quote.id}/convert`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            bride_name: brideName,
-            groom_name: groomName,
-            venue,
-            wedding_date: eventDate || null,
-            payment_plan: paymentPlan,
-            preferred_payment_method: preferredPaymentMethod,
-            payment_due_at: paymentDueAt || null,
-          }),
-        },
-      );
-      setConversion(result);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["crm-activities", leadId] }),
-        qc.invalidateQueries({ queryKey: ["crm-leads"] }),
-      ]);
-      toast.success("Teklif organizasyon ve satış taslağına dönüştürüldü.");
-    } catch (cause) {
-      toast.error(
-        cause instanceof Error ? cause.message : "Teklif dönüştürülemedi.",
-      );
-    } finally {
-      setSaving(false);
-    }
   }
 
   const accepted = quotes.data?.some((quote) => quote.status === "accepted");
@@ -441,89 +391,7 @@ export function CrmQuotePanel({ leadId }: { leadId: string }) {
               </small>
             ) : null}
             {quote.status === "accepted" ? (
-              <div className="crm-quote-conversion">
-                <strong>Organizasyon ve satış taslağı</strong>
-                <div className="crm-form-row">
-                  <input
-                    aria-label="Gelin adı"
-                    placeholder="Gelin adı"
-                    value={brideName}
-                    onChange={(event) => setBrideName(event.target.value)}
-                  />
-                  <input
-                    aria-label="Damat adı"
-                    placeholder="Damat adı"
-                    value={groomName}
-                    onChange={(event) => setGroomName(event.target.value)}
-                  />
-                </div>
-                <input
-                  aria-label="Organizasyon mekânı"
-                  placeholder="Mekân (isteğe bağlı)"
-                  value={venue}
-                  onChange={(event) => setVenue(event.target.value)}
-                />
-                <input
-                  aria-label="Organizasyon tarihi"
-                  type="date"
-                  value={eventDate}
-                  onChange={(event) => setEventDate(event.target.value)}
-                />
-                <div className="crm-form-row">
-                  <select
-                    aria-label="Ödeme planı"
-                    value={paymentPlan}
-                    onChange={(event) =>
-                      setPaymentPlan(event.target.value as typeof paymentPlan)
-                    }
-                  >
-                    <option value="full">Tam ödeme</option>
-                    <option value="deferred">İleri tarihli — %20 kapora</option>
-                  </select>
-                  <select
-                    aria-label="Tercih edilen ödeme yöntemi"
-                    value={preferredPaymentMethod}
-                    onChange={(event) =>
-                      setPreferredPaymentMethod(
-                        event.target.value as typeof preferredPaymentMethod,
-                      )
-                    }
-                  >
-                    <option value="bank_transfer">Havale / EFT</option>
-                    <option value="cash">Nakit</option>
-                    <option value="card">Kredi kartı</option>
-                  </select>
-                </div>
-                {paymentPlan === "deferred" ? (
-                  <input
-                    required
-                    aria-label="Son ödeme tarihi"
-                    type="date"
-                    value={paymentDueAt}
-                    onChange={(event) => setPaymentDueAt(event.target.value)}
-                  />
-                ) : null}
-                {conversion?.quote_id === quote.id ? (
-                  <a
-                    className="crm-conversion-link"
-                    href={`/admin/${conversion.wedding_id}`}
-                  >
-                    Organizasyon taslağını aç
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => convertQuote(quote)}
-                  >
-                    Taslaklara dönüştür
-                  </button>
-                )}
-                <small>
-                  Tahsilat ve hakediş oluşturulmaz. Finans eşleştirmesi ayrıca
-                  onaylanır.
-                </small>
-              </div>
+              <small className="crm-quote-hint">Müşterinizi işletmenizin davet koduyla ShineQR’a yönlendirin.</small>
             ) : null}
           </article>
         ))}

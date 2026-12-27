@@ -21,7 +21,7 @@ export function HomePartnerStrip() {
         return (await response.json()) as PublicPartner[];
       })
       .then((items) => {
-        if (active) setPartners(items);
+        if (active) setPartners(items.filter(({ name }) => !/^onur/i.test(name.trimStart())));
       })
       .catch(() => {
         if (active) setPartners([]);

@@ -1,5 +1,5 @@
 import "server-only";
-import type { Db, ClientSession } from "mongodb";
+import type { Db } from "mongodb";
 import {
   PACKAGE_CATALOG,
   PHOTOGRAPHER_PACKAGE,
@@ -12,11 +12,9 @@ import {
 import type {
   AddOnProduct,
   PackageConfiguration,
-  PartnerCommissionPolicy,
   PhotographerPackageConfiguration,
   QrQuantitySelection,
 } from "../models";
-import type { CommissionPolicySnapshot } from "../finance";
 
 export const DEFAULT_VAT_RATE_BPS = 2000;
 
@@ -161,37 +159,4 @@ export function selectionsWithExtraQr(
     };
   });
   return { selections: normalized, qr_details: details };
-}
-
-export async function currentCommissionPolicy(
-  database: Db,
-  partnerId: string,
-  occurredAt: string,
-  session?: ClientSession,
-): Promise<CommissionPolicySnapshot> {
-  const policy = await database.collection<PartnerCommissionPolicy>("partner_commission_policies").findOne(
-    { partner_id: partnerId, active: true, effective_from: { $lte: occurredAt } },
-    { sort: { effective_from: -1, version: -1 }, session },
-  );
-  if (policy)
-    return {
-      policy_id: policy.id,
-      version: policy.version,
-      base_rate_bps: policy.base_rate_bps,
-      threshold: policy.threshold,
-      elevated_rate_bps: policy.elevated_rate_bps,
-      tiered: policy.tiered,
-      qualifying_package_codes: policy.qualifying_package_codes,
-      effective_from: policy.effective_from,
-    };
-  return {
-    policy_id: "legacy-default-migration-required",
-    version: 1,
-    base_rate_bps: 3000,
-    threshold: 10,
-    elevated_rate_bps: 4000,
-    tiered: true,
-    qualifying_package_codes: ["plan-2", "plan-3"],
-    effective_from: "1970-01-01T00:00:00.000Z",
-  };
 }

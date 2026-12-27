@@ -53,7 +53,7 @@ test("sales cannot approve organizations or view all finance", () => {
   assert.equal(hasPermission("partner_sales", "crm.manage_own"), true);
 });
 
-test("photographer partners can create organizations and upload files without album access", () => {
+test("photographer partners can upload files without album or creation access", () => {
   assert.equal(
     hasPermission("photographer", "media.upload_professional"),
     true,
@@ -61,7 +61,7 @@ test("photographer partners can create organizations and upload files without al
   assert.equal(hasPermission("photographer", "album.view"), false);
   assert.equal(hasPermission("photographer", "album.download"), false);
   assert.equal(hasPermission("photographer", "album.manage"), false);
-  assert.equal(hasPermission("photographer", "organization.create"), true);
+  assert.equal(hasPermission("photographer", "organization.create"), false);
   assert.equal(hasPermission("photographer", "organization.update"), true);
   assert.equal(hasPermission("photographer", "organization.submit"), true);
   assert.equal(hasPermission("photographer", "organization.approve"), false);
@@ -105,13 +105,6 @@ test("only platform administration preset can impersonate", () => {
     hasPermission("partner_owner", "account.impersonate_readonly"),
     false,
   );
-});
-
-test("only platform administration can manage agent reports by default", () => {
-  assert.equal(hasPermission("platform_admin", "agent.report.manage"), true);
-  assert.equal(hasPermission("platform_admin", "agent.report.view"), true);
-  assert.equal(hasPermission("design_manager", "agent.report.view"), false);
-  assert.equal(hasPermission("partner_owner", "agent.report.view"), false);
 });
 
 test("partner owners cannot receive album access from legacy media flags", () => {

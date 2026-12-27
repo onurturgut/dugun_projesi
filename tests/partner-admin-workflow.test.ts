@@ -33,23 +33,24 @@ test("partner creation collects storefront data in a six-step workflow", () => {
   assert.match(wizard, /longitude/);
   assert.match(wizard, /show_phone/);
   assert.match(wizard, /show_address/);
-  assert.match(wizard, /method: "POST"/);
+  assert.match(wizard, /method: partner \? "PATCH" : "POST"/);
+  assert.match(wizard, /temporary \? \[0, 2, 3, 5\] : \[0, 1, 2, 3, 4, 5\]/);
   assert.match(wizard, /step === 5/);
 });
 
 test("partner creation persists storefront and settings in the account transaction", () => {
   const handler = readFileSync("src/lib/server/handler.ts", "utf8");
   const route = handler.slice(
-    handler.indexOf('if (route === "admin/partners" && user)'),
+    handler.indexOf('if ((route === "admin/partners" || editTemporary) && user)'),
     handler.indexOf('if (route === "admin/photographers"'),
   );
   assert.match(route, /storefront: businessStorefrontInput\.optional\(\)/);
-  assert.match(route, /storefrontPublicationIssues\(partner, storefront\)/);
+  assert.match(route, /storefrontPublicationIssues\(\s*partner,\s*storefront,?\s*\)/);
   assert.match(route, /"storefront\.slug": storefront\.slug/);
   assert.match(route, /withTransaction/);
   assert.match(route, /storefront,/);
   assert.match(route, /settings,/);
-  assert.match(route, /initial_catalog: z\.array\(businessCatalogItemInput\)/);
+  assert.match(route, /initial_catalog: z\s*\.array\(businessCatalogItemInput\)/);
   assert.match(route, /business_catalog_items/);
   assert.match(route, /cover_images\.length < 5/);
 });

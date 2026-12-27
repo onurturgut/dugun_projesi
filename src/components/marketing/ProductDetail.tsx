@@ -62,7 +62,7 @@ import styles from "./product-detail.module.css";
 import { useProductFavorites } from "./useProductFavorites";
 import { UnifiedHeader } from "./UnifiedHeader";
 import { QrWeddingPackageConfigurator } from "./QrWeddingPackageConfigurator";
-import { api, ApiError, type Account } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import {
   qrWeddingPackages,
   type QrWeddingPackageCode,
@@ -91,7 +91,6 @@ const categoryMeta = {
     description:
       "Misafirleriniz QR kodu okutarak uygulama indirmeden fotoğraf ve videolarını size özel albüme yükler.",
     primary: "Paketleri karşılaştır",
-    secondary: "Bilgileri doldur",
     features: [
       [QrCode, "QR masa kartları", "Okut ve anını yükle"],
       [Smartphone, "Uygulama gerekmez", "Telefondan kolay kullanım"],
@@ -104,7 +103,6 @@ const categoryMeta = {
     description:
       "Misafirlerinizin fotoğraf ve videolarını, isimlerini ve size özel mesajlarını tek bir mobil deneyim üzerinden paylaşmasını sağlar.",
     primary: "Wedding ekranını önizle",
-    secondary: "Bu tasarımı seç",
     features: [
       [UploadCloud, "Fotoğraf ve video", "Misafir yükleme alanı"],
       [MessageSquare, "İsim ve mesaj", "Size özel dilekler"],
@@ -117,7 +115,6 @@ const categoryMeta = {
     description:
       "İsim, tarih, mekan ve davet metnini koleksiyonun tasarım dili içinde birleştiren, paylaşılabilir mobil davetiye.",
     primary: "Canlı düzenlemeyi aç",
-    secondary: "Bu davetiyeyi seç",
     features: [
       [CalendarDays, "Tarih ve program", "Etkinlik akışı"],
       [MapPin, "Konum bilgisi", "Mekan ve yol tarifi"],
@@ -130,7 +127,6 @@ const categoryMeta = {
     description:
       "Wedding deneyimi açılırken isimleri, tarihi ve koleksiyon atmosferini karşılayan kısa başlangıç ekranı.",
     primary: "Geçişi oynat",
-    secondary: "Loading ekranını seç",
     features: [
       [LoaderCircle, "Akıcı açılış", "Wedding ekranına geçiş"],
       [Type, "İsim ve tarih", "Kişisel karşılama"],
@@ -143,7 +139,6 @@ const categoryMeta = {
     description:
       "Misafirleri Wedding ekranına yönlendiren masa kartları ve karşılama tabelası, koleksiyonla aynı görsel dilde hazırlanır.",
     primary: "QR formatını seç",
-    secondary: "Bu tasarımı seç",
     features: [
       [QrCode, "Okut ve yükle", "Wedding alanına hızlı erişim"],
       [Printer, "Baskıya uygun", "Fiziksel kullanım yüzeyleri"],
@@ -156,7 +151,6 @@ const categoryMeta = {
     description:
       "Davetiye ve zarf tasarımını, baskı tercihlerini ve etkinlik bilgilerini tek bir onay akışında birleştirir.",
     primary: "Davetiye bilgilerini gir",
-    secondary: "Bu modeli seç",
     features: [
       [Printer, "Baskı seçimi", "İç ve zarf baskısı"],
       [FileCheck2, "Onay akışı", "Üretimden önce kontrol"],
@@ -169,7 +163,6 @@ const categoryMeta = {
     description:
       "Koleksiyonun fiziksel ve dijital parçalarını aynı tasarım dili içinde birlikte inceleyin.",
     primary: "Paketi incele",
-    secondary: "Koleksiyonu seç",
     features: [
       [MonitorSmartphone, "Wedding", "Misafir yükleme ekranı"],
       [Mail, "Dijital davetiye", "Paylaşılabilir davet"],
@@ -182,7 +175,6 @@ const categoryMeta = {
     description:
       "Fiziksel ve dijital ürünleri aynı görsel kimlik içinde tamamlayan koleksiyon.",
     primary: "Koleksiyonu incele",
-    secondary: "Bu tasarımı seç",
     features: [
       [MonitorSmartphone, "Wedding", "Mobil deneyim"],
       [Mail, "Davetiye", "Fiziksel ve dijital"],
@@ -196,7 +188,6 @@ const categoryMeta = {
     eyebrow: string;
     description: string;
     primary: string;
-    secondary: string;
     features: readonly (readonly [typeof Smartphone, string, string])[];
   }
 >;
@@ -246,7 +237,6 @@ export function ProductDetail({
   const favorites = useProductFavorites({ preview: Boolean(physicalProduct) });
   const favoriteSlug = physicalProduct?.slug ?? productSlug(item.name);
   const favorite = favorites.has(category, favoriteSlug);
-  const [authenticated, setAuthenticated] = useState(false);
   const digitalMemoryGallery = [
     item.surfaces.wedding,
     item.surfaces.loading,
@@ -334,26 +324,9 @@ export function ProductDetail({
     [item.surfaces],
   );
   useEffect(() => {
-    let active = true;
-    api<Account>("/auth/me")
-      .then(() => {
-        if (active) setAuthenticated(true);
-      })
-      .catch(() => {
-        if (active) setAuthenticated(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  useEffect(() => {
     setSelectedAspectRatio(undefined);
     setSelectedImage(defaultSelectedImage);
   }, [category, defaultSelectedImage, item.collection]);
-  const selectionTarget = `/admin/design-center?category=${encodeURIComponent(category)}&product=${encodeURIComponent(slug)}`;
-  const selectionHref = authenticated
-    ? selectionTarget
-    : `/auth?returnTo=${encodeURIComponent(selectionTarget)}`;
 
   useEffect(() => {
     if (!invitationTheme) return;
@@ -782,7 +755,6 @@ export function ProductDetail({
                 <button type="button" ref={editInvitation} onClick={() => { window.location.hash = "duzenle"; }}>
                   Davetiyeyi düzenle <ArrowRight />
                 </button>
-                <Link href={selectionHref}>{meta.secondary}</Link>
               </div>
             ) : category !== "qr-wedding-paketleri" &&
             category !== "fiziksel-davetiyeler" ? (
@@ -790,9 +762,6 @@ export function ProductDetail({
                 <a href="#urun-deneyimi">
                   {meta.primary} <ArrowRight />
                 </a>
-                <Link href={selectionHref}>
-                  <Play /> {meta.secondary}
-                </Link>
               </div>
             ) : null}
             <p className={styles.policyNote}>

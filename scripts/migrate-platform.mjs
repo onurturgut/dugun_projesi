@@ -369,11 +369,6 @@ try {
     db
       .collection("payment_quotes")
       .createIndex({ expires_at: 1 }, { expireAfterSeconds: 86400 }),
-    db.collection("agent_reports").createIndex({ id: 1 }, { unique: true }),
-    db
-      .collection("agent_reports")
-      .createIndex({ run_id: 1, agent_name: 1 }, { unique: true }),
-    db.collection("agent_reports").createIndex({ created_at: -1 }),
     db
       .collection("organization_participants")
       .createIndex({ wedding_id: 1, account_id: 1 }, { unique: true }),
@@ -390,9 +385,6 @@ try {
         },
       },
     ),
-    db
-      .collection("agent_reports")
-      .createIndex({ review_status: 1, status: 1, created_at: -1 }),
     db.collection("media").createIndex({ purge_at: 1 }),
     db.collection("media").createIndex({ id: 1 }, { unique: true }),
     db

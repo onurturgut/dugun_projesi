@@ -72,6 +72,9 @@ export function CheckoutOrderCard({
             <p>
               Partner · {order.partner_reference.partner_name} (
               {order.partner_reference.code})
+              {order.referral_commission && (
+                <> · Komisyon %{order.referral_commission.rate_bps / 100} · {checkoutMoney.format(order.referral_commission.amount_cents / 100)}</>
+              )}
             </p>
           ) : null}
         </div>
@@ -85,7 +88,7 @@ export function CheckoutOrderCard({
             <dd>
               {order.payment_method === "bank_transfer"
                 ? "Havale / EFT"
-                : "Online 3D"}
+                : "Online ödeme"}
             </dd>
           </div>
           <div>

@@ -33,16 +33,9 @@ import { HomeBusinessDiscovery } from "./HomeBusinessDiscovery";
 import { HomeInvitationGallery, HomePhoneShowcase } from "./HomePhoneShowcase";
 import { HomeSteps } from "./HomeSteps";
 import { HomePhysicalInvitations } from "./HomePhysicalInvitations";
-import {
-  GIB,
-  packageStorageLimit,
-  type PackageCode,
-} from "@/lib/commercial-policy";
-import type { PackageConfiguration, PhotographerPackageConfiguration } from "@/lib/models";
+import type { PhotographerPackageConfiguration } from "@/lib/models";
 import { db } from "@/lib/server/db";
-import { currentPackages, currentPhotographerPackage } from "@/lib/server/pricing";
-import uploadWedding from "../../../shineqr_planlama/düzenleme24_10/fotograf_ve_videolari_yukleyin.png";
-import createEvent from "../../../shineqr_planlama/düzenleme24_10/organizasyonunu_olustur.png";
+import { currentPhotographerPackage } from "@/lib/server/pricing";
 
 const featureIcons = [
   QrCode,
@@ -145,62 +138,6 @@ export function HomePage() {
   );
 }
 
-export function HowPage() {
-  const rows = [
-    { title: "Etkinliğini oluştur", text: "İşletme ya da organizasyon sahibi panelden etkinlik tarihini, çift adlarını ve erişim süresini belirler.", image: createEvent },
-    { title: "QR kodunu paylaş", text: "Oluşturulan QR kod, seçtiğiniz mini kart tasarımıyla basılır veya dijital davetlerde paylaşılır.", image: "/marketing/qr-scan-wedding-cards.png" },
-    { title: "Fotoğraf ve videoları yükleyin", text: "Misafirler tarayıcıdan içeriklerini gönderir; siz albümden görüntüler ve topluca indirirsiniz.", image: uploadWedding },
-  ];
-  return (
-    <MarketingShell>
-      <PageHero
-        eyebrow="SADECE ÜÇ ADIM"
-        title="Nasıl çalışır?"
-        description="QR koddan özel albüme uzanan zahmetsiz ve güvenli bir anı akışı."
-        image="/marketing/qr-scan-wedding-cards.png"
-      />
-      <section className={styles.section}>
-        <div className={styles.editorialSteps}>
-          {rows.map(({ title, text, image }, i) => (
-            <article className={styles.editorialStep} key={title}>
-              <div>
-                <span className={styles.stepNumber}>0{i + 1}</span>
-                <h2>{title}</h2>
-                <p>{text}</p>
-              </div>
-              <div className={styles.editorialPhoto}>
-                <Image className={styles.editorialPhotoDesktop} src={image} alt={`${title} adımı`} fill sizes="(max-width: 760px) 1px, 52vw" />
-                <Image className={styles.editorialPhotoMobile} src={image} alt={`${title} mobil görünümü`} fill sizes="(max-width: 760px) 92vw, 1px" />
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className={`${styles.section} ${styles.soft}`}>
-        <SectionHeading
-          title="Misafir deneyimi"
-          text="Uygulama indirmeden, hesap oluşturmadan, saniyeler içinde."
-        />
-        <div className={styles.featureGrid}>
-          {features.slice(0, 5).map(([t, d], i) => {
-            const Icon = featureIcons[i];
-            return (
-              <article className={styles.featureCard} key={t}>
-                <div className={styles.featureIcon}>
-                  <Icon size={20} />
-                </div>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-      <CtaBand />
-    </MarketingShell>
-  );
-}
-
 export function FeaturesPage() {
   return (
     <MarketingShell>
@@ -255,126 +192,6 @@ export function FeaturesPage() {
         </div>
       </section>
       <CtaBand />
-    </MarketingShell>
-  );
-}
-
-export async function PricingPage() {
-  const database = await db();
-  const [current, photographerPackage] = await Promise.all([currentPackages(database), currentPhotographerPackage(database, true)]);
-  const PACKAGE_CATALOG = Object.fromEntries(current.items.filter((item) => item.active).map((item) => [item.code, item])) as Record<PackageCode, PackageConfiguration>;
-  return (
-    <MarketingShell>
-      <PageHero
-        eyebrow="PAKETLER"
-        title="İhtiyacınıza göre doğru paket"
-        description="KDV dahil paket fiyatlarını ve kayıt altına alınan kullanım haklarını tek bakışta karşılaştırın."
-        hideVisual
-      />
-      <section className={`${styles.section} ${styles.pricingPageSection}`}>
-        <div className={`${styles.pricing} ${styles.pricingPageGrid}`}>
-          {(Object.keys(PACKAGE_CATALOG) as PackageCode[]).map((code, i) => {
-            const plan = PACKAGE_CATALOG[code];
-            const packageFeatures = [
-              ...(plan.welcomeSignCount ? [`${plan.welcomeSignCount} karşılama panosu`] : []),
-              plan.uploadWindow === "event-day" ? "Etkinlik günü yükleme" : "7 gün yükleme süresi",
-              `${plan.includedEventCount} organizasyon kullanımı`,
-              ...(plan.secondEventPrintingIncluded ? ["İkinci organizasyon baskıları dahil"] : []),
-              ...(plan.digitalInvitationIncluded ? ["Dijital davetiye dahil"] : []),
-              "Uygulamasız misafir yüklemesi",
-              "Fotoğraf, video ve kişisel mesaj",
-              "Özel dijital albüm ve toplu indirme",
-            ];
-            return (
-            <article className={`${styles.priceCard} ${styles.pricingPageCard}`} key={code}>
-              <p className={styles.eyebrow}>
-                {i === 1 ? "EN ÇOK TERCİH EDİLEN" : `PLAN ${i + 1}`}
-              </p>
-              <h3>{plan.name}</h3>
-              <div className={styles.price}>
-                {new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(plan.grossPriceCents / 100)}
-                <small>KDV dahil</small>
-              </div>
-              <div className={styles.packageHighlights} aria-label={`${plan.name} öne çıkan özellikler`}>
-                <span><strong>{plan.miniQrCount}</strong> Mini QR</span>
-                <span><strong>{(packageStorageLimit(plan) || 0) / GIB} GB</strong> Depolama</span>
-                <span><strong>{plan.digitalRetentionMonths} ay</strong> Saklama</span>
-              </div>
-              <p className={styles.packageIncludesLabel}>Pakete dahil</p>
-              <ul className={styles.packageFeatureList}>
-                {packageFeatures.map((feature) => <li key={feature}>{feature}</li>)}
-              </ul>
-              <Link
-                className={i === 1 ? styles.primary : styles.ghost}
-                href="/iletisim"
-              >
-                Güncel teklif iste
-              </Link>
-            </article>
-            );
-          })}
-        </div>
-        <div className={styles.packageComparisonWrap}>
-          <table className={styles.packageComparison}>
-            <caption>Paket hakları karşılaştırması</caption>
-            <thead>
-              <tr>
-                <th scope="col">Hak</th>
-                {(Object.keys(PACKAGE_CATALOG) as PackageCode[]).map((code) => (
-                  <th scope="col" key={code}>{PACKAGE_CATALOG[code].name}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ["Mini QR", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => `${plan.miniQrCount} adet`],
-                ["Karşılama tabelası", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => plan.welcomeSignCount ? `${plan.welcomeSignCount} adet` : "Dahil değil"],
-                ["Depolama", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => `${(packageStorageLimit(plan) || 0) / GIB} GB`],
-                ["Yükleme süresi", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => plan.uploadWindow === "event-day" ? "Etkinlik günü" : "7 gün"],
-                ["Dijital saklama", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => `${plan.digitalRetentionMonths} ay`],
-                ["Organizasyon", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => `${plan.includedEventCount} adet`],
-                ["İkinci organizasyon baskısı", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => plan.secondEventPrintingIncluded ? "Dahil" : "Dahil değil"],
-                ["Dijital davetiye", (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => plan.digitalInvitationIncluded ? "Dahil" : "Dahil değil"],
-                ["Profesyonel çekim", () => "Dahil değil - bağımsız paket"],
-              ].map(([label, value]) => (
-                <tr key={String(label)}>
-                  <th scope="row">{String(label)}</th>
-                  {(Object.keys(PACKAGE_CATALOG) as PackageCode[]).map((code) => (
-                    <td key={code}>{(value as (plan: (typeof PACKAGE_CATALOG)[PackageCode]) => string)(PACKAGE_CATALOG[code])}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {photographerPackage.active ? <PhotographerPackageCard photographerPackage={photographerPackage} /> : null}
-        <div className={styles.notice}>
-          <strong>Not:</strong> Gösterilen fiyatlar KDV dahildir. Satış anındaki
-          paket ve fiyat bilgileri organizasyon kaydında saklanır.
-        </div>
-      </section>
-      <section className={`${styles.section} ${styles.soft}`}>
-        <div className={styles.pricingEditorial}>
-          <div className={styles.pricingStatement}>
-            <p className={styles.eyebrow}>KURUMSAL ETKİNLİKLER</p>
-            <h2 className={styles.pricingCorporateTitle}>
-              Size özel fiyatlandırma
-            </h2>
-            <p className={styles.lead}>
-              Çoklu etkinlik, marka teması ve ekip erişimi gerektiren projeler
-              için kapsamı birlikte oluşturalım.
-            </p>
-            <Link className={styles.primary} href="/iletisim">
-              Kurumsal teklif al
-            </Link>
-          </div>
-          <div className={styles.pricingNotes}>
-            <span>Çoklu etkinlik kapsamı</span>
-            <span>Markaya uyarlanan görünüm</span>
-            <span>Ekip erişimi planlaması</span>
-          </div>
-        </div>
-      </section>
     </MarketingShell>
   );
 }

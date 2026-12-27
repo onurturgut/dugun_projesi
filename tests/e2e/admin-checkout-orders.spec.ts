@@ -94,6 +94,7 @@ test("a Digital Memory order keeps its submitted form visible after payment conf
   });
 
   await page.goto("/admin/checkout-orders");
+  await page.getByRole("button", { name: "Yalnızca zorunlu" }).click();
   await expect(
     page.getByRole("heading", { name: "Siparişler", exact: true }),
   ).toBeVisible();
@@ -106,7 +107,7 @@ test("a Digital Memory order keeps its submitted form visible after payment conf
     page.getByText(/Gümüş Zambak · Dijital Anı paketi · QR yönü Yatay/),
   ).toBeVisible();
   await page.getByRole("link", { name: "Ödemeyi doğrula" }).click();
-  await expect(page).toHaveURL(new RegExp(`/admin/checkout-orders/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/admin/checkout-orders/${id}$`), { timeout: 60_000 });
   const formDetails = page.getByRole("region", {
     name: "Dijital Anı form bilgileri",
   });

@@ -1,6 +1,7 @@
 "use client";
 import { DateField } from "@/components/admin/DateField";
 import { SelectField } from "@/components/admin/SelectField";
+import { accountHasPermission } from "@/lib/access-control";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -77,6 +78,7 @@ export default function Events() {
     queryKey: ["me"],
     queryFn: () => api<Account>("/auth/me"),
   });
+  const canCreate = Boolean(me.data && accountHasPermission(me.data, "organization.create"));
   const events = useQuery({
     queryKey: ["admin-weddings", deferredSearch, statusFilter, date, page],
     queryFn: () => {
@@ -112,11 +114,11 @@ export default function Events() {
     }
   }, []);
   useEffect(() => {
-    if (searchParams.get("new") === "1") {
+    if (canCreate && searchParams.get("new") === "1") {
       setSelectedDraft(undefined);
       setOpen(true);
     }
-  }, [searchParams]);
+  }, [searchParams, canCreate]);
   function saveView() {
     const name = window.prompt("Bu filtre görünümünün adı");
     if (!name?.trim()) return;
@@ -311,7 +313,7 @@ export default function Events() {
             </p>
           </details>
         )}
-      {open && me.data && (
+      {open && me.data && (selectedDraft || canCreate) && (
         <EventWizardV2
           user={me.data}
           initialEvent={selectedDraft}

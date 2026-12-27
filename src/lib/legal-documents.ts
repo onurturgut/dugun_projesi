@@ -37,8 +37,8 @@ export const legalDocuments = {
     title: "Partner İş Birliği Sözleşmesi",
     summary: "Yetki, komisyon, müşteri ilişkisi ve marka kullanımını düzenleyecek hukukçu incelemesi bekleyen taslak.",
     sections: [
-      ["Komisyon", "Plan 1 satışları %30; Plan 2 ve Plan 3 satışları aynı takvim ayındaki toplam uygun satış sayacında ilk 10 satış için %30, 11. satıştan itibaren %40 oranına tabidir. Hesap KDV hariç uygun matrah üzerinden yapılır."],
-      ["Yetki ve onay", "Partner organizasyonu hazırlar; hizmet süper admin onayından sonra açılır. Partner kendisine ait olmayan müşteri veya organizasyon verilerine erişemez."],
+      ["Komisyon", "İşletmenin davet koduyla verilen siparişlerde komisyon, KDV hariç uygun tutarın %15’idir."],
+      ["Yetki ve ödeme", "İşletme müşteriyi davet koduyla ShineQR’a yönlendirir. ShineQR ödemeyi online veya havale/EFT yoluyla tek seferde alır. İşletme yalnızca kendi yönlendirmelerini görüntüler."],
       ["Müşteri ve marka", "Yanıltıcı fiyat, kapsam veya teslim taahhüdü verilemez. ShineQR marka materyalleri yalnızca onaylanan satış faaliyeti için kullanılabilir."],
       ["Fesih ve kayıtlar", "Fesih, bekleyen komisyonlar, iadeler ve müşteri hizmetinin devamına ilişkin hükümler hukukçu onayıyla kesinleştirilecektir."],
     ],

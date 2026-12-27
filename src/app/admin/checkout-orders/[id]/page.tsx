@@ -8,7 +8,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { accountHasPermission } from "@/lib/access-control";
 import { api, type Account } from "@/lib/api";
 import {
-  canConfirmCheckoutTransfer,
+  canConfirmCheckoutPayment,
   isDigitalMemoryOrder,
 } from "@/lib/checkout-order";
 import {
@@ -83,7 +83,7 @@ export default function CheckoutOrderDetailPage() {
     try {
       const result = await api<{ already_confirmed?: boolean }>(path, {
         method: "POST",
-        body: JSON.stringify({ reference }),
+        body: JSON.stringify({ reference, amount_cents: order.data?.gross_cents }),
       });
       setConfirmation(
         result.already_confirmed
@@ -135,19 +135,19 @@ export default function CheckoutOrderDetailPage() {
         {mayConfirm &&
         !confirmation &&
         order.data &&
-        canConfirmCheckoutTransfer(order.data) ? (
+        canConfirmCheckoutPayment(order.data) ? (
           <form
             className="admin-panel"
             onSubmit={(event) => void verify(event)}
           >
-            <h2>Havale / EFT doğrulaması</h2>
+            <h2>{order.data.payment_method === "online_link" ? "Online ödeme" : "Havale / EFT"} doğrulaması</h2>
             <p>
-              Banka kaydını {order.data.order_number} numaralı sipariş ve{" "}
+              İşlem kaydını {order.data.order_number} numaralı sipariş ve{" "}
               {checkoutMoney.format(order.data.gross_cents / 100)} tutarıyla
               karşılaştırın.
             </p>
             <label className="form-field">
-              Banka işlem referansı
+              {order.data.payment_method === "online_link" ? "Online ödeme referansı" : "Banka işlem referansı"}
               <input
                 name="reference"
                 minLength={3}

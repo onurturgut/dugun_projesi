@@ -1,5 +1,20 @@
 import type { PackageCode } from "./commercial-policy";
 
+export const PARTNER_COMMISSION_BPS = 1500;
+
+export function fixedCommissionPolicy(effectiveFrom: string): CommissionPolicySnapshot {
+  return {
+    policy_id: "partner-fixed-v1",
+    version: 1,
+    base_rate_bps: PARTNER_COMMISSION_BPS,
+    elevated_rate_bps: PARTNER_COMMISSION_BPS,
+    tiered: false,
+    threshold: 0,
+    qualifying_package_codes: [],
+    effective_from: effectiveFrom,
+  };
+}
+
 export type CommissionPolicySnapshot = {
   policy_id: string;
   version: number;

@@ -80,6 +80,7 @@ export const businessStorefrontInput = z
 
 export type PublicBusiness = {
   id: string;
+  unverified?: boolean;
   slug: string;
   name: string;
   logo_url: string;
@@ -152,13 +153,23 @@ export function builtInPublicBusiness(slug: string) {
   return BUILT_IN_PUBLIC_BUSINESSES.find((business) => business.slug === slug);
 }
 
+export const publicStorefrontFilter = {
+  $or: [
+    { active: true, temporary: { $exists: false } },
+    { temporary: { $exists: true }, "storefront.status": "published" },
+  ],
+};
+
 export function publicBusiness(partner: Partner): PublicBusiness | null {
-  if (!partner.active) return null;
   const storefront = partner.storefront;
+  if (partner.temporary) {
+    if (storefront?.status !== "published") return null;
+  } else if (!partner.active) return null;
   const legacyPublished = !storefront && Boolean(partner.logo_url);
   if (!legacyPublished && storefront?.status !== "published") return null;
   return {
     id: partner.id,
+    ...(partner.temporary ? { unverified: true } : {}),
     slug: storefront?.slug || partner.id,
     name:
       partner.settings?.profile.public_name?.trim() ||

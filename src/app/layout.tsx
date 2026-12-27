@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import Script from "next/script";
 import { Providers } from "./providers";
+import { ReferralCapture } from "@/components/ReferralCapture";
 import { ConsentManager } from "@/components/legal/ConsentManager";
 import { PwaRegistrar } from "@/components/system/PwaRegistrar";
 import "../styles.css";
@@ -67,6 +68,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {authThemeScript}
         </Script>
         <Providers>
+          <ReferralCapture />
           <div className="site-theme-root">{children}</div>
         </Providers>
         <ConsentManager />

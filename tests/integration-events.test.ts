@@ -228,7 +228,7 @@ test("outbox idempotency key isolates capability, aggregate and snapshot version
   assert.throws(() => outboxIdempotencyKey("payment", "intent.create", "", 1));
 });
 
-test("payment intent amount is derived from frozen sale balance and exact first deposit", () => {
+test("payment intent collects the full outstanding balance even for a legacy deferred plan", () => {
   assert.equal(
     paymentIntentAmount({
       gross_cents: 100_001,
@@ -236,20 +236,13 @@ test("payment intent amount is derived from frozen sale balance and exact first 
       payment_plan: "deferred",
       deposit_expected_cents: 20_000,
     }),
-    20_000,
+    100_001,
   );
   assert.equal(
     paymentIntentAmount({ gross_cents: 100_001, paid_cents: 20_000 }),
     80_001,
   );
-  assert.throws(() =>
-    paymentIntentAmount({
-      gross_cents: 100_001,
-      paid_cents: 0,
-      payment_plan: "deferred",
-      deposit_expected_cents: null,
-    }),
-  );
+  assert.throws(() => paymentIntentAmount({ gross_cents: 100_001, paid_cents: 100_001 }));
 });
 
 test("outbox processor claims only the configured provider and stores a valid receipt", async () => {

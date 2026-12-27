@@ -35,8 +35,6 @@ const allPermissions: Permission[] = [
   "payout.approve",
   "payout.mark_paid",
   "account.impersonate_readonly",
-  "agent.report.view",
-  "agent.report.manage",
 ];
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
@@ -68,7 +66,6 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "partner.manage_staff",
     "crm.view_own",
     "crm.manage_own",
-    "organization.create",
     "organization.update",
     "organization.submit",
     "organization.cancel",
@@ -81,7 +78,6 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   partner_sales: [
     "crm.view_own",
     "crm.manage_own",
-    "organization.create",
     "organization.update",
     "organization.submit",
     "design.select",
@@ -95,7 +91,6 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "design.approve_for_print",
   ],
   photographer: [
-    "organization.create",
     "organization.update",
     "organization.submit",
     "media.upload_professional",

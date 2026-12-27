@@ -1,3 +1,4 @@
+import { calculateCommissionCents, PARTNER_COMMISSION_BPS } from "./finance";
 export const GIB = 1024 ** 3;
 
 export type PackageCode = "plan-1" | "plan-2" | "plan-3";
@@ -243,7 +244,7 @@ export type CommissionSnapshot = {
   vatRateBps: number;
   netCents: number;
   qualifyingOrdinal: number | null;
-  commissionRateBps: 3000 | 4000;
+  commissionRateBps: number;
   commissionCents: number;
 };
 
@@ -421,22 +422,11 @@ export function netCentsFromVatIncluded(
 
 export function commissionSnapshot(
   packageCode: PackageCode,
-  qualifyingOrdinal: number | null,
+  _qualifyingOrdinal: number | null,
   vatRateBps: number,
   pricing?: Pick<PriceSnapshot, "gross_cents" | "commissionable_gross_cents">,
 ): CommissionSnapshot {
   const selected = PACKAGE_CATALOG[packageCode];
-  if (
-    selected.qualifiesForVolumeCommission &&
-    (!qualifyingOrdinal || qualifyingOrdinal < 1)
-  )
-    throw new Error(
-      "Plan 2 ve Plan 3 satışlarında aylık satış sırası gerekli.",
-    );
-  const commissionRateBps =
-    selected.qualifiesForVolumeCommission && qualifyingOrdinal! >= 11
-      ? 4000
-      : 3000;
   const grossCents = pricing?.gross_cents ?? selected.grossPriceCents;
   const netCents = netCentsFromVatIncluded(grossCents, vatRateBps);
   const commissionableNetCents = netCentsFromVatIncluded(
@@ -447,13 +437,9 @@ export function commissionSnapshot(
     grossCents,
     vatRateBps,
     netCents,
-    qualifyingOrdinal: selected.qualifiesForVolumeCommission
-      ? qualifyingOrdinal
-      : null,
-    commissionRateBps,
-    commissionCents: Math.round(
-      (commissionableNetCents * commissionRateBps) / 10_000,
-    ),
+    qualifyingOrdinal: null,
+    commissionRateBps: PARTNER_COMMISSION_BPS,
+    commissionCents: calculateCommissionCents(commissionableNetCents, PARTNER_COMMISSION_BPS),
   };
 }
 

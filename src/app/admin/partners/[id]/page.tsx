@@ -17,6 +17,8 @@ import { PartnerLogoUpload } from "@/components/admin/PartnerLogoUpload";
 import { SelectField } from "@/components/admin/SelectField";
 import { api, type Account, type Partner } from "@/lib/api";
 import { formatBytes } from "@/lib/config";
+import { accountHasPermission } from "@/lib/access-control";
+import { referralPattern } from "@/lib/referral";
 type Photographer = {
   id: string;
   display_name: string;
@@ -176,6 +178,9 @@ function PartnerEditForm({
 export default function PartnerDetailPage() {
   const params = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Account>("/auth/me") });
+  const [codeError, setCodeError] = useState("");
+  const [savingCode, setSavingCode] = useState(false);
   const detail = useQuery({
     queryKey: ["partner-detail", params.id],
     queryFn: () => api<Detail>(`/admin/partners/${params.id}`),
@@ -183,6 +188,7 @@ export default function PartnerDetailPage() {
   const availableAccounts = useQuery({
     queryKey: ["managed-accounts"],
     queryFn: () => api<ManagedAccount[]>("/admin/accounts"),
+    enabled: !!detail.data && !detail.data.partner.temporary,
   });
   const [accountId, setAccountId] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
@@ -228,6 +234,7 @@ export default function PartnerDetailPage() {
       </AdminShell>
     );
   const { partner, events, accounts, activity } = detail.data;
+  if (partner.temporary) return <TemporaryPartnerPanel partner={partner} />;
   const media = events.reduce(
       (sum, item) => sum + (item.photo_count || 0) + (item.video_count || 0),
       0,
@@ -256,6 +263,37 @@ export default function PartnerDetailPage() {
           {partner.active ? "Aktif" : "Erişim kapalı"}
         </span>
       </div>
+      {partner.active && me.data && accountHasPermission(me.data, "partner.manage") && (
+        <form className="admin-panel" onSubmit={async (event) => {
+          event.preventDefault();
+          if (savingCode) return;
+          const code = new FormData(event.currentTarget).get("code");
+          setCodeError("");
+          setSavingCode(true);
+          try {
+            await api(`/admin/partners/${partner.id}/referral-code`, {
+              method: "PATCH", body: JSON.stringify({ code }),
+            });
+            await detail.refetch();
+          } catch (error) {
+            setCodeError(error instanceof Error ? error.message : "Davet kodu kaydedilemedi.");
+          } finally {
+            setSavingCode(false);
+          }
+        }}>
+          <label className="form-field">
+            İşletme davet kodu
+            <input key={partner.referral_code} name="code" required maxLength={40}
+              pattern={referralPattern.source.replace("-", "\\-")} defaultValue={partner.referral_code}
+              autoComplete="off" disabled={savingCode} />
+          </label>
+          <p className="admin-hint">3–40 karakter kullanın. İngilizce harfler, rakamlar, tire ve alt çizgi geçerlidir. Kod değiştiğinde eski bağlantı geçersiz olur.</p>
+          <button className="admin-button primary" disabled={savingCode}>
+            {savingCode ? "Kaydediliyor…" : "Davet kodunu kaydet"}
+          </button>
+          {codeError && <p role="alert">{codeError}</p>}
+        </form>
+      )}
       <section className="partner-stat-grid">
         <article>
           <Building2 />
@@ -416,4 +454,81 @@ export default function PartnerDetailPage() {
       </section>
     </AdminShell>
   );
+}
+
+function TemporaryPartnerPanel({ partner }: { partner: Partner }) {
+  const queryClient = useQueryClient();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const pending = partner.temporary?.pending;
+  const published = partner.storefront?.status === "published";
+
+  async function submit(action: "issue" | "approve" | "reject") {
+    if (busy) return;
+    if (action === "reject" && !window.confirm("Talep reddedilecek ve henüz etkinleştirilmemiş hesap kaldırılacak. Devam edilsin mi?")) return;
+    setBusy(true);
+    setError("");
+    setCopied(false);
+    try {
+      const result = await api<{ code?: string }>(`/admin/partners/${partner.id}/claim`, {
+        method: "POST",
+        body: JSON.stringify(action === "issue" ? { action } : { action, account_id: pending?.account_id }),
+      });
+      setUrl(result.code ? `${window.location.origin}/auth/register?type=business#claim=${result.code}` : "");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["partner-detail", partner.id] }),
+        queryClient.invalidateQueries({ queryKey: ["partners"] }),
+        queryClient.invalidateQueries({ queryKey: ["managed-accounts"] }),
+        queryClient.invalidateQueries({ queryKey: ["public-businesses"] }),
+        queryClient.invalidateQueries({ queryKey: ["public-business", partner.storefront?.slug] }),
+      ]);
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <AdminShell>
+    <Link href="/admin/partners" className="admin-back-link"><ArrowLeft size={15} /> İşletmelere dön</Link>
+    <div className="admin-heading">
+      <div>
+        <p className="admin-kicker">GEÇİCİ İŞLETME</p>
+        <h1>{partner.name}</h1>
+        <p className="admin-subtitle">{partner.phone} · {partner.address}</p>
+      </div>
+      <div className="account-actions">
+        {published && <Link className="admin-button" href={`/isletmeler/${partner.storefront?.slug}`}>Mağazayı görüntüle</Link>}
+        {!pending && <Link className="admin-button" href={`/admin/partners/new?temporary=${partner.id}`}>Geçici işletmeyi düzenle</Link>}
+      </div>
+    </div>
+    <section className="admin-panel partner-account-link">
+      <p className="admin-kicker">{published ? "İşletmeleri Keşfet’te yayında" : "Mağaza taslakta"}</p>
+      <h2>İşletmeyi bağla</h2>
+      {error && <Notice>{error}</Notice>}
+      {pending ? <>
+        <p>{pending.display_name} · {pending.email}</p>
+        <p>İşletme yetkilisini doğruladıktan sonra hesabı bağlayın. Mevcut mağaza ve yayın durumu korunur.</p>
+        <div className="account-actions">
+          <button className="admin-button primary" disabled={busy} onClick={() => submit("approve")}>Onayla ve işletmeye bağla</button>
+          <button className="admin-button" disabled={busy} onClick={() => submit("reject")}>Talebi reddet</button>
+        </div>
+      </> : <>
+        <p>Tek kullanımlık bağlantıyı doğruladığınız yetkiliyle paylaşın. Bağlantı 7 gün geçerlidir. Yeni bağlantı oluşturmak veya kaydı düzenlemek önceki bağlantıyı iptal eder.</p>
+        <div className="account-actions">
+          <button className="admin-button primary" disabled={busy} onClick={() => submit("issue")}>Kayıt bağlantısı oluştur</button>
+          <button className="admin-button" disabled={busy} onClick={() => queryClient.invalidateQueries({ queryKey: ["partner-detail", partner.id] })}>Talepleri yenile</button>
+        </div>
+        {url && <>
+          <Field label="Yetkili kayıt bağlantısı" value={url} readOnly onFocus={(event) => event.target.select()} />
+          <button className="admin-button" onClick={async () => {
+            try { await navigator.clipboard.writeText(url); setCopied(true); }
+            catch { setError("Bağlantıyı seçip kopyalayın."); }
+          }}>{copied ? "Kopyalandı" : "Bağlantıyı kopyala"}</button>
+        </>}
+      </>}
+    </section>
+  </AdminShell>;
 }

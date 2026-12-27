@@ -55,14 +55,14 @@ test("typing a checkout reference shows the verified business under the field", 
         blockers: { empty_cart: false, quote_only_items: false },
         payment_methods: {
           bank_transfer: { enabled: true },
-          credit_card_3ds: { enabled: false, provider_ready: false },
+          online_link: { enabled: false },
         },
       },
     });
   });
   await page.route("**/api/checkout/partner-reference", async (route) => {
     const { code } = route.request().postDataJSON();
-    if (code === "ornek-studyo")
+    if (code.toUpperCase() === "ORNEK-STUDYO")
       await route.fulfill({
         json: {
           code,
@@ -73,12 +73,14 @@ test("typing a checkout reference shows the verified business under the field", 
     else
       await route.fulfill({
         status: 400,
-        json: { error: "Bu referans kodu kullanılamıyor." },
+        json: { error: "Bu davet kodu kullanılamıyor." },
       });
   });
+  await page.goto("/?ref=ornek-studyo");
+  await page.waitForFunction(() => sessionStorage.getItem("shineqr-referral") === "ORNEK-STUDYO");
   await page.goto("/checkout?invitationDraft=test-draft");
-  const reference = page.getByLabel("Partner referans kodu");
-  await reference.fill("ornek-studyo");
+  const reference = page.getByLabel("İşletme davet kodu");
+  await expect(reference).toHaveValue("ORNEK-STUDYO");
   await expect(
     page.getByRole("status").filter({ hasText: "Örnek Stüdyo" }),
   ).toBeVisible();
@@ -86,7 +88,7 @@ test("typing a checkout reference shows the verified business under the field", 
   await expect(
     page
       .getByRole("alert")
-      .filter({ hasText: "Bu referans kodu kullanılamıyor." }),
+      .filter({ hasText: "Bu davet kodu kullanılamıyor." }),
   ).toBeVisible();
   await expect(page.getByText("Örnek Stüdyo")).toHaveCount(0);
 });

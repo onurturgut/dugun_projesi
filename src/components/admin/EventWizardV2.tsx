@@ -13,7 +13,6 @@ import {
   Plus,
   ShieldCheck,
   Sparkles,
-  WalletCards,
   X,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -22,12 +21,10 @@ import type {
   AddOnProduct,
   PackageConfiguration,
   PartnerSettings,
-  PaymentPlanTemplate,
   QrQuantitySelection,
   Wedding,
 } from "@/lib/models";
 import { effectiveStaffRole } from "@/lib/access-control";
-import { organizationDepositCents } from "@/lib/organization-sales";
 import type { AddOnSelection, PackageCode } from "@/lib/commercial-policy";
 import { CoverUpload } from "./CoverUpload";
 import { Field, Notice, TextField } from "./Fields";
@@ -53,11 +50,7 @@ type DraftState = {
   package_code: PackageCode;
   add_on_selections: AddOnSelection[];
   qr_quantity_selections: QrQuantitySelection[];
-  payment_plan: "full" | "deferred";
-  preferred_payment_method: "card" | "cash" | "bank_transfer";
-  payment_due_at: string;
-  payment_plan_template_id: string;
-  payment_plan_override_reason: string;
+  preferred_payment_method: "card" | "bank_transfer";
 };
 
 type PhotographerOption = {
@@ -111,11 +104,7 @@ function initialState(event?: Wedding): DraftState {
     package_code: event?.package_code || "plan-1",
     add_on_selections: event?.add_on_selections || [],
     qr_quantity_selections: event?.qr_quantity_selections || [],
-    payment_plan: event?.payment_plan || "full",
-    preferred_payment_method: event?.preferred_payment_method || "card",
-    payment_due_at: event?.payment_due_at || "",
-    payment_plan_template_id: event?.payment_plan_template_id || "",
-    payment_plan_override_reason: "",
+    preferred_payment_method: event?.preferred_payment_method === "card" ? "card" : "bank_transfer",
   };
 }
 
@@ -179,16 +168,6 @@ export function EventWizardV2({
     queryKey: ["add-ons"],
     queryFn: () => api<AddOnProduct[]>("/admin/add-ons"),
   });
-  const paymentPlans = useQuery({
-    queryKey: ["finance-payment-plans"],
-    queryFn: () => api<PaymentPlanTemplate[]>("/admin/finance/payment-plans"),
-  });
-  const activePaymentPlans = (paymentPlans.data || []).filter(
-    (item) => item.active,
-  );
-  const selectedPaymentPlan = activePaymentPlans.find(
-    (item) => item.id === data.payment_plan_template_id,
-  );
   const photographers = useQuery({
     queryKey: ["photographers"],
     queryFn: () => api<PhotographerOption[]>("/admin/photographers"),
@@ -264,7 +243,6 @@ export function EventWizardV2({
     ? photographerPackage.data?.grossPriceCents || 0
     : 0;
   const grandTotal = packageGross + addOnGross + qrGross + photoGross;
-  const deposit = organizationDepositCents(grandTotal);
   const money = (cents: number) =>
     new Intl.NumberFormat("tr-TR", {
       style: "currency",
@@ -327,20 +305,8 @@ export function EventWizardV2({
         !data.custom_design_request.due_date)
     )
       return "Kişiye özel tasarım bilgilerini tamamlayın.";
-    if (step === 4 && data.payment_plan === "deferred" && !data.payment_due_at)
-      return "Kalan bakiye için son ödeme tarihini seçin.";
-    if (step === 4 && activePaymentPlans.length && !data.payment_plan_template_id)
-      return "Yayımlanmış ödeme planlarından birini seçin.";
-    if (
-      step === 4 &&
-      user.role === "platform" &&
-      initialEvent?.payment_plan_template_id &&
-      data.payment_plan_template_id !== initialEvent.payment_plan_template_id &&
-      data.payment_plan_override_reason.trim().length < 3
-    )
-      return "Ödeme planı değişikliği için gerekçe girin.";
     return "";
-  }, [activePaymentPlans.length, customDesignSelected, data, initialEvent?.payment_plan_template_id, step, user.role]);
+  }, [customDesignSelected, data, step]);
 
   async function saveDraft(nextStep = step) {
     const payload = {
@@ -363,9 +329,7 @@ export function EventWizardV2({
       thank_you_message: "",
       upload_days: initialEvent?.upload_days || 7,
       trash_days: initialEvent?.trash_days || 7,
-      deposit_rate_bps: 2000,
-      payment_due_at:
-        data.payment_plan === "deferred" ? data.payment_due_at : null,
+      payment_plan: "full",
     };
     const saved = await api<Wedding>("/admin/weddings/draft", {
       method: "POST",
@@ -438,10 +402,8 @@ export function EventWizardV2({
 
   const paymentMethod =
     data.preferred_payment_method === "card"
-      ? "Kredi / banka kartı"
-      : data.preferred_payment_method === "cash"
-        ? "Nakit"
-        : "Havale / EFT";
+      ? "Online ödeme"
+      : "Havale / EFT";
   return (
     <div
       className="event-wizard-layer event-wizard-v2-layer"
@@ -994,68 +956,13 @@ export function EventWizardV2({
 
             {step === 4 ? (
               <div className="event-wizard-v2-stack">
-                {activePaymentPlans.length ? (
-                  <section className="event-wizard-form-section">
-                    <div className="event-wizard-section-title">
-                      <span>01</span>
-                      <div>
-                        <h4>Ödeme planı</h4>
-                        <p>ShineQR tarafından yayımlanan tahsilat planını seçin.</p>
-                      </div>
-                    </div>
-                    <div className="event-wizard-choice-grid">
-                      {activePaymentPlans.map((plan) => (
-                        <ChoiceCard
-                          key={plan.id}
-                          selected={data.payment_plan_template_id === plan.id}
-                          icon={<WalletCards />}
-                          title={plan.name}
-                          description={plan.installments.map((installment) => `${installment.label} %${installment.percentage_bps / 100}`).join(" · ")}
-                          onClick={() => {
-                            set("payment_plan_template_id", plan.id);
-                            set("payment_plan", "full");
-                            set("payment_due_at", "");
-                          }}
-                        />
-                      ))}
-                    </div>
-                    {user.role === "platform" &&
-                    initialEvent?.payment_plan_template_id &&
-                    data.payment_plan_template_id !== initialEvent.payment_plan_template_id ? (
-                      <Field
-                        label="Süperadmin istisna gerekçesi"
-                        value={data.payment_plan_override_reason}
-                        onValueChange={(value) => set("payment_plan_override_reason", value)}
-                        placeholder="Planı neden değiştirdiğinizi yazın"
-                      />
-                    ) : null}
-                  </section>
-                ) : (
-                <div className="event-wizard-choice-grid">
-                  <ChoiceCard
-                    selected={data.payment_plan === "full"}
-                    icon={<WalletCards />}
-                    title="Tam ödeme"
-                    description="Toplam tutar tek seferde tahsil edilir."
-                    onClick={() => set("payment_plan", "full")}
-                  />
-                  <ChoiceCard
-                    selected={data.payment_plan === "deferred"}
-                    icon={<Landmark />}
-                    title="İleri tarihli ödeme"
-                    description="%20 kapora alınır, kalan tutara vade verilir."
-                    onClick={() => set("payment_plan", "deferred")}
-                  />
-                </div>
-                )}
                 <section className="event-wizard-form-section">
                   <div className="event-wizard-section-title">
-                    <span>02</span>
+                    <span>01</span>
                     <div>
                       <h4>Ödeme yöntemi</h4>
                       <p>
-                        Tahsilat tercihi kaydedilir; gerçek para hareketi ayrıca
-                        doğrulanır.
+                        ShineQR toplam tutarı tek seferde tahsil eder.
                       </p>
                     </div>
                   </div>
@@ -1063,16 +970,9 @@ export function EventWizardV2({
                     <ChoiceCard
                       selected={data.preferred_payment_method === "card"}
                       icon={<CreditCard />}
-                      title="Kredi / banka kartı"
-                      description="Sanal POS bildirimiyle doğrulanır."
+                      title="Online ödeme"
+                      description="ShineQR ödeme bağlantısı üzerinden."
                       onClick={() => set("preferred_payment_method", "card")}
-                    />
-                    <ChoiceCard
-                      selected={data.preferred_payment_method === "cash"}
-                      icon={<WalletCards />}
-                      title="Nakit"
-                      description="Yetkili kullanıcı kasa tahsilatını onaylar."
-                      onClick={() => set("preferred_payment_method", "cash")}
                     />
                     <ChoiceCard
                       selected={
@@ -1087,24 +987,6 @@ export function EventWizardV2({
                     />
                   </div>
                 </section>
-                {data.payment_plan === "deferred" ? (
-                  <section className="event-wizard-deposit-card">
-                    <div>
-                      <span>%20 kapora</span>
-                      <strong>{money(deposit)}</strong>
-                    </div>
-                    <div>
-                      <span>Kalan bakiye</span>
-                      <strong>{money(grandTotal - deposit)}</strong>
-                    </div>
-                    <Field
-                      label="Kalan bakiye son ödeme tarihi"
-                      type="date"
-                      value={data.payment_due_at}
-                      onValueChange={(value) => set("payment_due_at", value)}
-                    />
-                  </section>
-                ) : null}
               </div>
             ) : null}
 
@@ -1142,19 +1024,8 @@ export function EventWizardV2({
                   ) : null}
                 </ReviewSection>
                 <ReviewSection title="Ödeme" onEdit={() => setStep(4)}>
-                  <b>
-                    {selectedPaymentPlan
-                      ? selectedPaymentPlan.name
-                      : data.payment_plan === "deferred"
-                      ? `%20 kapora: ${money(deposit)}`
-                      : "Tam ödeme"}
-                  </b>
-                  <span>
-                    {paymentMethod}
-                    {data.payment_due_at
-                      ? ` · vade ${data.payment_due_at}`
-                      : ""}
-                  </span>
+                  <b>Tek seferde tam ödeme</b>
+                  <span>{paymentMethod}</span>
                 </ReviewSection>
               </div>
             ) : null}
@@ -1188,13 +1059,6 @@ export function EventWizardV2({
                 </p>
               ) : null}
             </div>
-            {data.payment_plan === "deferred" ? (
-              <div className="event-wizard-summary-deposit">
-                <span>Bugün alınacak %20 kapora</span>
-                <strong>{money(deposit)}</strong>
-                <small>Kalan {money(grandTotal - deposit)}</small>
-              </div>
-            ) : null}
           </aside>
         </div>
         <footer className="event-wizard-footer">

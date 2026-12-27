@@ -98,7 +98,7 @@ export async function createMinimalCreamPrintPdf(
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`ShineQR Minimal ${design.qrColorVariant} - ${designNames(design, title)}`);
-  pdf.setCreator("ShineQR Tasarım Merkezi");
+  pdf.setCreator("ShineQR");
   pdf.setProducer("ShineQR Baskı Otomasyonu");
   const [frontImage, backImage, montserratLight, montserrat, allura] = await Promise.all([
     pdf.embedPng(assets.frontBackground),

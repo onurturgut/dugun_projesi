@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { accountHasPermission } from "@/lib/access-control";
 import { api, type Account } from "@/lib/api";
-import { canConfirmCheckoutTransfer } from "@/lib/checkout-order";
+import { canConfirmCheckoutPayment } from "@/lib/checkout-order";
 import {
   CheckoutOrderCard,
   type AdminCheckoutOrder,
@@ -49,7 +49,7 @@ export default function CheckoutOrdersPage() {
                   className="admin-button primary"
                   href={`/admin/checkout-orders/${order.id}`}
                 >
-                  {mayConfirm && canConfirmCheckoutTransfer(order)
+                  {mayConfirm && canConfirmCheckoutPayment(order)
                     ? "Ödemeyi doğrula"
                     : order.cart_snapshot.some(
                           (item) =>

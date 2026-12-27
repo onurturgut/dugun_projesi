@@ -50,7 +50,7 @@ export async function createMinimalCreamLandscapePrintPdf(design: WeddingDesign,
   const mutedInk = rgb(...variantPalette.mutedRgb.map((value) => value / 255) as [number, number, number]);
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`ShineQR Minimal Krem Yatay - ${designNames(design, title)}`);
-  pdf.setCreator("ShineQR Tasarım Merkezi");
+  pdf.setCreator("ShineQR");
   pdf.setProducer("ShineQR Baskı Otomasyonu");
   const [frontImage, backImage, montserratLight, montserrat, allura] = await Promise.all([
     pdf.embedPng(assets.frontBackground), pdf.embedPng(assets.backBackground), pdf.embedFont(assets.montserratLight, { subset: false }), pdf.embedFont(assets.montserrat, { subset: false }), pdf.embedFont(assets.allura, { subset: false }),

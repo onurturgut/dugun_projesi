@@ -1,122 +1,88 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const sales = {
-  items: [
-    {
-      id: "sale-new",
-      partner_id: "partner-kerem",
-      partner_name: "Botanik Kerem Garden",
-      wedding_id: "event-1",
-      wedding_title: "Ayşe & Emre Düğünü",
-      package_code: "plan-2",
-      status: "draft",
-      period: "2026-12",
-      occurred_at: "2026-12-01T09:00:00.000Z",
-      recorded_at: "2026-12-01T09:00:00.000Z",
-      gross_cents: 350000,
-      net_cents: 291667,
-      vat_cents: 58333,
-      commission_cents: 29167,
-      platform_cents: 262500,
-      paid_cents: 70000,
-      due_at: "2026-12-08T09:00:00.000Z",
-      detail: {
-        customer_name: "Ayşe Yılmaz",
-        customer_email: "ayse@example.com",
-        couple: "Ayşe & Emre",
-        wedding_date: "2027-06-14T17:00:00.000Z",
-        venue: "Botanik Kerem Garden",
-        organizer_name: "Onur Organizasyon",
-        organizer_email: null,
-        organizer_partner_name: "Botanik Kerem Garden",
-        organizer_partner_phone: "0538 868 02 50",
-        organizer_partner_address: "Elazığ",
-        photographers: [],
-        package_name: "Zarif Anılar Paketi",
-        add_ons: [{ name: "Karşılama tabelası", quantity: 1, line_gross_cents: 50000, effect_type: null }],
-        custom_design_requested: false,
-        design: null,
-      },
-    },
-    {
-      id: "sale-overdue",
-      partner_id: "partner-onur",
-      partner_name: "Onur Organizasyon",
-      wedding_id: "event-2",
-      wedding_title: "Selin & Can Nişanı",
-      package_code: "plan-3",
-      status: "draft",
-      period: "2026-11",
-      occurred_at: "2026-11-12T09:00:00.000Z",
-      recorded_at: "2026-11-12T09:00:00.000Z",
-      gross_cents: 550000,
-      net_cents: 458333,
-      vat_cents: 91667,
-      commission_cents: 45833,
-      platform_cents: 412500,
-      paid_cents: 150000,
-      due_at: "2026-11-24T09:00:00.000Z",
-      detail: {
-        customer_name: "Selin Kaya",
-        customer_email: "selin@example.com",
-        couple: "Selin & Can",
-        wedding_date: "2027-04-20T17:00:00.000Z",
-        venue: "Elazığ",
-        organizer_name: "Onur Organizasyon",
-        organizer_email: null,
-        organizer_partner_name: "Onur Organizasyon",
-        organizer_partner_phone: null,
-        organizer_partner_address: "Elazığ",
-        photographers: [],
-        package_name: "Sonsuz Hatıralar Paketi",
-        add_ons: [],
-        custom_design_requested: false,
-        design: null,
-      },
-    },
-  ],
-  totals: { paid_sales: 0, draft_sales: 2, draft_gross_cents: 900000, gross_cents: 0, net_cents: 0, commission_cents: 0, platform_cents: 0 },
-};
-
-async function mockFinance(page: Page) {
+async function mockFinance(page: Page, partner = false) {
   await page.setExtraHTTPHeaders({ "x-shineqr-visual-qa": "role-panel-contract" });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = path === "/api/auth/me"
-      ? { id: "platform-admin", email: "admin@shineqr.test", display_name: "ShineQR Yönetimi", role: "platform", staff_role: "platform_admin", disabled: false }
-      : path === "/api/admin/sales"
-        ? sales
-        : path === "/api/admin/notifications"
-          ? { items: [], total: 0 }
-        : path === "/api/admin/sales/partner-summary"
-          ? { generated_at: new Date().toISOString(), items: [] }
-          : path === "/api/admin/photographer-payout-reconciliation"
-            ? { generated_at: new Date().toISOString(), ready_to_pay: { count: 0, gross_cents: 0 }, paid: { count: 0, gross_cents: 0 }, anomalies: [] }
-            : [];
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      ? { id: "test", display_name: "ShineQR", role: partner ? "partner" : "platform", staff_role: partner ? "partner_owner" : "platform_admin", disabled: false }
+      : path === "/api/admin/finance/dashboard" ? {
+        sales: 120000, paid: 10000, planned: 5000, commission: 15000, count: 1,
+        accounts: [{ name: "Banka", paid: 10000, planned: 5000 }],
+      } : path === "/api/admin/finance/commission-partners" ? [
+        { id: "business", name: "Örnek İşletme" },
+      ] : path === "/api/admin/finance/sales" ? [
+        { id: "sale", wedding_id: "event", title: "Test düğünü", gross_cents: 120000, status: "draft", partner_id: "platform" },
+        { id: "legacy", wedding_id: "old", title: "Eski satış", gross_cents: 750000, status: "paid",
+          partner_id: "platform", commission_partner_id: "platform", commission_cents: 187500, commission_rate_bps: 3000 },
+      ] : path === "/api/admin/finance/orders" ? {
+        platform: !partner, code: partner ? "ELAZIG" : null, partners: [{ id: "1", name: "Örnek İşletme" }],
+        items: [{ id: "a", order_number: "SHQ-123", created_at: "2026-12-01T12:00:00Z", status: "paid", gross_cents: 120000,
+          partner_reference: { partner_id: "1", partner_name: "Örnek İşletme", code: "ELAZIG" },
+          referral_commission: { amount_cents: 15000, eligible_net_cents: 100000, rate_bps: 1500 } }],
+        totals: [{ status: "paid", count: 1, gross: 120000, commission: 15000 }],
+      } : path === "/api/admin/notifications" ? { items: [], total: 0 } : [];
+    await route.fulfill({ status: 200, json: body });
   });
 }
 
-test("finance receivables workspace is readable and accessible", async ({ page }, testInfo) => {
-  const pageErrors: string[] = [];
-  const consoleErrors: string[] = [];
-  page.on("pageerror", (error) => pageErrors.push(error.stack || error.message));
-  page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
+test("business sees its referral code and commission without expense controls", async ({ page }) => {
+  await mockFinance(page, true);
+  await page.goto("/admin/finance");
+  await expect(page.getByText("Kodu kopyala")).toBeVisible();
+  await expect(page.getByRole("link", { name: /ref=ELAZIG/ })).toBeVisible();
+  await expect(page.getByText("Giderler")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ödemeyi doğrula" })).toHaveCount(0);
+  await expect(page.getByText("SHQ-123")).toBeVisible();
+});
+
+test("finance shows orders, referral commission and manual expenses", async ({ page }, testInfo) => {
   await mockFinance(page);
-  await page.goto("/admin/finance?section=receivables");
-  await expect(page.getByRole("heading", { name: "Finans Merkezi" })).toBeVisible();
-  await page.waitForTimeout(2_000);
-  expect(pageErrors).toEqual([]);
-  expect(consoleErrors).toEqual([]);
-  await expect(page.getByText("Organizasyon alacak takibi")).toBeVisible();
+  await page.goto("/admin/finance-center");
+  await expect(page.getByRole("heading", { name: "Finans", exact: true })).toBeVisible();
+  await expect(page.getByText("Toplam satış")).toBeVisible();
+  await expect(page.getByText("Toplam gider")).toBeVisible();
+  await expect(page.getByText("Banka")).toBeVisible();
+  await expect(page.getByText(/950,00/)).toBeVisible();
   const cookieChoice = page.getByRole("button", { name: /yalnızca zorunlu/i });
   if (await cookieChoice.isVisible()) await cookieChoice.click();
-  await page.screenshot({ path: testInfo.outputPath("finance-receivables.png"), fullPage: true });
-  await page.getByRole("button", { name: /finans detayını incele/i }).first().click();
-  await expect(page.getByRole("dialog", { name: /Ayşe & Emre Düğünü/i })).toBeVisible();
-  await page.getByRole("button", { name: "Kapat", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: /Ayşe & Emre Düğünü/i })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("finance.png"), fullPage: true });
+  await page.getByRole("button", { name: "Organizasyon satışları" }).click();
+  const oldSale = page.getByRole("article").filter({ hasText: "Eski satış" });
+  await expect(oldSale).toContainText("Komisyonsuz satış");
+  await expect(oldSale).not.toContainText("%30");
+  await expect(oldSale).not.toContainText("1.875,00");
+  await page.getByRole("button", { name: "Ödemeyi doğrula" }).click();
+  const business = page.getByLabel("Komisyon alacak işletme");
+  await expect(business).toHaveValue("");
+  await business.selectOption("business");
+  await page.getByLabel("İşlem referansı").fill("TEST-123");
+  const confirmation = page.waitForRequest("**/api/admin/sales/sale/confirm-payment");
+  await page.getByRole("button", { name: "Tam ödemeyi onayla" }).click();
+  expect((await confirmation).postDataJSON().commission_partner_id).toBe("business");
+  await page.getByRole("button", { name: "Siparişler", exact: true }).click();
+  await expect(page.getByText("SHQ-123")).toBeVisible();
+  await page.getByRole("button", { name: "İşletme komisyonları" }).click();
+  await expect(page.getByText(/%15 ·/)).toBeVisible();
+  await page.getByRole("button", { name: "Giderler" }).click();
+  await page.getByRole("button", { name: "Gider ekle" }).click();
+  await expect(page.getByLabel("Gider adı")).toBeVisible();
+  await page.getByLabel("Gider hesabı").fill("Banka");
+  await page.getByLabel("Gider belgesi").setInputFiles({
+    name: "test.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF"),
+  });
+  await page.getByLabel("Gider adı").fill("Kargo");
+  await page.getByLabel("Kategori").fill("Teslimat");
+  await page.getByLabel("Tutar (₺)").fill("100,25");
+  const request = page.waitForRequest((req) => req.url().includes("/finance/expenses") && req.method() === "POST");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  const submitted = await request;
+  expect(submitted.headers()["content-type"]).toContain("multipart/form-data");
+  expect(submitted.postData()).toContain("test.pdf");
+  expect(submitted.postData()).toContain('"payment_account":"Banka"');
+  expect(submitted.postData()).toContain('"amount_cents":10025');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const results = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(results.violations.filter((item) => item.impact === "critical" || item.impact === "serious")).toEqual([]);
 });

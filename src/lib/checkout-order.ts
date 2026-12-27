@@ -43,6 +43,7 @@ export function digitalMemoryOrderLabels(item: QrWeddingCartItem) {
 export const checkoutOrderStatusLabel: Record<CheckoutOrder["status"], string> =
   {
     awaiting_transfer: "Havale bekleniyor",
+    awaiting_online: "Online ödeme bekleniyor",
     awaiting_3d: "3D doğrulama bekleniyor",
     paid: "Ödeme tamamlandı",
     cancelled: "İptal edildi",
@@ -54,12 +55,18 @@ export const pendingCheckoutTransfer = {
   payment_method: "bank_transfer",
 } as const;
 
-export function canConfirmCheckoutTransfer(
+export const pendingOnlinePayment = {
+  status: "awaiting_online",
+  payment_status: "pending",
+  payment_method: "online_link",
+} as const;
+
+export function canConfirmCheckoutPayment(
   order: Pick<CheckoutOrder, keyof typeof pendingCheckoutTransfer>,
 ) {
   return (
-    order.status === pendingCheckoutTransfer.status &&
-    order.payment_status === pendingCheckoutTransfer.payment_status &&
-    order.payment_method === pendingCheckoutTransfer.payment_method
+    order.payment_status === "pending" &&
+    ((order.status === pendingCheckoutTransfer.status && order.payment_method === pendingCheckoutTransfer.payment_method) ||
+      (order.status === pendingOnlinePayment.status && order.payment_method === pendingOnlinePayment.payment_method))
   );
 }

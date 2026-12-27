@@ -24,7 +24,6 @@ import {
   Users,
   Activity,
   WalletCards,
-  Palette,
   Workflow,
   Camera,
   Printer,
@@ -90,12 +89,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     me.data?.role === "platform"
       ? [
           { href: "/admin", label: "Organizasyonlar", icon: LayoutDashboard },
-          { href: "/admin/products", label: "Ürünler", icon: Package },
-          {
-            href: "/admin/design-center",
-            label: "Tasarım Merkezi",
-            icon: Palette,
-          },
           {
             href: "/admin/design-plans",
             label: "Tasarım Planları",
@@ -114,24 +107,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           },
           { href: "/admin/accounts", label: "Yetkili hesaplar", icon: Users },
           { href: "/admin/operations", label: "Medya merkezi", icon: Activity },
-          {
-            href: "/admin/finance",
-            label: "Finans Merkezi",
-            icon: WalletCards,
-          },
           ...(!me.data?.staff_role || ["platform_admin", "finance_manager"].includes(me.data.staff_role)
-            ? [{ href: "/admin/checkout-orders", label: "Siparişler", icon: ReceiptText }]
-            : []),
-          { href: "/admin/audit", label: "İşlem kayıtları", icon: FileClock },
-          ...(!me.data?.staff_role || me.data.staff_role === "platform_admin"
             ? [
-                {
-                  href: "/admin/development-operations",
-                  label: "Geliştirme operasyonları",
-                  icon: Workflow,
-                },
+                { href: "/admin/finance", label: "Finans", icon: WalletCards },
+                { href: "/admin/checkout-orders", label: "Siparişler", icon: ReceiptText },
               ]
             : []),
+          { href: "/admin/audit", label: "İşlem kayıtları", icon: FileClock },
         ]
       : me.data?.role === "customer"
         ? [
@@ -175,11 +157,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   ]
                 : []),
               {
-                href: "/admin/design-center",
-                label: "Tasarım Merkezi",
-                icon: Palette,
-              },
-              {
                 href: "/admin/orders",
                 label: "Siparişlerim",
                 icon: ReceiptText,
@@ -192,11 +169,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   label: "Baskı işlerim",
                   icon: Printer,
                 },
-                {
-                  href: "/admin/design-center",
-                  label: "Tasarım Merkezi",
-                  icon: Palette,
-                },
               ]
             : [
                 {
@@ -206,11 +178,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                       ? "Atanmış işler"
                       : "Organizasyonlarım",
                   icon: LayoutDashboard,
-                },
-                {
-                  href: "/admin/design-center",
-                  label: "Tasarım Merkezi",
-                  icon: Palette,
                 },
                 ...(!me.data?.staff_role ||
                 me.data.staff_role === "partner_owner"
@@ -231,8 +198,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                         icon: Store,
                       },
                       {
-                        href: "/admin/finance-center",
-                        label: "Komisyon ve kazanç",
+                        href: "/admin/finance",
+                        label: "Davet kodu ve komisyon",
                         icon: WalletCards,
                       },
                     ]

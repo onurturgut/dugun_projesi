@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { referralStorageKey } from "@/lib/referral";
 import {
   Building2,
   Check,
@@ -31,10 +32,11 @@ type Summary = {
   blockers: { empty_cart: boolean; quote_only_items: boolean };
   payment_methods: {
     bank_transfer: { enabled: boolean };
-    credit_card_3ds: { enabled: boolean; provider_ready: boolean };
+    online_link?: { enabled: boolean };
   };
 };
 type Result = {
+  online_payment_url?: string | null;
   order: CheckoutOrder;
   bank_transfer: {
     configured: boolean;
@@ -64,7 +66,17 @@ export default function CheckoutPage() {
   const [checkingReference, setCheckingReference] = useState(false);
   const [organizationSource, setOrganizationSource] = useState(0);
 
+  const [method, setMethod] = useState<"bank_transfer" | "online_link">("bank_transfer");
   useEffect(() => {
+    setReferenceCode(sessionStorage.getItem(referralStorageKey) || "");
+    const orderId = new URLSearchParams(window.location.search).get("order");
+    if (orderId) {
+      api<Result>("/checkout/orders/" + encodeURIComponent(orderId))
+        .then(setResult)
+        .catch((reason) => setError(reason instanceof Error ? reason.message : "Sipariş yüklenemedi."))
+        .finally(() => setLoading(false));
+      return;
+    }
     api<Summary>(`/checkout/summary${window.location.search}`)
       .then((data) => {
         setSummary(data);
@@ -120,7 +132,7 @@ export default function CheckoutPage() {
         if (!controller.signal.aborted) setPartnerReference(reference);
       }).catch((reason) => {
         if (!controller.signal.aborted)
-          setReferenceError(reason instanceof Error ? reason.message : "Referans kodu doğrulanamadı.");
+          setReferenceError(reason instanceof Error ? reason.message : "Davet kodu doğrulanamadı.");
       }).finally(() => {
         if (!controller.signal.aborted) setCheckingReference(false);
       });
@@ -135,7 +147,7 @@ export default function CheckoutPage() {
     event.preventDefault();
     if (busy || checkingReference) return;
     if (referenceCode.trim() && !partnerReference) {
-      setReferenceError("Geçerli bir referans kodu girin veya alanı boş bırakın.");
+      setReferenceError("Geçerli bir davet kodu girin veya alanı boş bırakın.");
       document.getElementById("checkout-partner-reference")?.focus();
       return;
     }
@@ -148,7 +160,7 @@ export default function CheckoutPage() {
         method: "POST",
         body: JSON.stringify({
           idempotency_key: idempotencyKey.current,
-          payment_method: "bank_transfer",
+          payment_method: method,
           ...(partnerReference ? {
             partner_reference: {
               code: partnerReference.code,
@@ -187,6 +199,7 @@ export default function CheckoutPage() {
           },
         }),
       });
+      sessionStorage.removeItem(referralStorageKey);
       setResult(response);
     } catch (reason) {
       setError(
@@ -307,16 +320,17 @@ export default function CheckoutPage() {
                   </>}
                   <div className={`${styles.full} ${styles.reference}`}>
                     <label htmlFor="checkout-partner-reference">
-                      Partner referans kodu <small>İsteğe bağlı</small>
+                      İşletme davet kodu <small>İsteğe bağlı</small>
                       <input
                         id="checkout-partner-reference"
                         value={referenceCode}
-                        maxLength={100}
+                        maxLength={40}
                         autoComplete="off"
                         disabled={busy}
                         aria-describedby="checkout-reference-help"
                         aria-invalid={Boolean(referenceError)}
                         onChange={(event) => {
+                          sessionStorage.removeItem(referralStorageKey);
                           setReferenceCode(event.target.value);
                           setPartnerReference(null);
                           setReferenceError("");
@@ -324,9 +338,9 @@ export default function CheckoutPage() {
                       />
                     </label>
                     <p id="checkout-reference-help">
-                      Bir partner işletme sizi yönlendirdiyse referans kodunu girin.
+                      İşletmenizden aldığınız davet kodunu girin.
                     </p>
-                    {checkingReference ? <p role="status">Referans kodu doğrulanıyor…</p> : null}
+                    {checkingReference ? <p role="status">Davet kodu doğrulanıyor…</p> : null}
                     {referenceError ? <p role="alert">{referenceError}</p> : null}
                     {partnerReference ? <p role="status">Partner işletme · <strong>{partnerReference.partner_name}</strong></p> : null}
                   </div>
@@ -425,16 +439,17 @@ export default function CheckoutPage() {
                   <span>03</span>
                   <div>
                     <h2>Ödeme yöntemi</h2>
-                    <p>Kart bilgileri ShineQR tarafından saklanmaz.</p>
+                    <p>ShineQR toplam tutarı tek seferde tahsil eder.</p>
                   </div>
                 </div>
                 <div className={styles.paymentMethods}>
-                  <label data-active="true">
+                  <label data-active={method === "bank_transfer"}>
                     <input
                       type="radio"
                       name="payment_method"
                       value="bank_transfer"
-                      defaultChecked
+                      checked={method === "bank_transfer"}
+                      onChange={() => setMethod("bank_transfer")}
                     />
                     <Landmark />
                     <span>
@@ -443,23 +458,23 @@ export default function CheckoutPage() {
                         Siparişiniz ödeme bekliyor durumunda oluşturulur.
                       </small>
                     </span>
-                    <Check />
+                    {method === "bank_transfer" && <Check />}
                   </label>
-                  <label data-disabled="true">
+                  <label data-active={method === "online_link"} data-disabled={!summary.payment_methods.online_link?.enabled}>
                     <input
                       type="radio"
                       name="payment_method"
-                      value="credit_card_3ds"
-                      disabled
+                      value="online_link"
+                      checked={method === "online_link"}
+                      onChange={() => setMethod("online_link")}
+                      disabled={!summary.payment_methods.online_link?.enabled}
                     />
                     <CreditCard />
                     <span>
-                      <strong>Online ödeme — 3D Secure</strong>
-                      <small>
-                        Ödeme sağlayıcısı bağlandığında etkinleşecek.
-                      </small>
+                      <strong>Online ödeme</strong>
+                      <small>{summary.payment_methods.online_link?.enabled ? "Siparişten sonra ödeme bağlantısını açın." : "Ödeme bağlantısı henüz etkin değil."}</small>
                     </span>
-                    <em>Yakında</em>
+                    {method === "online_link" && <Check />}
                   </label>
                 </div>
                 <div className={styles.consents}>
@@ -529,7 +544,7 @@ export default function CheckoutPage() {
                     <LoaderCircle /> Sipariş oluşturuluyor…
                   </>
                 ) : (
-                  "Havale / EFT siparişini oluştur"
+                  method === "online_link" ? "Online ödemeye geç" : "Havale / EFT siparişini oluştur"
                 )}
               </button>
               <small>
@@ -553,17 +568,19 @@ function CheckoutResult({ result }: { result: Result }) {
         <div className={styles.resultIcon}>
           <Check />
         </div>
-        <h1>{paid ? "Ödemeniz onaylandı." : "Ödemenizi bekliyoruz."}</h1>
+        <h1>{paid ? "Ödemeniz onaylandı." : result.order.status === "cancelled" ? "Sipariş iptal edildi." : "Ödemenizi bekliyoruz."}</h1>
         <span>
           Sipariş numaranız <strong>{result.order.order_number}</strong>.
-          {paid ? " Hesabınızdan sonraki adıma geçebilirsiniz." : " Havale/EFT açıklamasına bu numarayı yazın."}
+          {paid ? " Hesabınızdan sonraki adıma geçebilirsiniz." : result.order.status === "awaiting_transfer" ? " Havale/EFT açıklamasına bu numarayı yazın." : ""}
         </span>
-        {!paid ? <div className={styles.transfer}>
+        {!paid && result.order.status !== "cancelled" ? <div className={styles.transfer}>
           <div>
             <small>Ödenecek tutar</small>
             <strong>{money.format(result.order.gross_cents / 100)}</strong>
           </div>
-          {result.bank_transfer.configured ? (
+          {result.order.payment_method === "online_link" ? (
+            result.online_payment_url ? <a href={result.online_payment_url} rel="noreferrer">Online ödemeyi aç</a> : <p>Ödeme bağlantısı için ShineQR desteğine ulaşın.</p>
+          ) : result.bank_transfer.configured ? (
             <>
               <div>
                 <small>Hesap sahibi</small>

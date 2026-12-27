@@ -87,23 +87,23 @@ test("commission is calculated from VAT-exclusive cents", () => {
   const first = commissionSnapshot("plan-2", 1, 2000);
   assert.equal(first.netCents, 416_667);
   assert.equal(first.grossCents, 500_000);
-  assert.equal(first.commissionRateBps, 3000);
-  assert.equal(first.commissionCents, 125_000);
+  assert.equal(first.commissionRateBps, 1500);
+  assert.equal(first.commissionCents, 62_500);
 
   const eleventh = commissionSnapshot("plan-3", 11, 2000);
   assert.equal(eleventh.netCents, 833_333);
   assert.equal(eleventh.grossCents, 1_000_000);
-  assert.equal(eleventh.commissionRateBps, 4000);
-  assert.equal(eleventh.commissionCents, 333_333);
+  assert.equal(eleventh.commissionRateBps, 1500);
+  assert.equal(eleventh.commissionCents, 125_000);
 });
 
 test("calendar month uses Europe/Istanbul rather than UTC", () => {
   assert.equal(istanbulCalendarMonth("2026-09-30T21:30:00.000Z"), "2026-10");
 });
 
-test("Plan 1 remains at thirty percent and does not consume the shared counter", () => {
+test("Plan 1 uses the same fixed rate without a volume counter", () => {
   const result = commissionSnapshot("plan-1", null, 2000);
-  assert.equal(result.commissionRateBps, 3000);
+  assert.equal(result.commissionRateBps, 1500);
   assert.equal(result.qualifyingOrdinal, null);
 });
 
@@ -191,7 +191,7 @@ test("all add-ons update the frozen customer total and earn commission", () => {
 
   const commission = commissionSnapshot("plan-2", 1, 2000, pricing);
   assert.equal(commission.netCents, 483_333);
-  assert.equal(commission.commissionCents, 145_000);
+  assert.equal(commission.commissionCents, 72_500);
 });
 
 test("add-on quantity is the single catalog limit while legacy ranges remain readable", () => {
@@ -253,7 +253,7 @@ test("second organization discount reduces both sale total and commission base",
 
   const commission = commissionSnapshot("plan-2", 1, 2000, pricing);
   assert.equal(commission.netCents, 375_000);
-  assert.equal(commission.commissionCents, 112_500);
+  assert.equal(commission.commissionCents, 56_250);
   assert.throws(
     () =>
       priceSnapshot(

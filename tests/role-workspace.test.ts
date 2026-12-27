@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { workspaceForAccount } from "../src/lib/role-workspace";
 
 test("every approved business type receives a dedicated V4 workspace", () => {
@@ -135,14 +135,11 @@ test("customer account shell exposes commerce links without tenant operations", 
   assert.match(shell, /href: "\/admin\/orders", label: "Siparişlerim"/);
 });
 
-test("product selection buttons enter the protected design flow instead of forcing auth", () => {
-  const detail = readFileSync(
-    "src/components/marketing/ProductDetail.tsx",
-    "utf8",
-  );
-  assert.doesNotMatch(detail, /<Link href="\/auth">/);
-  assert.match(detail, /\/admin\/design-center\?category=/);
-  assert.match(detail, /product=\$\{encodeURIComponent\(slug\)\}/);
+test("product details use the inline invitation editor without a management link", () => {
+  const detail = readFileSync("src/components/marketing/ProductDetail.tsx", "utf8");
+  assert.doesNotMatch(detail, /\/admin\/design-center/);
+  assert.match(detail, /Davetiyeyi düzenle/);
+  assert.match(detail, /DigitalInvitationEditor/);
 });
 
 test("authentication screen exposes registration beside login in one flow", () => {
@@ -200,16 +197,14 @@ test("account settings use a responsive settings center instead of competing col
   );
 });
 
-test("design center is a shared catalog for every authenticated account", () => {
+test("retired admin pages are absent and the owner can open the event invitation", () => {
   const shell = readFileSync("src/components/admin/AdminShell.tsx", "utf8");
-  const catalog = readFileSync("src/app/admin/design-center/page.tsx", "utf8");
-  assert.ok((shell.match(/href: "\/admin\/design-center"/g) || []).length >= 4);
-  assert.match(catalog, /if \(!user\) redirect\("\/auth"\)/);
-  assert.doesNotMatch(catalog, /user\.role !== "platform"/);
-  assert.match(catalog, /const visibleModules = modules/);
-  assert.match(catalog, /ShineQR ürün ve hizmet kataloğunu keşfedin/);
-  assert.match(catalog, /projection:/);
-  assert.doesNotMatch(catalog, /unit_cost_cents:\s*1/);
+  for (const route of ["products", "design-center", "development-operations"]) {
+    assert.doesNotMatch(shell, new RegExp(`/admin/${route}`));
+    assert.equal(existsSync(`src/app/admin/${route}/page.tsx`), false);
+  }
+  const owner = workspaceForAccount({ role: "owner", owner_event_id: "event-id" });
+  assert.equal(owner.modules.find((module) => module.metricLabel === "Davetiye")?.href, "/admin/event-id/invitation");
 });
 
 test("business CRM exposes reporting, statements, onboarding and quote sharing", () => {
@@ -244,26 +239,14 @@ test("business CRM uses Turkish customer-facing terminology", () => {
   assert.doesNotMatch(quotes, /Versiyonlu teklifler|Teklif v\{/);
 });
 
-test("platform defines versioned payment plans and businesses select published plans", () => {
-  const financeCenter = readFileSync(
-    "src/components/admin/FinanceCenter.tsx",
-    "utf8",
-  );
+test("only the platform creates organizations and the wizard collects one full payment", () => {
   const wizard = readFileSync("src/components/admin/EventWizardV2.tsx", "utf8");
   const handler = readFileSync("src/lib/server/handler.ts", "utf8");
-
-  assert.match(financeCenter, /\["payment-plans", "Ödeme Planları"\]/);
-  assert.match(financeCenter, /Taksit oranlarının toplamı %100 olmalı/);
-  assert.match(wizard, /ShineQR tarafından yayımlanan tahsilat planını seçin/);
-  assert.match(wizard, /Süperadmin istisna gerekçesi/);
-  assert.match(handler, /requirePermission\(user, "commission\.manage"\)/);
-  assert.match(handler, /wedding\.payment_plan_overridden/);
-  assert.match(
-    handler,
-    /Seçilmiş ödeme planını yalnızca süperadmin değiştirebilir/,
-  );
+  assert.match(wizard, /Tek seferde tam ödeme/);
+  assert.doesNotMatch(wizard, /kapora|Nakit|payment-plans/);
+  assert.match(handler, /amount !== remaining/);
+  assert.equal(workspaceForAccount({ role: "partner" }).primaryAction.href, "/admin/finance");
 });
-
 test("platform finance work is consolidated under one navigation entry", () => {
   const shell = readFileSync("src/components/admin/AdminShell.tsx", "utf8");
   const finance = readFileSync("src/app/admin/finance/page.tsx", "utf8");
@@ -288,23 +271,14 @@ test("platform finance work is consolidated under one navigation entry", () => {
     (platformNavigation.match(/href: "\/admin\/finance"/g) || []).length,
     1,
   );
-  assert.match(platformNavigation, /label: "Finans Merkezi"/);
+  assert.match(platformNavigation, /label: "Finans"/);
   assert.doesNotMatch(
     platformNavigation,
     /Finans ve Fiyatlandırma|Satış defteri ve hakediş|Cari hesaplar|Muhasebe işlemleri/,
   );
-  for (const section of [
-    "overview",
-    "receivables",
-    "payments",
-    "accounting",
-    "settings",
-  ])
-    assert.match(finance, new RegExp(`"${section}"`));
-  assert.match(finance, /Organizasyon alacak takibi/);
-  assert.match(finance, /İşletme carileri/);
-  assert.match(finance, /Yaklaşan vadeler/);
-  assert.match(legacyPricing, /section=settings/);
-  assert.match(legacyAccounts, /section=receivables/);
-  assert.match(legacyAccounting, /section=accounting/);
+  assert.match(finance, /İşletme komisyonları/);
+  assert.match(finance, /Giderler/);
+  assert.match(finance, /Siparişler/);
+  for (const redirect of [legacyPricing, legacyAccounts, legacyAccounting])
+    assert.match(redirect, /redirect\("\/admin\/finance"\)/);
 });

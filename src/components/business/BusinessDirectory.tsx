@@ -2,29 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, CalendarDays, Camera, Layers3, Leaf, Search, Sparkles } from "lucide-react";
+import { ArrowRight, BadgeCheck, Layers3, Leaf, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BUSINESS_TYPE_LABELS } from "@/lib/business-directory";
 import { businessCover, usePublicBusinesses } from "./usePublicBusinesses";
-import type { BusinessType } from "@/lib/models";
 import styles from "./business.module.css";
 import { demoBusiness } from "@/lib/demo-business";
 
-const categories: { type: BusinessType; title: string; Icon: typeof Building2 }[] = [
-  { type: "venue", title: "Düğün Salonu", Icon: Building2 },
-  { type: "planner", title: "Organizasyon", Icon: CalendarDays },
-  { type: "photography", title: "Fotoğraf & Video", Icon: Camera },
-  { type: "print_vendor", title: "Baskı & Albüm", Icon: Layers3 },
-  { type: "florist", title: "Çiçek & Dekorasyon", Icon: Sparkles },
-  { type: "invitation", title: "Davetiye", Icon: Sparkles },
-  { type: "bridal", title: "Gelinlik", Icon: Sparkles },
-  { type: "music_entertainment", title: "Müzik & Eğlence", Icon: CalendarDays },
-  { type: "beauty", title: "Kuaför & Güzellik", Icon: Sparkles },
-  { type: "transportation", title: "Ulaşım", Icon: Building2 },
-  { type: "other", title: "Diğer Hizmetler", Icon: Layers3 },
-];
 const benefits = [
-  { Icon: BadgeCheck, title: "Doğrulanmış İşletmeler", copy: "Güvenilir ve onaylı hizmet sağlayıcılar" },
+  { Icon: BadgeCheck, title: "İşletme Profilleri", copy: "İşletmelerin doğrulama durumunu inceleyin" },
   { Icon: Layers3, title: "Zengin Hizmet Çeşidi", copy: "Düğünden davetiyeye, her detay tek yerde" },
   { Icon: Leaf, title: "Kolay Keşif", copy: "İhtiyacınıza uygun işletmeleri hızlıca bulun" },
   { Icon: Search, title: "Hızlı Arama", copy: "Şehir, kategori ve hizmete göre uygun işletmeyi bulun" },
@@ -32,17 +18,21 @@ const benefits = [
 
 export function BusinessDirectory({ initialSearch = "" }: { initialSearch?: string }) {
   const [search, setSearch] = useState(initialSearch);
-  const [type, setType] = useState<BusinessType | "all">("all");
   const businesses = usePublicBusinesses();
   const visible = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("tr-TR");
     const source = [demoBusiness, ...(businesses.data || []).filter((item) => item.id !== demoBusiness.id)];
     return source.filter((business) => {
-      const haystack = [business.name, business.short_description, ...business.service_cities, ...business.featured_services].join(" ").toLocaleLowerCase("tr-TR");
-      return (type === "all" || business.business_types.includes(type)) && (!term || haystack.includes(term));
+      const haystack = [
+        business.name,
+        business.short_description,
+        ...business.service_cities,
+        ...business.featured_services,
+        ...business.business_types.map((type) => BUSINESS_TYPE_LABELS[type]),
+      ].join(" ").toLocaleLowerCase("tr-TR");
+      return haystack.includes(term);
     });
-  }, [businesses.data, search, type]);
-  const selectCategory = (category: BusinessType) => { setType(category); document.getElementById("business-heading")?.scrollIntoView({ behavior: "smooth" }); };
+  }, [businesses.data, search]);
   const submitSearch = (event: React.FormEvent) => { event.preventDefault(); document.getElementById("business-heading")?.scrollIntoView({ behavior: "smooth" }); };
 
   return <>
@@ -53,7 +43,6 @@ export function BusinessDirectory({ initialSearch = "" }: { initialSearch?: stri
       </div>
     </section>
     <section className={styles.discoveryBenefits} aria-label="Keşif avantajları">{benefits.map(({ Icon, title, copy }) => <div key={title}><Icon /><span><strong>{title}</strong><small>{copy}</small></span></div>)}</section>
-    <section className={styles.discoveryCategories}><header><p>KATEGORİLERE GÖRE KEŞFET</p><h2>Hayalinizdeki Güne Uygun Hizmetleri Bulun</h2></header><div>{categories.map(({ type: categoryType, title, Icon }) => <button key={categoryType} type="button" aria-pressed={type === categoryType} onClick={() => selectCategory(categoryType)}><span className={styles.categoryIcon}><Icon aria-hidden="true" /></span><strong>{title}</strong></button>)}</div></section>
     <section className={styles.discoveryDirectory} aria-labelledby="business-heading"><header><p>YAYINLANAN İŞLETMELER</p><h2 id="business-heading">Dijital Mağazalar</h2><span>Hizmetlerini ve iletişim bilgilerini yayınlamış ShineQR işletmelerini inceleyin.</span></header>
       {businesses.isLoading && !visible.length ? <div className={styles.state}>İşletmeler yükleniyor…</div> : businesses.error && !visible.length ? <div className={styles.state} role="alert">İşletmeler şu anda yüklenemedi. Lütfen daha sonra yeniden deneyin.</div> : visible.length ? <div className={styles.discoveryGrid}>
         {visible.map((business) => (
@@ -74,6 +63,7 @@ export function BusinessDirectory({ initialSearch = "" }: { initialSearch?: stri
                 ].join(" · ")}
               </p>
               <h3>{business.name}</h3>
+              {business.unverified && <p className={styles.discoveryMeta}>İşletme tarafından henüz doğrulanmadı</p>}
               <Link className={styles.discoveryLink} href={`/isletmeler/${business.slug}`}>
                 Dijital mağazayı incele
                 <span className={styles.discoveryArrow} aria-hidden="true">
@@ -83,7 +73,7 @@ export function BusinessDirectory({ initialSearch = "" }: { initialSearch?: stri
             </div>
           </article>
         ))}
-      </div> : <div className={styles.state}>Bu arama ve kategoriyle eşleşen yayınlanmış bir işletme bulunamadı. <button type="button" onClick={() => { setSearch(""); setType("all"); }}>Tüm işletmeleri göster</button></div>}
+      </div> : <div className={styles.state}>Bu aramayla eşleşen yayınlanmış bir işletme bulunamadı. <button type="button" onClick={() => setSearch("")}>Tüm işletmeleri göster</button></div>}
     </section>
   </>;
 }

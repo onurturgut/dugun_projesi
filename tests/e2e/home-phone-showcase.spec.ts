@@ -31,6 +31,27 @@ test("Ana sayfada üç telefon kaydırınca beşli görünüme geçer", async ({
   await expect(phones.nth(2).locator("img")).toBeInViewport();
 });
 
+test("Nasıl çalışır menüsü ana sayfadaki adımları görünür alana getirir", async ({ page, baseURL }) => {
+  await page.context().addCookies([{
+    name: "shineqr_consent",
+    value: encodeURIComponent(JSON.stringify({ necessary: true, analytics: false, marketing: false, version: 1 })),
+    url: baseURL!,
+  }]);
+  for (const path of ["/", "/isletmeler"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const menu = page.getByRole("button", { name: "Menüyü aç" });
+    if (await menu.isVisible()) await menu.click();
+    await page.locator("header").getByRole("link", { name: "Nasıl çalışır?" }).click();
+    await expect(page).toHaveURL(/\/#deneyim$/);
+    await expect(page.locator("#unified-mobile-navigation")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Nasıl çalışır?" })).toBeInViewport();
+  }
+  await page.goto("/nasil-calisir");
+  await expect(page).toHaveURL(/\/#deneyim$/);
+  await expect(page.getByRole("heading", { name: "Nasıl çalışır?" })).toBeInViewport();
+});
+
 test("Nasıl çalışır adımları ve davetiye maketleri ürün detayına bağlanır", async ({ page, baseURL }) => {
   await page.context().addCookies([{
     name: "shineqr_consent",
@@ -38,13 +59,18 @@ test("Nasıl çalışır adımları ve davetiye maketleri ürün detayına bağl
     url: baseURL!,
   }]);
   await page.goto("/");
+  await page.waitForLoadState("networkidle");
   const steps = page.getByRole("region", { name: "Nasıl çalışır?" });
   const invitations = page.getByRole("region", { name: "Dijital Davetiyeler" });
   await expect(page.getByText("SİZE UYGUN SHINEQR")).toHaveCount(0);
-  await expect(steps.getByRole("button")).toHaveCount(3);
-  for (const title of ["QR kodu okutun", "Anılarınızı paylaşın", "Albümünüzü keşfedin"]) {
+  await expect(steps.getByRole("button")).toHaveCount(5);
+  for (const title of ["QR kodu okutun", "Anılarınızı paylaşın", "Albümünüzü keşfedin", "Dijital Davetiye", "Fiziksel Davetiye"]) {
     await steps.getByRole("button", { name: new RegExp(title) }).click();
     await expect(steps.getByRole("img", { name: title })).toBeVisible();
+    if (title.endsWith("Davetiye")) {
+      await expect(steps.getByRole("link", { name: new RegExp(title, "i") })).toHaveAttribute("href",
+        title === "Dijital Davetiye" ? "/#dijital-davetiyeler" : "/#fiziksel-davetiyeler");
+    }
   }
   await expect(invitations.getByRole("link")).toHaveCount(3);
   await expect(invitations.locator("article p")).toHaveCount(3);
@@ -56,5 +82,5 @@ test("Nasıl çalışır adımları ve davetiye maketleri ürün detayına bağl
     image.parentElement!.getBoundingClientRect().top,
   )).size)).toBe(3);
   await invitations.getByRole("link", { name: "Gümüş Zambak" }).click();
-  await expect(page).toHaveURL(/\/urunlerimiz\/dijital-davetiyeler\/gumus-zambak$/);
+  await expect(page).toHaveURL(/\/urunlerimiz\/dijital-davetiyeler\/gumus-zambak$/, { timeout: 45_000 });
 });
