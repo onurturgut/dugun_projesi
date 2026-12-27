@@ -1,0 +1,135 @@
+.discovery {
+  width: min(96%, 1600px);
+  margin: auto;
+  padding: clamp(80px, 8vw, 132px) 0;
+  display: grid;
+  grid-template-columns: 40% 40% 20%;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+  scroll-margin-top: 64px;
+}
+.copy { grid-column: 2; grid-row: 1; padding: 0 4%; }
+.discovery h2 {
+  margin: 0;
+  font-size: clamp(40px, 4.95vw, 82px);
+  line-height: .99;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.discovery em { display: block; color: #806044; }
+.directory {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 32px;
+  padding: 16px 26px;
+  background: var(--burgundy);
+  color: white;
+  border-radius: 40px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.discovery a:focus-visible { outline: 3px solid #a5733f; outline-offset: 6px; }
+.laptop, .phone {
+  grid-row: 1;
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+  isolation: isolate;
+}
+/* The angled laptop occupies (3950, 700) to (6750, 2700) in the supplied image. */
+.laptop {
+  grid-column: 1;
+  width: 96%;
+  aspect-ratio: 2800 / 2000;
+  container-type: inline-size;
+  overflow: hidden;
+  filter: drop-shadow(0 12px 12px #32231720);
+}
+.laptop .computer {
+  position: absolute;
+  width: 250%;
+  max-width: none;
+  height: auto;
+  left: -141.0714%;
+  top: -35%;
+  clip-path: polygon(
+    57.09% 26.4%, 57.2% 25.54%, 57.67% 24.89%, 58.2% 24.89%,
+    78.42% 35.86%, 78.66% 36.72%, 78.66% 73.9%, 78.48% 74.09%,
+    93.9% 77.66%, 93.9% 78.66%, 76.72% 93.55%, 75.93% 93.85%,
+    57.93% 84.08%, 57.93% 82.74%, 57.53% 82.17%
+  );
+}
+/* Project the rectangular preview onto the four inner corners of the screen. */
+.display {
+  position: absolute;
+  left: 3.82%;
+  top: 5.35%;
+  width: 68%;
+  height: 73%;
+  perspective: 100cqw;
+  perspective-origin: 0 0;
+}
+.display img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform-origin: 0 0;
+  transform: matrix3d(
+    1.13587, .22926, -.7660, 0,
+    .01816, 1.0232, -.03783, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1
+  );
+}
+.phone {
+  grid-column: 3;
+  width: 73%;
+  aspect-ratio: 1 / 1.86;
+  border-radius: 15% / 7.6%;
+  border: clamp(4px, .52vw, 9px) solid #161616;
+  overflow: hidden;
+  background: #f8f7f5;
+  transform: perspective(1000px) rotateY(-20deg) rotateZ(8deg);
+  box-shadow: 2px 1px 0 #c2bdb6, 5px 2px 0 #706e6d, 7px 3px 0 #bdb8ad, 12px 26px 36px #32231733;
+}
+.phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.phone::before {
+  content: "";
+  position: absolute;
+  top: 1%;
+  left: 40%;
+  width: 20%;
+  height: 2.4%;
+  background: #141414;
+  border-radius: 99px;
+}
+.phone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, #fff3, transparent 43%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discovery em, .directory svg, .laptop, .phone { transition: translate .4s ease, rotate .4s ease; }
+  .copy h2:hover em { translate: 0 -.06em; }
+  .directory:hover svg { translate: 4px -4px; }
+  .laptop:is(:hover, :focus-visible), .phone:is(:hover, :focus-visible) { translate: 0 -10px; rotate: 2deg; }
+  .phone:is(:hover, :focus-visible) { rotate: -2deg; }
+}
+@media (max-width: 900px) {
+  .discovery {
+    width: 90%;
+    grid-template-columns: 68% 32%;
+    gap: 54px 0;
+    padding: 58px 0;
+  }
+  .copy { grid-column: 1 / -1; padding: 0; max-width: 600px; }
+  .discovery h2 { font-size: clamp(38px, 10.5vw, 68px); }
+  .directory { margin-top: 24px; }
+  .laptop { grid-row: 2; }
+  .phone { grid-column: 2; grid-row: 2; width: 78%; }
+}

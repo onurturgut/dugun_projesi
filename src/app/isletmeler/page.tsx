@@ -7,10 +7,15 @@ export const metadata: Metadata = {
   description: "ShineQR işletmelerini ve dijital mağazalarını keşfedin.",
 };
 
-export default function BusinessesPage() {
+export default async function BusinessesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  const { q } = await searchParams;
   return (
     <BusinessShell>
-      <BusinessDirectory />
+      <BusinessDirectory initialSearch={typeof q === "string" ? q : ""} />
     </BusinessShell>
   );
 }

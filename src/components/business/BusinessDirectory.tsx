@@ -4,15 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Building2, CalendarDays, Camera, Layers3, Leaf, Search, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { BUSINESS_TYPE_LABELS, type PublicBusiness } from "@/lib/business-directory";
+import { BUSINESS_TYPE_LABELS } from "@/lib/business-directory";
+import { businessCover, usePublicBusinesses } from "./usePublicBusinesses";
 import type { BusinessType } from "@/lib/models";
 import styles from "./business.module.css";
 import { demoBusiness } from "@/lib/demo-business";
 
-const fallbackImage = "/marketing/celebration.webp";
-const imageFor = (business: PublicBusiness) => business.cover_images.find((image) => image.startsWith("/")) || fallbackImage;
 const categories: { type: BusinessType; title: string; Icon: typeof Building2 }[] = [
   { type: "venue", title: "Düğün Salonu", Icon: Building2 },
   { type: "planner", title: "Organizasyon", Icon: CalendarDays },
@@ -33,10 +30,10 @@ const benefits = [
   { Icon: Search, title: "Hızlı Arama", copy: "Şehir, kategori ve hizmete göre uygun işletmeyi bulun" },
 ];
 
-export function BusinessDirectory() {
-  const [search, setSearch] = useState("");
+export function BusinessDirectory({ initialSearch = "" }: { initialSearch?: string }) {
+  const [search, setSearch] = useState(initialSearch);
   const [type, setType] = useState<BusinessType | "all">("all");
-  const businesses = useQuery({ queryKey: ["public-businesses"], queryFn: () => api<PublicBusiness[]>("/businesses"), initialData: [demoBusiness] });
+  const businesses = usePublicBusinesses();
   const visible = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("tr-TR");
     const source = [demoBusiness, ...(businesses.data || []).filter((item) => item.id !== demoBusiness.id)];
@@ -63,7 +60,7 @@ export function BusinessDirectory() {
           <article className={styles.discoveryCard} key={business.id}>
             <div className={styles.discoveryMedia}>
               <Image
-                src={imageFor(business)}
+                src={businessCover(business)}
                 alt=""
                 fill
                 sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 900px) 47vw, (max-width: 1540px) 18vw, 275px"

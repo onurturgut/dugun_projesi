@@ -29,17 +29,15 @@ test("ShineQR brand contract keeps the white canvas and navy actions", () => {
   assert.match(globalCss, /--brand-strong:\s*#1d2529/);
   assert.match(globalCss, /--brand-accent:\s*#ab8848/);
   assert.match(marketingCss, /\.headerCta,\s*\n\.primary\s*\{\s*\n\s*background:\s*#1d2529/);
-  assert.match(home, /eyebrow="ÜÇ ADIMDA SHINEQR"/);
-  assert.match(home, /className=\{styles\.productScenes\}/);
-  assert.match(home, /0\{i \+ 1\}/);
+  assert.match(home, /<HomeSteps \/>\s*<HomeInvitationGallery \/>/);
 });
 
-test("homepage creative experience keeps the visual-free hero and partner names", () => {
+test("homepage keeps the phone showcase and partner names", () => {
   const home = readFileSync("src/components/marketing/MarketingPages.tsx", "utf8");
   const partners = readFileSync("src/components/marketing/HomePartnerStrip.tsx", "utf8");
   const navigation = readFileSync("src/components/marketing/data.ts", "utf8");
 
-  assert.doesNotMatch(home, /premiumHeroVisual/);
+  assert.match(home, /<HomePhoneShowcase>/);
   assert.doesNotMatch(home, /HomeLoadingShowcase/);
   assert.doesNotMatch(partners, /<Image/);
   assert.match(partners, /partner\.name/);
@@ -52,8 +50,9 @@ test("public marketing content exposes both customer journeys without unsupporte
   const businesses = readFileSync("src/components/business/BusinessDirectory.tsx", "utf8");
   const catalog = readFileSync("src/components/marketing/ProductsCatalog.tsx", "utf8");
 
-  assert.match(home, /ETKİNLİK SAHİPLERİ/);
-  assert.match(home, /İŞLETMELER/);
+  assert.match(home, /Etkinliğim İçin Başla/);
+  assert.match(home, /İşletmem İçin İncele/);
+  assert.doesNotMatch(home, /SİZE UYGUN SHINEQR/);
   assert.match(home, /CRM ve teklif takibi/);
   assert.match(navigation, /İşletmeleri Keşfet/);
   assert.doesNotMatch(businesses, /4[,.]9|128 değerlendirme|favori/i);

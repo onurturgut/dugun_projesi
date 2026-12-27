@@ -6,15 +6,10 @@ import {
   Building2,
   Camera,
   CheckCircle2,
-  Clock3,
   Download,
-  HardDrive,
   Heart,
   ImageIcon,
   LayoutDashboard,
-  Mail,
-  Palette,
-  Presentation,
   QrCode,
   ShieldCheck,
   Smartphone,
@@ -34,7 +29,10 @@ import {
 import { features, useCases } from "./data";
 import styles from "./marketing.module.css";
 import { HomePartnerStrip } from "./HomePartnerStrip";
-import { HomeProductLandingGrid } from "./ProductLandingPage";
+import { HomeBusinessDiscovery } from "./HomeBusinessDiscovery";
+import { HomeInvitationGallery, HomePhoneShowcase } from "./HomePhoneShowcase";
+import { HomeSteps } from "./HomeSteps";
+import { HomePhysicalInvitations } from "./HomePhysicalInvitations";
 import {
   GIB,
   packageStorageLimit,
@@ -43,9 +41,7 @@ import {
 import type { PackageConfiguration, PhotographerPackageConfiguration } from "@/lib/models";
 import { db } from "@/lib/server/db";
 import { currentPackages, currentPhotographerPackage } from "@/lib/server/pricing";
-import albumDashboard from "../../../shineqr_planlama/düzenleme24_10/dijital_albüm.png";
 import uploadWedding from "../../../shineqr_planlama/düzenleme24_10/fotograf_ve_videolari_yukleyin.png";
-import qrCollection from "../../../shineqr_planlama/düzenleme24_10/kisilestirilebilir_qr_tasarımları.png";
 import createEvent from "../../../shineqr_planlama/düzenleme24_10/organizasyonunu_olustur.png";
 
 const featureIcons = [
@@ -96,34 +92,11 @@ function PhotographerPackageCard({ photographerPackage }: { photographerPackage:
   );
 }
 
-export async function HomePage() {
-  const database = await db();
-  const [current, photographerPackage] = await Promise.all([currentPackages(database), currentPhotographerPackage(database, true)]);
-  const PACKAGE_CATALOG = Object.fromEntries(current.items.filter((item) => item.active).map((item) => [item.code, item])) as Record<PackageCode, PackageConfiguration>;
-  const launchSteps = [
-    {
-      title: "QR kodunu okut",
-      text: "Misafiriniz mini karttaki kodu telefon kamerasıyla saniyeler içinde okutur.",
-      image: "/marketing/qr-scan-wedding-cards.png",
-      className: styles.productSceneQr,
-    },
-    {
-      title: "Anını yükle",
-      text: "Uygulama veya üyelik olmadan fotoğrafını, videosunu ve mesajını paylaşır.",
-      image: "/marketing/upload-memory-couple.webp",
-      className: styles.productSceneUpload,
-    },
-    {
-      title: "Albümde biriktir",
-      text: "Her an, yalnızca size ait dijital albümde güvenle bir araya gelir.",
-      image: "/marketing/album-gallery-card.webp",
-      className: styles.productSceneAlbum,
-    },
-  ];
-
+export function HomePage() {
   return (
     <MarketingShell>
       <section className={styles.premiumHero}>
+        <HomePhoneShowcase>
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>
             DÜĞÜN VE ETKİNLİKLER İÇİN DİJİTAL ANI DENEYİMİ
@@ -134,9 +107,8 @@ export async function HomePage() {
             Binlerce anı.
           </h1>
           <p className={styles.lead}>
-            QR kodla misafir fotoğraf ve videolarını toplayın, dijital
-            davetiyenizi paylaşın ve anılarınızı size özel albümde biriktirin.
-            Dilerseniz doğrulanmış organizasyon işletmelerini de keşfedin.
+            Dijital davetiyenizi paylaşın. Misafirleriniz QR kodla fotoğraf
+            ve videolarını size özel albüme yüklesin.
           </p>
           <div className={styles.heroActions}>
             <Link href="/auth" className={styles.primary}>
@@ -157,208 +129,17 @@ export async function HomePage() {
               <CheckCircle2 size={15} /> Tüm anılar tek albümde
             </span>
           </div>
-          <a className={styles.heroScrollCue} href="#deneyim">
+          <a className={styles.heroScrollCue} href="#telefonlar">
             <span>Kaydır</span><i aria-hidden="true" />
           </a>
         </div>
+        </HomePhoneShowcase>
       </section>
       <HomePartnerStrip />
-      <section className={`${styles.section} ${styles.audienceSection}`}>
-        <SectionHeading
-          eyebrow="SİZE UYGUN SHINEQR"
-          title="Etkinliğiniz veya işletmeniz için doğru yerden başlayın."
-          text="ShineQR, organizasyon sahipleri ile hizmet veren işletmelere farklı ve amaca uygun çalışma alanları sunar."
-        />
-        <div className={styles.audienceGrid}>
-          <article>
-            <span><Heart /></span>
-            <p className={styles.eyebrow}>ETKİNLİK SAHİPLERİ</p>
-            <h3>Anılarınızı tek deneyimde birleştirin.</h3>
-            <p>QR kartları, dijital davetiye, misafir yüklemeleri, özel albüm ve profesyonel çekim seçeneklerini birlikte kullanın.</p>
-            <Link href="/urunlerimiz">Ürünleri keşfet <ArrowRight size={16} /></Link>
-          </article>
-          <article>
-            <span><Building2 /></span>
-            <p className={styles.eyebrow}>İŞLETMELER</p>
-            <h3>Dijital mağazanızdan operasyonunuza kadar yönetin.</h3>
-            <p>Hizmet kataloğunuzu yayınlayın, talepleri CRM’de takip edin; organizasyon, cari hesap ve finans süreçlerinizi tek panelde yönetin.</p>
-            <Link href="/isletmeler-icin">İşletme çözümlerini incele <ArrowRight size={16} /></Link>
-          </article>
-        </div>
-      </section>
-      <HomeProductLandingGrid />
-      <section id="deneyim" className={`${styles.section} ${styles.launchSection}`}>
-        <SectionHeading
-          eyebrow="ÜÇ ADIMDA SHINEQR"
-          title="Anı paylaşmak hiç bu kadar zarif olmamıştı."
-          text="Fiziksel QR kartından özel albümünüze uzanan kesintisiz bir deneyim."
-        />
-        <div className={styles.productScenes}>
-          {launchSteps.map((step, i) => (
-            <article className={styles.productScene} key={step.title}>
-              <div className={`${styles.productStage} ${step.className}`}>
-                <Image src={step.image} alt="" fill sizes="(max-width: 760px) 92vw, 380px" />
-                <span className={styles.sceneNumber}>0{i + 1}</span>
-              </div>
-              <div className={styles.sceneCopy}>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className={`${styles.section} ${styles.bentoSection}`}>
-        <SectionHeading
-          eyebrow="DENEYİMİN HER DETAYI"
-          title="Teknoloji görünmez. Anılar başrolde."
-          text="Etkinliğinizin tüm dijital dokunuşları tek, sade ve güvenli bir deneyimde."
-        />
-        <div className={styles.experienceGrid}>
-          <article className={styles.experienceCard}>
-            <div className={styles.experienceVisual}><Image src={albumDashboard} alt="ShineQR özel dijital albüm yönetim ekranı" fill sizes="(max-width: 760px) 92vw, 38vw" /></div>
-            <div className={styles.experienceCopy}><span>01</span><h3>Özel Dijital Albüm</h3><p>Tüm fotoğraf, video ve mesajlar yalnızca size ait tek bir albümde.</p></div>
-          </article>
-          <article className={styles.experienceCard}>
-            <div className={styles.experienceVisual}><Image src={qrCollection} alt="Kişiselleştirilebilir ShineQR QR tasarım koleksiyonu" fill sizes="(max-width: 760px) 92vw, 38vw" /></div>
-            <div className={styles.experienceCopy}><span>02</span><h3>Kişiselleştirilebilir QR Tasarımı</h3><p>Etkinliğinizin stilini masadaki ilk dokunuştan itibaren hissettirin.</p></div>
-          </article>
-          <article className={styles.experienceCard}>
-            <div className={styles.experienceVisual}><video className={styles.experienceVideo} autoPlay muted loop playsInline poster="/intro/shineqr-portrait-v2-final.jpg">
-              <source src="/intro/shineqr-portrait-v2.mp4" type="video/mp4" />
-            </video></div>
-            <div className={styles.experienceCopy}><span>03</span><h3>Temalı Karşılama Ekranları</h3><p>QR kartınızla aynı görsel dili taşıyan etkileyici mobil açılış.</p></div>
-          </article>
-        </div>
-        <div className={`${styles.bentoGrid} ${styles.bentoMiniGrid}`}>
-          {[
-            [Smartphone, "Uygulamasız kullanım"],
-            [Camera, "Fotoğraf ve video"],
-            [ShieldCheck, "Kontrollü erişim"],
-            [Download, "3 aylık saklama"],
-            [Heart, "Kişisel mesajlar"],
-          ].map(([Icon, title]) => (
-            <article className={`${styles.bentoCard} ${styles.bentoMini}`} key={title as string}>
-              <Icon size={22} strokeWidth={1.6} />
-              <h3>{title as string}</h3>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className={`${styles.section} ${styles.albumShowcase}`}>
-        <div className={styles.albumVisual}>
-          <Image src="/marketing/seher-muhammed-wedding-composition-v2.png" alt="ShineQR örnek düğün albümü" fill sizes="(max-width: 760px) 100vw, 58vw" />
-          <div className={styles.memoryCardOne}><Image src="/covers/couple-1.jpg" alt="Düğün anısı" fill sizes="180px" /></div>
-          <div className={styles.memoryCardTwo}><Image src="/covers/couple-2.jpg" alt="Düğün anısı" fill sizes="160px" /></div>
-        </div>
-        <div className={styles.albumCopy}>
-          <p className={styles.eyebrow}>ÖRNEK ALBÜM</p>
-          <h2>Her açıdan yaşayan bir hikâye.</h2>
-          <p className={styles.lead}>Sevdiklerinizin yakaladığı doğal anları, size özel dijital albümde yeniden keşfedin.</p>
-          <div className={styles.albumStats}>
-            <span><strong>Tek QR</strong> ile kolay paylaşım</span>
-            <span><strong>Tek albüm</strong> içinde tüm anılar</span>
-          </div>
-          <Link className={styles.primary} href="/wedding/oguz-hilal">Örnek Albümü Keşfet <ArrowRight size={17} /></Link>
-        </div>
-      </section>
-      <section className={`${styles.section} ${styles.homePricingSection}`}>
-        <SectionHeading eyebrow="PAKETLER" title="Anılarınız için doğru kapsam." text="Fiyatlar KDV dahildir; paket hakkı ve fiyatı satış anında kayıt altına alınır." />
-        <div className={`${styles.pricing} ${styles.homePricingGrid}`}>
-          {(Object.keys(PACKAGE_CATALOG) as PackageCode[]).map((code, index) => {
-            const plan = PACKAGE_CATALOG[code];
-            const packageFeatures = [
-              ...(plan.welcomeSignCount ? [`${plan.welcomeSignCount} karşılama panosu`] : []),
-              plan.uploadWindow === "event-day" ? "Etkinlik günü yükleme" : "7 gün yükleme süresi",
-              `${plan.includedEventCount} organizasyon kullanımı`,
-              ...(plan.secondEventPrintingIncluded ? ["İkinci organizasyon baskıları dahil"] : []),
-              ...(plan.digitalInvitationIncluded ? ["Dijital davetiye dahil"] : []),
-              "Uygulamasız misafir yüklemesi",
-              "Fotoğraf, video ve kişisel mesaj",
-              "Özel dijital albüm",
-              "Toplu indirme",
-            ];
-            return <article className={styles.priceCard} key={code}>
-              <p className={styles.eyebrow}>{index === 1 ? "EN ÇOK TERCİH EDİLEN" : `PLAN ${index + 1}`}</p>
-              <h3>{plan.name}</h3>
-              <div className={styles.price}>{new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(plan.grossPriceCents / 100)} <small>KDV dahil</small></div>
-              <div className={styles.packageHighlights} aria-label={`${plan.name} öne çıkan özellikler`}>
-                <span><strong>{plan.miniQrCount}</strong> Mini QR</span>
-                <span><strong>{(packageStorageLimit(plan) || 0) / GIB} GB</strong> Depolama</span>
-                <span><strong>{plan.digitalRetentionMonths} ay</strong> Saklama</span>
-              </div>
-              <p className={styles.packageIncludesLabel}>Pakete dahil</p>
-              <ul className={styles.packageFeatureList}>
-                {packageFeatures.map((feature) => <li key={feature}>{feature}</li>)}
-              </ul>
-              <Link className={index === 1 ? styles.primary : styles.ghost} href="/iletisim">Paketi görüşelim</Link>
-            </article>;
-          })}
-          {photographerPackage.active ? <article className={`${styles.priceCard} ${styles.photographerPriceCard}`}>
-            <div className={styles.photographerCardTop}>
-              <span className={styles.photographerCardIcon}><Camera size={22} aria-hidden="true" /></span>
-              <p className={styles.eyebrow}>BAĞIMSIZ PROFESYONEL HİZMET</p>
-            </div>
-            <h3>{photographerPackage.name}</h3>
-            <div className={styles.price}>
-              {new Intl.NumberFormat("tr-TR", {
-                style: "currency",
-                currency: "TRY",
-                maximumFractionDigits: 0,
-              }).format(photographerPackage.grossPriceCents / 100)}
-              <small>KDV dahil</small>
-            </div>
-            <p className={styles.packageIncludesLabel}>Hizmete dahil</p>
-            <ul>
-              <li>Profesyonel fotoğrafçı</li>
-              <li>Organizasyona özel çekim</li>
-              <li>Müşteri satın alma onayı</li>
-              <li>Kontrollü dijital teslim</li>
-              <li>Teslimat takibi ve onayı</li>
-              <li>Toplu indirme</li>
-              <li>{photographerPackage.digitalRetentionMonths} ay saklama</li>
-            </ul>
-            <Link className={styles.ghost} href="/fotografci-paketi">
-              Paketi incele <ArrowRight size={16} />
-            </Link>
-            <p className={styles.photographerCardNote}>QR paketlerinden bağımsız satın alınır.</p>
-          </article> : null}
-        </div>
-        <div className={styles.extrasSection}>
-          <div className={styles.extrasIntro}>
-            <span aria-hidden="true" />
-            <h3>EK ÜRÜNLER</h3>
-            <span aria-hidden="true" />
-            <p>Paketinizi ihtiyacınıza göre genişletin.</p>
-          </div>
-          <div className={styles.extrasRow}>
-            <div className={styles.extrasGrid}>
-            {[
-              [QrCode, "Ek Mini QR Kart"],
-              [LayoutDashboard, "Mini QR Kartı"],
-              [Presentation, "Ek Karşılama Tabelası"],
-              [HardDrive, "Ek Depolama"],
-              [Clock3, "İlave Saklama"],
-              [Mail, "Dijital Davetiye Eklentisi"],
-              [Palette, "Özel Tasarım"],
-              [Users, "İkinci Organizasyon"],
-            ].map(([Icon, title]) => (
-              <article className={styles.extraCard} key={title as string}>
-                <span className={styles.extraIcon}>
-                  <Icon size={27} strokeWidth={1.55} aria-hidden="true" />
-                </span>
-                <h4>{title as string}</h4>
-              </article>
-            ))}
-            </div>
-            <Link className={styles.ghost} href="/iletisim">
-              Teklif Al
-            </Link>
-          </div>
-          <p className={styles.extrasNote}>Ek ürünler paket fiyatına dahil değildir. KDV dahil güncel fiyatlar teklif sırasında paylaşılır.</p>
-        </div>
-        <div className={styles.centerAction}><Link className={styles.ghost} href="/paketler">Tüm paket detayları <ArrowRight size={16} /></Link></div>
-      </section>
+      <HomeBusinessDiscovery />
+      <HomeSteps />
+      <HomeInvitationGallery />
+      <HomePhysicalInvitations />
       <CtaBand />
     </MarketingShell>
   );
