@@ -15,14 +15,7 @@ import {
   type ProductCategory,
 } from "@/lib/product-collections";
 
-export function generateStaticParams() {
-  return Object.entries(catalogs).flatMap(([category, catalog]) =>
-    catalog.items.map((item) => ({
-      category,
-      product: productSlug(item.name),
-    })),
-  );
-}
+export const dynamic = "force-dynamic";
 
 export default async function ProductDetailPage({
   params,
@@ -36,7 +29,7 @@ export default async function ProductDetailPage({
     (candidate) => productSlug(candidate.name) === product,
   );
   if (category === "fiziksel-davetiyeler") {
-    const host = (await headers()).get("host");
+    const host = process.env.NODE_ENV === "development" ? (await headers()).get("host") : null;
     const physical = await (await storefrontPhysicalCatalog(host)).find(product);
     if (physical) {
       const detail = {

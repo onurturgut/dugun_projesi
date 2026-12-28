@@ -7,9 +7,9 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const slug = params.get("slug") ?? "";
   const index = params.get("index") ?? "";
-  const size = params.get("size");
+  const size = params.getAll("size").at(-1);
   if (!/^[a-z0-9-]{2,120}$/.test(slug) || !/^\d{1,4}$/.test(index) ||
-      (size !== "cover" && size !== "detail")) {
+      (size !== "cover" && size !== "detail" && size !== "thumb")) {
     return new Response(null, { status: 404 });
   }
   try {
