@@ -54,55 +54,6 @@
   backdrop-filter: blur(14px);
   transition: background-color 240ms ease, border-color 240ms ease;
 }
-.themeToggle {
-  position: relative;
-  display: inline-flex;
-  width: 58px;
-  height: 32px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px solid #d8c6b1;
-  border-radius: 999px;
-  background: #f8f7f4;
-  padding: 0 8px;
-  color: #8a6338;
-  cursor: pointer;
-  transition: background-color 220ms ease, border-color 220ms ease;
-}
-.themeToggle:focus-visible {
-  outline: 2px solid var(--gold);
-  outline-offset: 3px;
-}
-.themeToggle svg {
-  position: relative;
-  z-index: 1;
-}
-.themeThumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 3px 9px rgb(57 30 20 / 0.2);
-  transition: transform 220ms ease, background-color 220ms ease;
-}
-.themeMoon {
-  opacity: 0.48;
-}
-
-:global(html[data-marketing-theme="dark"]) .site {
-  --ivory: var(--brand-cloud-200);
-  --champagne: var(--brand-mist-300);
-  --burgundy: var(--brand-navy-900);
-  --deep: var(--brand-navy-900);
-  --gold: var(--brand-navy-700);
-  --ink: var(--brand-navy-900);
-  background: var(--ivory);
-  color: var(--ink);
-}
 :global(html[data-marketing-theme="dark"]) .header {
   background: rgb(21 19 17 / 0.92);
   border-color: #342d26;
@@ -115,23 +66,6 @@
   background: #211d19;
   border-color: #40362c;
 }
-:global(html[data-marketing-theme="dark"]) .themeToggle {
-  background: #2a241e;
-  border-color: #5b4938;
-  color: #e4c489;
-}
-:global(html[data-marketing-theme="dark"]) .themeThumb {
-  background: #b98b4c;
-  transform: translateX(26px);
-}
-:global(html[data-marketing-theme="dark"]) .themeSun {
-  opacity: 0.48;
-}
-:global(html[data-marketing-theme="dark"]) .themeMoon {
-  color: #17130f;
-  opacity: 1;
-}
-:global(html[data-marketing-theme="dark"]) .premiumHero,
 :global(html[data-marketing-theme="dark"]) .themeShowcaseSection {
   background: #151311;
 }
@@ -139,11 +73,6 @@
 :global(html[data-marketing-theme="dark"]) .soft {
   background: #1b1815;
 }
-:global(html[data-marketing-theme="dark"]) .partnerStrip {
-  background: #100f0e;
-  border-color: #312a24;
-}
-:global(html[data-marketing-theme="dark"]) .premiumHero + .partnerStrip span,
 :global(html[data-marketing-theme="dark"]) .lead,
 :global(html[data-marketing-theme="dark"]) .perks,
 :global(html[data-marketing-theme="dark"]) .themeStageCopy > p:last-of-type,
@@ -356,7 +285,6 @@
   grid-template-columns: minmax(420px, 0.88fr) minmax(560px, 1.12fr);
   align-items: center;
   overflow: hidden;
-  background: #ffffff;
 }
 .premiumHero .heroCopy {
   padding-block: 90px;
@@ -1249,55 +1177,91 @@
 }
 .contactLayout {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
-  gap: 24px;
-  max-width: 1120px;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 80px);
+  width: min(1160px, 90%);
+  padding-block: clamp(42px, 6vw, 88px);
   margin: auto;
+}
+.contactAside h1 {
+  margin: 0;
+  font-size: clamp(48px, 5.4vw, 78px);
+  line-height: 1.05;
+  letter-spacing: -.045em;
+}
+.contactAside p {
+  margin: 18px 0 12px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--brand-muted);
+}
+.contactAside a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  color: var(--brand-accent-text);
+  font-weight: 700;
+}
+.contactAside img {
+  display: block;
+  margin-top: 24px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.65;
+  object-fit: cover;
+  border-radius: 18px;
 }
 .contactForm {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  padding: 28px;
-  background: #ffffff;
-  border: 1px solid #e1d2c1;
-  border-radius: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  padding: clamp(24px, 3vw, 40px);
+  background: var(--brand-raised);
+  border: 1px solid var(--brand-border);
+  border-radius: 20px;
 }
 .contactForm label {
   display: grid;
   gap: 7px;
-  color: #665c55;
-  font-size: 12px;
+  color: var(--brand-ink);
+  font-size: 14px;
+  font-weight: 650;
 }
 .contactForm input,
 .contactForm select,
 .contactForm textarea {
   width: 100%;
-  border: 1px solid #d8c8b7;
-  border-radius: 5px;
-  background: var(--brand-cloud-200);
-  min-height: 48px;
-  padding: 12px;
-  color: var(--ink);
-  font: inherit;
+  min-width: 0;
+  border: 1px solid #cfcac1;
+  border-radius: 10px;
+  background: var(--brand-surface);
+  min-height: 50px;
+  padding: 12px 14px;
+  color: var(--brand-ink);
+  font-size: 15px;
+  font-weight: 400;
 }
-.contactForm select {
-  background-color: rgb(255 255 255 / 0.78);
-  -webkit-backdrop-filter: blur(14px) saturate(125%);
-  backdrop-filter: blur(14px) saturate(125%);
+.contactForm :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--brand-accent-text);
+  outline-offset: 2px;
 }
-.contactForm select option {
-  background: #ffffff;
-  color: #2d221d;
+.contactError {
+  grid-column: 1/-1;
+  margin: 0;
+  color: #9e2f2f;
+  font-size: 14px;
 }
-:global(html[data-marketing-theme="dark"]) .contactForm select {
-  border-color: rgb(255 255 255 / 0.16);
-  background-color: rgb(24 22 21 / 0.78);
-  color: #f5eee8;
+.contactForm button, .success button {
+  grid-column: 1/-1;
+  min-height: 50px;
+  border-radius: 10px;
+  font-size: 15px;
 }
-:global(html[data-marketing-theme="dark"]) .contactForm select option {
-  background: #1d1a19;
-  color: #f5eee8;
+.contactForm button:disabled {
+  cursor: wait;
+  opacity: .7;
 }
 
 /* Fluid media and narrow-screen safeguards shared by marketing pages. */
@@ -1314,12 +1278,12 @@
   max-width: 100%;
 }
 
-@media (min-width: 761px) and (max-width: 1050px) {
+@media (min-width: 761px) and (max-width: 960px) {
   .contactLayout {
-    grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr);
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
   }
   .contactForm {
-    padding: 24px;
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1328,10 +1292,10 @@
   .contactForm {
     grid-template-columns: 1fr;
   }
-  .contactForm,
-  .contactAside {
+  .contactForm {
     padding: 22px;
   }
+  .contactAside img { display: none; }
   .contactForm select,
   .contactForm input,
   .contactForm textarea {
@@ -1344,8 +1308,7 @@
 }
 
 @media (max-width: 420px) {
-  .contactForm,
-  .contactAside {
+  .contactForm {
     padding: 18px;
   }
 }
@@ -1360,9 +1323,6 @@
   }
   .headerCta {
     display: none;
-  }
-  .themeToggle {
-    width: 54px;
   }
   .premiumHero .heroCopy,
   .heroCopy {
@@ -1401,31 +1361,18 @@
   }
 }
 
-/* The approved brand is light-only; saved dark preferences retain a var(--brand-cloud-200) canvas. */
 :global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel,
 :global(html[data-marketing-theme="dark"]) .mobileNavPanel nav,
-:global(html[data-marketing-theme="dark"]) .mobileNav > div,
-:global(html[data-marketing-theme="dark"]) .pageHero,
-:global(html[data-marketing-theme="dark"]) .photographerScopeGrid article {
+:global(html[data-marketing-theme="dark"]) .mobileNav > div {
   border-color: #e7e3db !important;
   background: #ffffff !important;
   color: #1d2529 !important;
   box-shadow: 0 12px 34px rgb(29 37 41 / 7%);
 }
-:global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel nav a,
-:global(html[data-marketing-theme="dark"]) .pageHero p,
-:global(html[data-marketing-theme="dark"]) .photographerScopeGrid h2,
-:global(html[data-marketing-theme="dark"]) .photographerScopeGrid ul {
+:global(html[data-marketing-theme="dark"]) .mobileNav .mobileNavPanel nav a {
   color: #1d2529 !important;
 }
 
-/* Ciragan-inspired ShineQR brand layer: var(--brand-cloud-200) canvas, navy actions, gold detail. */
-.site,
-:global(html[data-marketing-theme="dark"]) .site {
-  color-scheme: light;
-  background: #ffffff;
-  color: #1d2529;
-}
 .header,
 :global(html[data-marketing-theme="dark"]) .header {
   background: rgb(255 255 255 / .94);
@@ -1439,16 +1386,13 @@
 .nav a:hover {
   color: #1d2529;
 }
-.premiumHero,
 .hero,
 .section,
 .soft,
 .themeShowcaseSection,
 .partnerStrip,
-:global(html[data-marketing-theme="dark"]) .premiumHero,
 :global(html[data-marketing-theme="dark"]) .themeShowcaseSection,
-:global(html[data-marketing-theme="dark"]) .soft,
-:global(html[data-marketing-theme="dark"]) .partnerStrip {
+:global(html[data-marketing-theme="dark"]) .soft {
   background-color: #ffffff;
 }
 .premiumHero h1,
@@ -1477,15 +1421,11 @@
 .ghost:hover {
   background: #f8f7f4;
 }
-.contactAside {
-  background: #1d2529;
-}
 .experienceVisual,
 .bentoCard {
   border-color: #e7e3db;
   box-shadow: 0 12px 34px rgb(29 37 41 / 7%);
 }
-.themeToggle:focus-visible,
 .headerCta:focus-visible,
 .primary:focus-visible,
 .ghost:focus-visible {
@@ -1641,7 +1581,6 @@
     padding-inline: 10px;
   }
   .logo img { width: 88px; }
-  .themeToggle { width: 48px; }
   .premiumHero .heroCopy,
   .heroCopy,
   .section,
@@ -1663,34 +1602,46 @@
 .fullField {
   grid-column: 1/-1;
 }
-.contactAside {
-  padding: 35px;
-  border-radius: 10px;
-  color: #fff6ec;
-  background: linear-gradient(150deg, #2f090f, #6a1623);
-  position: relative;
-  overflow: hidden;
-}
-.contactAside h2 {
-  font-size: 38px;
-  margin-top: 12px;
-}
-.contactAside p {
-  color: #e9d9cf;
-  line-height: 1.7;
-}
-.contactAside a {
-  color: #f2cf8e;
-}
 .success {
-  padding: 50px;
-  background: #ffffff;
-  border: 1px solid #e1d2c1;
-  border-radius: 10px;
+  width: min(420px, calc(100% - 32px));
+  max-height: 90dvh;
+  margin: auto;
+  padding: clamp(24px, 5vw, 42px);
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  border: 1px solid var(--brand-border);
+  border-radius: 22px;
   text-align: center;
 }
-.success svg {
-  color: var(--gold);
+.success::backdrop {
+  background: rgb(29 37 41 / 52%);
+  backdrop-filter: blur(5px);
+}
+.success span {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 18px;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  color: #236a47;
+  background: #e2f4e9;
+}
+.success h2 {
+  font-size: 36px;
+  line-height: 1.1;
+}
+.success p {
+  margin: 14px 0 26px;
+  line-height: 1.6;
+  color: var(--brand-muted);
+}
+.success button { width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .success[open] { animation: contactEnter .25s ease-out; }
+  @keyframes contactEnter {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+  }
 }
 .modalBackdrop {
   position: fixed;
@@ -1753,6 +1704,32 @@
   background: linear-gradient(135deg, #101a22 0%, var(--brand-navy-900) 52%, #394b55 100%);
   color: var(--brand-cloud-200);
 }
+.softEdges {
+  --fade-height: clamp(88px, 9vw, 144px);
+  position: relative;
+  overflow: hidden;
+  padding-block: calc(var(--fade-height) + 44px);
+}
+.softEdges::before,
+.softEdges::after {
+  content: "";
+  position: absolute;
+  inset-inline: -40px;
+  height: calc(var(--fade-height) + 40px);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(255 255 255 / 35%) calc(var(--fade-height) * .4),
+    var(--brand-cloud-200) calc(var(--fade-height) - 22px)
+  );
+  filter: blur(14px);
+  pointer-events: none;
+}
+.softEdges::before {
+  top: -40px;
+  transform: scaleY(-1);
+}
+.softEdges::after { bottom: -40px; }
 .ctaBand .eyebrow { color: #e9b96f; }
 .ctaBand h2 {
   font-size: clamp(43px, 5vw, 68px);
@@ -2101,10 +2078,6 @@
   .mobileNav {
     grid-column: 3;
   }
-  .themeToggle {
-    grid-column: 4;
-    width: 54px;
-  }
   .premiumHero,
   .hero,
   .premiumHero .heroCopy,
@@ -2164,7 +2137,6 @@
   position: relative;
   display: block;
   overflow: visible;
-  background: #faf8f4;
   text-align: center;
 }
 .premiumHero .heroCopy {
@@ -2206,6 +2178,57 @@
   animation: scrollPulse 1.8s ease-in-out infinite;
 }
 
+:global(html[data-marketing-theme="dark"]) .site {
+  --gold: var(--brand-accent-text);
+}
+:global(html[data-marketing-theme="dark"]) :is(.premiumHero, .section, .pageHero, .soft, .themeShowcaseSection) {
+  background: transparent;
+}
+:global(html[data-marketing-theme="dark"]) :is(.premiumHero, .pageHero, .section, .contactLayout)
+  :is(h1, h2, h3, .eyebrow, .experienceCopy span) {
+  color: var(--brand-ink);
+}
+:global(html[data-marketing-theme="dark"]) :is(.lead, .heroScrollCue, .perks, .experienceCopy p,
+  .sectionHeading > p:last-child, .faqList p, .split p, .useEditorialCard p, .modal p,
+  .featureCard p, .partnerCard p, .stepCard p, .checkList p, .photographerScopeGrid ul, .notice) {
+  color: var(--brand-muted);
+}
+:global(html[data-marketing-theme="dark"]) .heroScrollCue i {
+  background: linear-gradient(var(--brand-muted), transparent);
+}
+:global(html[data-marketing-theme="dark"]) :is(.primary, .ctaBand .primary) {
+  background: var(--brand-strong);
+  color: #111730;
+}
+:global(html[data-marketing-theme="dark"]) :is(.primary, .ctaBand .primary):hover {
+  background: #ffeacc;
+}
+:global(html[data-marketing-theme="dark"]) .ghost {
+  color: var(--brand-ink);
+  border-color: var(--brand-border);
+  background: rgb(16 23 53 / .74);
+}
+:global(html[data-marketing-theme="dark"]) .ghost:hover { background: var(--brand-raised); }
+:global(html[data-marketing-theme="dark"]) :is(.bentoCard, .photographerScopeGrid article,
+  .featureCard, .partnerCard, .stepCard, .notice, .emptyState, .photographerPackage) {
+  border-color: var(--brand-border);
+  background: var(--brand-surface);
+}
+:global(html[data-marketing-theme="dark"]) :is(.faqList, .faqList details, .useEditorialGrid, .useEditorialCard) {
+  border-color: var(--brand-border);
+}
+:global(html[data-marketing-theme="dark"]) .contactError { color: #ffbfc1; }
+:global(html[data-marketing-theme="dark"]) .contactForm :is(input, textarea, select) { border-color: var(--brand-border); }
+:global(html[data-marketing-theme="dark"]) .ctaBand {
+  background: transparent;
+  color: var(--brand-ink);
+}
+:global(html[data-marketing-theme="dark"]) .softEdges::before,
+:global(html[data-marketing-theme="dark"]) .softEdges::after {
+  content: none;
+}
+:global(html[data-marketing-theme="dark"]) .footer { background: transparent; }
+
 .premiumHero + .partnerStrip {
   position: relative;
   isolation: isolate;
@@ -2220,6 +2243,9 @@
   box-shadow: 0 24px 70px rgb(22 17 13 / .16);
   color: #fffaf0;
   text-align: center;
+}
+:global(html[data-marketing-theme="dark"]) .premiumHero + .partnerStrip {
+  background: var(--gradient-page);
 }
 .partnerGlow {
   position: absolute;

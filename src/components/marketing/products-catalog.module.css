@@ -9,8 +9,18 @@
 .catalog {
   min-height: calc(100dvh - 64px);
   padding: 40px max(5vw, calc((100vw - 1240px) / 2)) 100px;
-  background: #faf9f6;
 }
+:global(html[data-marketing-theme="dark"]) .page {
+  --ink: var(--brand-ink);
+  --muted: var(--brand-muted);
+  --line: var(--brand-border);
+}
+:global(html[data-marketing-theme="dark"]) .page .cardBody > p { color: var(--brand-muted); }
+:global(html[data-marketing-theme="dark"]) .page .tags span {
+  background: var(--brand-raised);
+  color: var(--brand-ink);
+}
+:global(html[data-marketing-theme="dark"]) .page .filters select:hover { background: var(--brand-raised); }
 .catalog h1, .collectionHeading h2, .empty h2 {
   margin: 0;
   font-family: var(--font-display);

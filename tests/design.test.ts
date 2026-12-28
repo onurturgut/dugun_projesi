@@ -51,7 +51,28 @@ import {
   weddingTemplates,
 } from "../src/lib/wedding-templates";
 import { weddingPhoneMockups } from "../src/lib/wedding-phone-mockups";
+import { guestPageSlug, invitationShareUrl, publishedInvitationSlug } from "../src/lib/invitation-url";
 import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, digitalInvitationThemes, invitationGalleryBelongsToWedding, invitationRsvpUrl, invitationTextPresent, priceSnapshotIncludesDigitalInvitation } from "../src/lib/digital-invitation";
+
+test("invitation links use published Turkish names and distinguish couples", () => {
+  const id = "12345678-abcd-4000-8000-000000000000";
+  const event = {
+    id, slug: `davet-${id}`, bride_name: "Eski", groom_name: "İsim",
+    upload_enabled: false,
+    digital_invitation: {
+      ...defaultDigitalInvitationContent,
+      status: "published" as const, template_version: 1, updated_at: "", updated_by: "",
+      content: defaultDigitalInvitationContent,
+      published_content: { ...defaultDigitalInvitationContent, bride_name: "İpek Su", groom_name: "Çağrı" },
+    },
+  };
+  const slug = "ipek-su-cagri-12345678abcd";
+  assert.equal(guestPageSlug(event), slug);
+  assert.equal(invitationShareUrl(event), `https://www.shineqr.com/wedding/${slug}`);
+  assert.equal(guestPageSlug({ ...event, slug: "ozel-adres" }), "ozel-adres");
+  assert.equal(guestPageSlug({ ...event, digital_invitation: undefined }), event.slug);
+  assert.notEqual(publishedInvitationSlug({ ...event, id: "87654321-abcd-4000-8000-000000000000" }), slug);
+});
 
 test("physical invitation form keeps every control wired and separates parent names", () => {
   const source = readFileSync("src/components/marketing/ProductDetail.tsx", "utf8");

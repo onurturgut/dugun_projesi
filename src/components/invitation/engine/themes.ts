@@ -216,6 +216,23 @@ export function resolveInvitationTheme(key: string) {
   return themesByKey.get(key);
 }
 
+// Legacy renderers use the same cover assets and palette as the share renderer.
+export const legacyCoverArt = {
+  botanical: {
+    paper: "#fffaf8", ink: "#9e5268", accent: "#73806d",
+    displayFont: "script", image: "/digital-invitation/botanical/floral-oval.png",
+    motif: "/digital-invitation/botanical/rose-garland.png",
+  },
+  "bluebell-timeless": {
+    paper: "#f7f5ef", ink: "#263f63", accent: "#526c94",
+    displayFont: "script", image: "/digital-invitation/bluebell/bluebell-watercolor.png",
+  },
+  "altin-damask": {
+    paper: "#f7f0e5", ink: "#2f2018", accent: "#9b742d",
+    displayFont: "serif", image: "/digital-invitation/altin-damask/invitation-background.png",
+  },
+} as const;
+
 export function resolvePhysicalInvitationTheme(product: {
   collection: string;
   code: string;

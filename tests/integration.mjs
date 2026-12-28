@@ -395,6 +395,7 @@ try {
         MONGODB_URI: mongoUri,
         MONGODB_DB: dbName,
         NEXT_DIST_DIR: ".next-test",
+        ...(process.argv.includes("--invitation-share-only") ? { NEXT_PUBLIC_APP_URL: base } : {}),
         SHINEQR_ONLINE_PAYMENT_URL: "https://pay.example.test/?order={order_number}&amount={gross_cents}",
         R2_ACCOUNT_ID: "test",
         R2_ACCESS_KEY_ID: "test",
@@ -423,6 +424,113 @@ try {
   }
   assert.ok(ready, "Test server did not start");
   console.log(`Test server ready: ${base}`);
+
+  if (process.argv.includes("--invitation-share-only")) {
+    const platform = await login("platform-test");
+    const id = randomUUID();
+    const slug = `davet-${id}`;
+    const studio = `/admin/weddings/${id}/digital-invitation`;
+    await db.collection("weddings").insertOne({
+      id, slug, lifecycle_status: "upcoming", digital_invitation_access: { granted: true },
+      bride_name: "İpek Su", groom_name: "Çağrı", event_type: "Düğün",
+      upload_enabled: false, partner_id: "platform", cover_images: [],
+    });
+    const content = {
+      theme_id: "eko-40301-v2", event_date: "2030-06-14", event_time: "19:30",
+      venue: "Test", map_url: "", message: "Sizi bekliyoruz.",
+    };
+    const draft = (await call(studio, "PUT", content, platform)).data;
+    assert.equal(draft.share.published, false);
+    assert.equal((await fetch(base + draft.share.image)).status, 401);
+    assert.equal((await fetch(base + draft.share.image, { headers: { cookie: platform } })).status, 200);
+    assert.equal(objects.size, 0);
+    const publish = async () => (await call(studio + "/publish", "POST", {}, platform)).data.share;
+    const share = await publish();
+    assert.equal(share.title, "İpek Su & Çağrı | Düğün Davetiyesi");
+    assert.equal(share.description, content.message);
+    assert.equal(objects.size, 1);
+    assert.equal((await publish()).image, share.image);
+    assert.equal(objects.size, 1);
+    const { default: sharp } = await import("sharp");
+    const image = await fetch(share.image);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get("content-type"), "image/png");
+    assert.match(image.headers.get("cache-control"), /immutable/);
+    const bytes = Buffer.from(await image.arrayBuffer());
+    const { width, height } = await sharp(bytes).metadata();
+    assert.deepEqual([width, height], [1200, 630]);
+    assert.deepEqual([...objects.values()][0].body, bytes);
+    const fields = {
+      "og:title": share.title, "og:description": share.description,
+      "og:image": share.image, "og:image:width": "1200", "og:image:height": "630",
+      "og:image:alt": share.alt, "og:url": share.url, "og:site_name": "ShineQR",
+      "og:type": "website", "og:locale": "tr_TR", "twitter:card": "summary_large_image",
+      "twitter:title": share.title, "twitter:description": share.description, "twitter:image": share.image,
+    };
+    for (const agent of ["WhatsApp/2.24", "TelegramBot (like TwitterBot)", "facebookexternalhit/1.1", "Twitterbot/1.0"]) {
+      for (const path of [new URL(share.url).pathname, `/invitation/${slug}`]) {
+        const response = await fetch(base + path, { headers: { "User-Agent": agent } });
+        assert.equal(response.status, 200);
+        const head = (await response.text()).split("</head>")[0].replaceAll("&amp;", "&");
+        for (const [field, value] of Object.entries(fields)) {
+          const tag = head.match(new RegExp(`<meta (?:property|name)="${field}" content="([^"]*)"`));
+          assert.equal(tag?.[1], value, `${agent} ${path} ${field}`);
+        }
+      }
+    }
+    console.log("PASS: anonymous PNG, R2 and all metadata for four crawlers on both routes");
+    const legacy = await fetch(`${base}/invitation/${slug}/opengraph-image`);
+    assert.deepEqual(Buffer.from(await legacy.arrayBuffer()), bytes);
+    const changed = (await call(studio, "PUT", { ...content, bride_name: "Zerrin", event_date: "2030-07-01" }, platform)).data;
+    assert.equal(changed.share.image, share.image);
+    const updated = await publish();
+    assert.notEqual(updated.image, share.image);
+    assert.equal(objects.size, 2);
+    const regenerated = (await call(studio + "/share", "POST", {}, platform)).data.share;
+    assert.notEqual(regenerated.image, updated.image);
+    assert.equal(objects.size, 2);
+    assert.equal((await fetch(updated.image, { redirect: "manual" })).headers.get("location"), regenerated.image);
+    const { chromium } = await import("@playwright/test");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+      await page.context().addCookies([{ name: "wm_session", value: platform.split("=")[1], url: base }]);
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto(`${base}/admin/${id}/invitation`, { timeout: 60_000 });
+      const consent = page.getByRole("button", { name: "Yalnızca zorunlu", exact: true });
+      if (await consent.isVisible()) await consent.click();
+      const button = page.getByRole("button", { name: "Bağlantı Paylaşım Önizlemesi" });
+      await button.click({ timeout: 30_000 });
+      const dialog = page.getByRole("dialog", { name: "Bağlantı Paylaşım Önizlemesi" });
+      await dialog.waitFor();
+      const preview = dialog.locator("img");
+      await page.waitForFunction(() => document.querySelector("dialog[open] img")?.naturalWidth === 1200);
+      assert.equal(await preview.getAttribute("alt"), regenerated.alt);
+      assert.ok((await dialog.textContent()).includes(regenerated.title));
+      await dialog.getByRole("button", { name: "Bağlantıyı kopyala" }).click();
+      await page.waitForFunction(async url => (await navigator.clipboard.readText()) === url, regenerated.url);
+      await dialog.getByRole("button", { name: "Telegram" }).click();
+      await dialog.getByRole("button", { name: "Open Graph" }).click();
+      for (const width of [1440, 1024, 768, 430, 390, 360, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), `Overflow at ${width}`);
+        if ([1440, 390, 320].includes(width))
+          await page.screenshot({ path: `output/design-qa/invitation-share/${width}-preview.png` });
+      }
+      await page.keyboard.press("Escape");
+      await page.getByLabel("Diğer işlemler").click();
+      await button.click();
+      await dialog.getByRole("button", { name: "Görseli yeniden oluştur" }).click();
+      await page.waitForFunction(url => document.querySelector("dialog[open] img")?.src !== url, regenerated.image);
+      console.log("PASS: editor previews, copy and regeneration at desktop and mobile widths");
+    } finally {
+      await browser.close();
+    }
+    await db.collection("weddings").updateOne({ id }, { $set: { lifecycle_status: "archived" } });
+    assert.equal((await fetch(regenerated.image)).status, 404);
+    console.log("PASS: private drafts, stable cache, republishing, manual refresh and archive");
+    break integration;
+  }
 
   if (process.argv.includes("--temporary-business-only")) {
     await verifyTemporaryBusiness(db);
@@ -607,15 +715,33 @@ try {
       bride_name: "Deniz", groom_name: "Eren", event_date: "2030-06-15",
       event_time: "19:30", venue: "Test Salonu",
     };
-    await call("/admin/invitation-drafts", "PUT", {
+    const { data: originalDraft } = await call("/admin/invitation-drafts", "PUT", {
       id: draftId, content: { ...invitation, theme_id: "eko-40301-v2", map_url: "" },
     }, invitationCustomer);
+    const draftPath = "/admin/invitation-drafts";
+    const readDraft = async (cookie) =>
+      (await call(`${draftPath}?id=${draftId}`, "GET", undefined, cookie)).data.items;
+    assert.deepEqual(await readDraft(secondCustomer), []);
+    assert.deepEqual(await readDraft(invitationCustomer), [originalDraft]);
+    const edit = {
+      id: draftId,
+      expected_updated_at: originalDraft.updated_at,
+      section: "families",
+      content: { ...originalDraft.content, bride_family: "Test Ailesi" },
+    };
+    await call(draftPath, "PUT", edit, secondCustomer, 409);
+    await call(draftPath, "PUT", edit, invitationCustomer);
+    await call(draftPath, "PUT", edit, invitationCustomer, 409);
+    const [editedDraft] = await readDraft(invitationCustomer);
+    assert.equal(editedDraft.section, "families");
+    assert.equal(editedDraft.content.bride_family, "Test Ailesi");
     const invitationCheckout = {
       ...checkout, idempotency_key: randomUUID(), invitation_draft_id: draftId,
       customer: { ...checkout.customer, email: invitationEmail },
     };
     delete invitationCheckout.organization;
     const { data: { order: invitationOrder } } = await call("/checkout/orders", "POST", invitationCheckout, invitationCustomer, 201);
+    await call(draftPath, "PUT", { ...edit, expected_updated_at: editedDraft.updated_at }, invitationCustomer, 409);
     await call(`/admin/checkout-orders/${invitationOrder.id}`, "POST", { reference: "BANKA-TEST-3" }, admin);
     const { data: invitationEvent } = await call("/checkout/invitation-organization", "POST", {
       draft_id: draftId, title: "Deniz&Eren", ...invitation,
@@ -625,6 +751,13 @@ try {
     assert.equal((await call(studio, "GET", undefined, await login(invitationEmail))).data.status, "draft");
     assert.equal((await call(`${studio}/publish`, "POST", {}, invitationCustomer)).data.status, "published");
     const published = (await call(studio, "GET", undefined, invitationCustomer)).data;
+    const namedSlug = `deniz-eren-${invitationEvent.id.slice(0, 13).replace("-", "")}`;
+    const guest = (await call(`/weddings/slug/${namedSlug}`)).data;
+    assert.equal(guest.id, invitationEvent.id);
+    assert.equal(guest.invitation_only, true);
+    assert.deepEqual((await call(`/weddings/slug/davet-${invitationEvent.id}`)).data, guest);
+    const qr = await fetch(`${base}/q/${invitationEvent.id}`, { redirect: "manual" });
+    assert.equal(new URL(qr.headers.get("location")).pathname, `/wedding/${namedSlug}`);
     const invitationOwner = await db.collection("users").findOne({ email: invitationEmail });
     assert.equal(invitationEvent.id, invitationOrder.id);
     const memoryPurchase = async (cookie, email) => {
@@ -791,6 +924,23 @@ try {
   await new Promise((r) => setTimeout(r, 15000));
   const platform = await login("platform-test");
   const finance = await login("finance-test");
+  const contact = {
+    id: randomUUID(), name: "Test Kullanıcı", email: "test@example.com",
+    phone: "0530 123 45 67", subject: "Teknik destek", message: "İletişim testi",
+  };
+  await call("/contact", "POST", { ...contact, phone: "" }, undefined, 400);
+  await call("/contact", "POST", { ...contact, message: "  " }, undefined, 400);
+  await call("/contact", "POST", contact, undefined, 201);
+  await call("/contact", "POST", contact, undefined, 200);
+  await call("/admin/messages", "GET", undefined, undefined, 401);
+  await call("/admin/messages", "GET", undefined, finance, 403);
+  await call("/admin/messages", "GET", undefined, cartCustomer, 403);
+  const inbox = (await call("/admin/messages", "GET", undefined, platform)).data;
+  assert.equal(inbox.items.length, 1);
+  assert.equal(inbox.items[0].phone, "905301234567");
+  assert.equal(inbox.items[0].message, contact.message);
+  assert.equal("ip_key" in inbox.items[0], false);
+  assert.equal(await db.collection("audit_logs").countDocuments({ action: "contact.received" }), 1);
   // Full business onboarding: draft assets, storefront, profile and catalog
   // must be created together without leaving partial tenant records.
   const onboardingPartnerId = randomUUID();

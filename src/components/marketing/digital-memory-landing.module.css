@@ -6,6 +6,26 @@
   color: var(--ink);
   background: #fff;
 }
+:global(html[data-marketing-theme="dark"]) .page {
+  --ink: var(--brand-ink);
+  --muted: var(--brand-muted);
+  --line: var(--brand-border);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.experience, .featureStrip, .stepList article, .formatGrid article) {
+  background: var(--brand-surface);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.heroVisual, .previewCard, .phoneStage) { color: #1d2529; }
+:global(html[data-marketing-theme="dark"]) .page .productNav a[data-active] {
+  color: var(--brand-canvas);
+  background: var(--brand-strong);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.collectionCta, .actions) a {
+  border-color: var(--brand-strong);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.collectionCta, .actions) a:first-child {
+  color: var(--brand-canvas);
+  background: var(--brand-strong);
+}
 .productNav {
   display: flex;
   max-width: 1440px;

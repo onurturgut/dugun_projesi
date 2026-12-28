@@ -7,7 +7,7 @@ import { BotanicalInvitation } from "./BotanicalInvitation";
 import { AltinDamaskInvitation } from "./AltinDamaskInvitation";
 
 import { InvitationEngine } from "./engine/InvitationEngine";
-import { resolveInvitationTheme } from "./engine/themes";
+import { legacyCoverArt, resolveInvitationTheme } from "./engine/themes";
 
 type RendererProps = {
   content: DigitalInvitationContent;
@@ -64,10 +64,10 @@ function LegacyInvitationRenderer({
       ? <AltinDamaskInvitation content={content} />
       : <BotanicalInvitation content={content} />;
   const loadingBackground = content.theme_id === "bluebell-timeless"
-    ? "/digital-invitation/bluebell/bluebell-watercolor.png"
+    ? legacyCoverArt["bluebell-timeless"].image
     : content.theme_id === "altin-damask"
-      ? "/digital-invitation/altin-damask/invitation-background.png"
-      : "/digital-invitation/botanical/floral-oval.png";
+      ? legacyCoverArt["altin-damask"].image
+      : legacyCoverArt.botanical.image;
 
   return <div style={{ position: "relative" }}>
     {introVisible ? <div ref={introRef} style={{position:preview ? "absolute" : "fixed",inset:preview ? "0 0 auto" : 0,zIndex:9999,width:"100%",height:preview ? 950 : undefined,minWidth:0,minHeight:preview ? 0 : "100svh",display:"grid",placeItems:"center",padding:preview ? 24 : "clamp(20px,6vw,56px)",boxSizing:"border-box",backgroundColor:content.theme_id === "bluebell-timeless" ? "#f7f5ef" : "#fff7f5",backgroundImage:`url(${loadingBackground})`,backgroundRepeat:"no-repeat",backgroundPosition:"center",backgroundSize:"cover",color:"#263f63",textAlign:"center",overflow:"hidden"}}>

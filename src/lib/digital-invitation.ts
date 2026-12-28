@@ -64,9 +64,15 @@ export type DigitalInvitationContent = {
   cover_name_color?: string;
 };
 
+export const invitationEditorSections = [
+  "cover", "families", "location", "program", "menu", "rsvp", "gallery", "more",
+] as const;
+export type InvitationEditorSection = (typeof invitationEditorSections)[number];
+
 export type CustomerInvitationDraft = {
   id: string;
   content: DigitalInvitationContent;
+  section?: InvitationEditorSection;
   updated_at: string;
   order?: {
     status: "awaiting_transfer" | "awaiting_3d" | "paid" | "cancelled";
@@ -197,6 +203,27 @@ export function priceSnapshotIncludesDigitalInvitation(value?: {
 
 export function invitationTextPresent(value?: string | null) {
   return Boolean(value?.trim());
+}
+
+export function invitationSnapshot(event: Pick<import("./models").Wedding,
+  "digital_invitation" | "bride_name" | "groom_name" | "event_type"
+>, published: boolean) {
+  const record = event.digital_invitation;
+  if (!record) return null;
+  const content = (published ? record.published_content : null) ?? record.content;
+  return {
+    ...defaultDigitalInvitationContent,
+    bride_name: event.bride_name || "",
+    groom_name: event.groom_name || "",
+    event_type: event.event_type || "",
+    event_date: record.event_date,
+    event_time: record.event_time,
+    venue: record.venue,
+    map_url: record.map_url,
+    message: record.message,
+    theme_id: record.theme_id ?? defaultDigitalInvitationContent.theme_id,
+    ...content,
+  };
 }
 
 export function invitationRsvpUrl(

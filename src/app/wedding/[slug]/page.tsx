@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { PublishedInvitation } from "@/app/invitation/[slug]/PublishedInvitation";
+import { guestPageSlug } from "@/lib/invitation-url";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Wedding } from "@/lib/api";
@@ -29,7 +32,7 @@ function WeddingExperience({ slug }: { slug: string }) {
       signal.addEventListener("abort", cancel, { once: true });
       const timeout = setTimeout(cancel, 12000);
       try {
-        return await api<Wedding & { digital_memory_collection?: string }>(
+        return await api<Wedding & { digital_memory_collection?: string; invitation_only?: boolean }>(
           `/weddings/slug/${slug}`,
           {
             signal: controller.signal,
@@ -43,11 +46,21 @@ function WeddingExperience({ slug }: { slug: string }) {
     refetchInterval: 30000,
   });
 
+  const canonical = data && guestPageSlug(data);
+  useEffect(() => {
+    if (!canonical || canonical === slug) return;
+    const url = new URL(window.location.href);
+    url.pathname = `/wedding/${canonical}`;
+    window.history.replaceState(null, "", url);
+  }, [canonical, slug]);
+
   if (isLoading) return <WeddingSkeleton />;
   if (isError || !data) return <WeddingContent data={data} isError={isError} />;
 
   const theme = memoryTheme(data.digital_memory_collection);
   if (theme) return <DigitalMemoryWedding data={data} theme={theme} />;
+  if (data.invitation_only && data.digital_invitation)
+    return <PublishedInvitation wedding={data} />;
 
   // This public event has an explicitly approved bespoke presentation. Keep
   // the stored design snapshot untouched and apply the override only while

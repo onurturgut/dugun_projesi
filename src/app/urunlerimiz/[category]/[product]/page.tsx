@@ -3,9 +3,9 @@ import { resolvePhysicalInvitationTheme, themeKey } from "@/components/invitatio
 import { headers } from "next/headers";
 import { physicalCollections } from "@/lib/physical-catalog";
 import {
-  localPhysicalCatalog,
   physicalPreviewAllowed,
 } from "@/lib/server/local-physical-catalog";
+import { storefrontPhysicalCatalog } from "@/lib/server/storefront-physical-catalog";
 import { notFound } from "next/navigation";
 import { ProductDetail } from "@/components/marketing/ProductDetail";
 import {
@@ -15,14 +15,7 @@ import {
   type ProductCategory,
 } from "@/lib/product-collections";
 
-export function generateStaticParams() {
-  return Object.entries(catalogs).flatMap(([category, catalog]) =>
-    catalog.items.map((item) => ({
-      category,
-      product: productSlug(item.name),
-    })),
-  );
-}
+export const dynamic = "force-dynamic";
 
 export default async function ProductDetailPage({
   params,
@@ -35,12 +28,9 @@ export default async function ProductDetailPage({
   const item = catalog.items.find(
     (candidate) => productSlug(candidate.name) === product,
   );
-  if (
-    category === "fiziksel-davetiyeler" &&
-    process.env.NODE_ENV === "development" &&
-    physicalPreviewAllowed((await headers()).get("host"))
-  ) {
-    const physical = await localPhysicalCatalog.find(product).catch(() => null);
+  if (category === "fiziksel-davetiyeler") {
+    const host = process.env.NODE_ENV === "development" ? (await headers()).get("host") : null;
+    const physical = await (await storefrontPhysicalCatalog(host)).find(product);
     if (physical) {
       const detail = {
         productCode: physical.code,
@@ -69,6 +59,7 @@ export default async function ProductDetailPage({
             key={physical.slug}
             category={category}
             item={detail}
+            localPreview={physicalPreviewAllowed(host)}
             physicalProduct={{
               slug: physical.slug,
               collection: physical.collection,
@@ -86,7 +77,7 @@ export default async function ProductDetailPage({
         </>
       );
     }
-    const legacy = archivedCatalogs[category].items.find(
+    const legacy = physicalPreviewAllowed(host) && archivedCatalogs[category].items.find(
       (entry) =>
         entry.collection === "altin-damask-v1" &&
         productSlug(entry.name) === product,

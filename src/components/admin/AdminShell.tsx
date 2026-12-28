@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessagesSquare,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -89,6 +90,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     me.data?.role === "platform"
       ? [
           { href: "/admin", label: "Organizasyonlar", icon: LayoutDashboard },
+          ...(!me.data.staff_role || me.data.staff_role === "platform_admin"
+            ? [{ href: "/admin/messages", label: "Mesajlar", icon: MessagesSquare }]
+            : []),
           {
             href: "/admin/design-plans",
             label: "Tasarım Planları",

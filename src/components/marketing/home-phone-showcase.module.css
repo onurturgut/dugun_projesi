@@ -15,7 +15,6 @@
   height: var(--stage-height);
   overflow: clip;
   isolation: isolate;
-  background: radial-gradient(ellipse at 50% 86%, #e9e0d4 0, transparent 64%), #faf8f4;
 }
 .copy, .gallery {
   position: absolute;
@@ -151,6 +150,10 @@
 }
 .invitationGrid a:focus-visible { outline: 2px solid #80632f; outline-offset: 5px; }
 .physical { background: var(--paper, #fff); }
+:global(html[data-marketing-theme="dark"]) .physical { background: transparent; }
+:global(html[data-marketing-theme="dark"]) :is(.gallery p, .intro p, .caption p) { color: var(--brand-muted); }
+:global(html[data-marketing-theme="dark"]) .intro em { color: var(--brand-accent-text); }
+:global(html[data-marketing-theme="dark"]) .catalogLink:hover { color: var(--brand-canvas); }
 .physical .intro {
   display: flex;
   align-items: center;

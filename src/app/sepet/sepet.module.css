@@ -1,31 +1,30 @@
 .page {
   min-height: 100vh;
-  color: #211b19;
-  background: #f8f7f4;
+  color: var(--brand-ink);
 }
 .page main {
   max-width: 1240px;
   margin: auto;
   padding: 64px 24px;
 }
-.page header {
+.page main > header {
   max-width: 700px;
   margin-bottom: 38px;
 }
-.page header p {
-  color: #7c5b2d;
+.page main > header p {
+  color: var(--brand-accent-text);
   font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.22em;
 }
-.page header h1 {
+.page main > header h1 {
   margin: 8px 0;
   font-family: var(--font-display);
   font-size: clamp(44px, 6vw, 72px);
   font-weight: 500;
 }
-.page header span {
-  color: #6b625d;
+.page main > header span {
+  color: var(--brand-muted);
   line-height: 1.6;
 }
 .layout {
@@ -42,9 +41,9 @@
   grid-template-columns: 56px 1fr auto;
   gap: 18px;
   padding: 24px;
-  border: 1px solid #e8e0da;
+  border: 1px solid var(--brand-border);
   border-radius: 20px;
-  background: #fff;
+  background: var(--brand-surface);
 }
 .icon {
   display: grid;
@@ -52,8 +51,8 @@
   height: 50px;
   place-items: center;
   border-radius: 14px;
-  color: #7c5b2d;
-  background: #f5eee5;
+  color: var(--brand-accent-text);
+  background: var(--brand-raised);
 }
 .items h2 {
   margin: 5px 0;
@@ -63,7 +62,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #6b625d;
+  color: var(--brand-muted);
   font-size: 12px;
 }
 .items p svg {
@@ -74,7 +73,7 @@
   overflow-wrap: anywhere;
   gap: 5px;
   padding-left: 18px;
-  color: #5f5650;
+  color: var(--brand-muted);
   font-size: 12px;
 }
 .price {
@@ -88,7 +87,7 @@
   font-size: 28px;
 }
 .price small {
-  color: #6b625d;
+  color: var(--brand-muted);
 }
 .price button {
   display: flex;
@@ -137,13 +136,13 @@
   gap: 12px;
   padding: 70px;
   border-radius: 24px;
-  background: #fff;
+  background: var(--brand-surface);
   text-align: center;
 }
 .empty > svg {
   width: 44px;
   height: 44px;
-  color: #7c5b2d;
+  color: var(--brand-accent-text);
 }
 .empty h2 {
   font-family: var(--font-display);
@@ -151,9 +150,10 @@
   font-weight: 500;
 }
 .empty a {
-  color: #fff;
-  background: #1d2529;
+  color: var(--brand-cloud-200);
+  background: var(--brand-navy-900);
 }
+:global(html[data-marketing-theme="dark"]) .price button { color: #ffb5b5; }
 @media (max-width: 850px) {
   .layout {
     grid-template-columns: 1fr;

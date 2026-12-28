@@ -1,12 +1,17 @@
 .section {
   padding: 54px max(4.5vw, calc((100vw - 1320px) / 2));
   border-top: 1px solid #eee8e3;
-  background-color: var(--brand-canvas);
-  background-image: var(--gradient-page);
-  background-attachment: fixed;
   font-family: var(--font-sans);
   scroll-margin-top: 80px;
 }
+:global(html[data-marketing-theme="dark"]) .section {
+  color: var(--brand-ink);
+  border-color: var(--brand-border);
+}
+:global(html[data-marketing-theme="dark"]) .section .progress li { color: var(--brand-muted); }
+:global(html[data-marketing-theme="dark"]) .section .heading p { color: var(--brand-accent-text); }
+:global(html[data-marketing-theme="dark"]) .section .heading span { color: var(--brand-muted); }
+:global(html[data-marketing-theme="dark"]) .section .form { color: #1d2529; color-scheme: light; }
 .progress {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

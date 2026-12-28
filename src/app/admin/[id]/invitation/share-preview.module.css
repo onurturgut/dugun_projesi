@@ -1,0 +1,73 @@
+.dialog {
+  width: min(640px, calc(100% - 24px));
+  max-height: 90dvh;
+  margin: auto;
+  border: 0;
+  border-radius: 20px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  font: 14px/1.5 var(--font-sans), sans-serif;
+}
+.dialog::backdrop { background: rgb(29 37 41 / 55%); backdrop-filter: blur(4px); }
+.content { padding: clamp(16px, 3vw, 28px); display: grid; gap: 16px; }
+.content header, .content footer, .channels, .content small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.content header { justify-content: space-between; }
+.content h2 { font: 600 clamp(24px, 4vw, 32px)/1.1 var(--font-display), Georgia, serif; }
+.content button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--brand-border);
+  border-radius: 10px;
+  font-weight: 650;
+  font-size: 13px;
+  cursor: pointer;
+}
+.content button:disabled { opacity: .55; cursor: default; }
+.content button:focus-visible { outline: 2px solid var(--brand-accent-text); outline-offset: 2px; }
+.channels button, .content footer button { flex: 1; }
+.channels button[aria-pressed="true"], .content footer button:last-child {
+  background: var(--brand-strong);
+  color: var(--brand-surface);
+}
+.stage { background: var(--brand-raised); padding: 18px; border-radius: 14px; }
+.stage[data-channel="WhatsApp"] { background: #ece7df; }
+.stage[data-channel="Telegram"] { background: #e2edf3; }
+.preview {
+  margin: auto;
+  max-width: 370px;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px #1d25291a;
+}
+.preview img { width: 100%; height: auto; aspect-ratio: 1200 / 630; display: block; }
+.preview > p { padding: 16px; }
+.caption { padding: 12px; display: grid; gap: 4px; font: 14px/1.35 Arial, sans-serif; }
+.caption span { font-size: 12px; color: #535c60; }
+.caption p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stage[data-channel="Telegram"] .caption { border-left: 3px solid #2088bb; background: #f2f9fd; }
+.stage[data-channel="Telegram"] .caption span { color: #136994; font-weight: 700; }
+.stage[data-channel="Open Graph"] { padding: 0; }
+.stage[data-channel="Open Graph"] .preview { max-width: none; border-radius: 0; }
+.details { display: grid; gap: 4px; }
+.details dt { color: var(--brand-muted); font-size: 12px; }
+.details dd + dt { margin-top: 8px; }
+.details dd { white-space: pre-line; }
+.content a { color: var(--brand-accent-text); font-size: 13px; text-decoration: underline; }
+.content small { color: var(--brand-muted); font-size: 12px; }
+.content svg { flex-shrink: 0; }
+@media (max-width: 520px) {
+  .channels button { padding-inline: 4px; font-size: 12px; }
+  .stage { padding: 10px; }
+  .content footer { flex-direction: column; align-items: stretch; }
+}

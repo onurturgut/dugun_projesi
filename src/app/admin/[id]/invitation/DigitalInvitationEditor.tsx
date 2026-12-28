@@ -11,25 +11,17 @@ import { prepareAdminImage } from "@/components/admin/CoverUpload";
 import { InvitationRenderer } from "@/components/invitation/InvitationRenderer";
 import { invitationThemeCatalog as digitalInvitationThemes, invitationThemePreview, resolveInvitationTheme, themeKey } from "@/components/invitation/engine/themes";
 import type { InvitationTheme } from "@/components/invitation/engine/themes";
-import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, invitationCopyDefaults, pendingInvitationDraftKey, type DigitalInvitationContent } from "@/lib/digital-invitation";
+import { defaultDigitalInvitationContent, digitalInvitationAccessEnabled, invitationCopyDefaults, pendingInvitationDraftKey, type CustomerInvitationDraft, type DigitalInvitationContent, type InvitationEditorSection } from "@/lib/digital-invitation";
 import type { Wedding } from "@/lib/models";
 import { api, ApiError } from "@/lib/api";
 import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
+import { invitationShareUrl } from "@/lib/invitation-url";
+import type { InvitationSharePreview } from "@/lib/server/invitation-share";
+import { SharePreview } from "./SharePreview";
 import { Ellipsis, MapPin, X } from "lucide-react";
 import styles from "./invitation-editor.module.css";
 
-type InvitationRecord = {
-  template_version: number;
-  status: "draft" | "published";
-  content?: DigitalInvitationContent;
-  event_date: string;
-  event_time: string;
-  venue: string;
-  map_url: string;
-  message: string;
-  has_unpublished_changes?: boolean;
-};
-type EditorSection = "cover" | "families" | "location" | "program" | "menu" | "rsvp" | "gallery" | "more";
+type InvitationRecord = NonNullable<Wedding["digital_invitation"]> & { share?: InvitationSharePreview };
 type StudioView = "catalog" | "studio";
 const sections = [
   ["cover", "Kapak"], ["families", "Aile"], ["location", "Konum"],
@@ -40,9 +32,10 @@ const invitationPrice = new Intl.NumberFormat("tr-TR", {
   style: "currency", currency: "TRY", maximumFractionDigits: 0,
 }).format(DIGITAL_INVITATION_PRICE_CENTS / 100);
 
-export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClose }: {
+export function DigitalInvitationEditor({ demo = false, demoTheme = null, customerDraft, onClose }: {
   demo?: boolean;
   demoTheme?: InvitationTheme | null;
+  customerDraft?: CustomerInvitationDraft;
   onClose?: () => void;
 } = {}) {
   const params = useParams<{ id?: string }>();
@@ -51,10 +44,12 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
   const invitation = useQuery({ queryKey: ["digital-invitation", id], queryFn: () => api<InvitationRecord | null>(`/admin/weddings/${id}/digital-invitation`), enabled: !demo });
   const wedding = useQuery({ queryKey: ["wedding", id], queryFn: () => api<Wedding>(`/admin/weddings/${id}`), enabled: !demo });
   const canEdit = !demo && digitalInvitationAccessEnabled(wedding.data || {});
-  const [form, setForm] = useState<DigitalInvitationContent>(defaultDigitalInvitationContent);
-  const [view, setView] = useState<StudioView>("catalog");
+  const [form, setForm] = useState<DigitalInvitationContent>(
+    customerDraft ? { ...defaultDigitalInvitationContent, ...customerDraft.content } : defaultDigitalInvitationContent,
+  );
+  const [view, setView] = useState<StudioView>(customerDraft ? "studio" : "catalog");
   const [previewTheme, setPreviewTheme] = useState<DigitalInvitationContent["theme_id"] | null>(null);
-  const [section, setSection] = useState<EditorSection>("cover");
+  const [section, setSection] = useState<InvitationEditorSection>(customerDraft?.section ?? "cover");
   const [mobile, setMobile] = useState(false);
   const [framed, setFramed] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
@@ -63,19 +58,20 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
   const tabs = useRef<HTMLElement>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [busy, setBusy] = useState(false);
-  const customerDraftId = useRef<string | null>(null);
+  const customerDraftId = useRef<string | null>(customerDraft?.id ?? null);
   const [error, setError] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
-  const [publishedNow, setPublishedNow] = useState(false);
   const [galleryUploading, setGalleryUploading] = useState(false);
   const galleryInput = useRef<HTMLInputElement>(null);
   const previewStage = useRef<HTMLElement>(null);
-  const initialized = useRef(false);
+  const initialized = useRef(Boolean(customerDraft));
   const editVersion = useRef(0);
   const latestForm = useRef(form);
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const [previewScale, setPreviewScale] = useState(0.493);
   const [showHowTo, setShowHowTo] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const previewScroll = useRef<HTMLDivElement>(null);
   const previewContent = useRef<HTMLDivElement>(null);
@@ -91,6 +87,13 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
+
+  useEffect(() => {
+    if (!mobile || !customerDraft) return;
+    const panel = sheet.current;
+    if (panel && !panel.open) panel.showModal();
+    tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [mobile, customerDraft]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -195,9 +198,9 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
     setSaveState("saving");
     setError("");
     try {
-      await api(`/admin/weddings/${id}/digital-invitation`, { method: "PUT", body: JSON.stringify(content) });
+      const saved = await api<InvitationRecord>(`/admin/weddings/${id}/digital-invitation`, { method: "PUT", body: JSON.stringify(content) });
+      queryClient.setQueryData(["digital-invitation", id], saved);
       setSaveState(editVersion.current === version ? "saved" : "dirty");
-      await queryClient.invalidateQueries({ queryKey: ["digital-invitation", id] });
       if (!quiet) toast.success("Dijital davetiye taslağı kaydedildi.");
       return true;
     } catch (reason) {
@@ -228,6 +231,8 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
       customerDraftId.current ||= window.crypto.randomUUID();
       const payload = {
         id: customerDraftId.current,
+        section,
+        expected_updated_at: customerDraft?.updated_at,
         content: demoTheme
           ? { ...latestForm.current, theme_id: themeKey(demoTheme) }
           : latestForm.current,
@@ -255,18 +260,22 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
     setError("");
     try {
       if (saveState !== "saved" && !(await persist(latestForm.current, true))) return;
-      await api(`/admin/weddings/${id}/digital-invitation/publish`, { method: "POST", body: "{}" });
-      await queryClient.invalidateQueries({ queryKey: ["digital-invitation", id] });
-      setPublishedNow(true);
-      toast.success("Dijital davetiye yayınlandı.", { description: publicUrl });
+      const published = await api<InvitationRecord>(`/admin/weddings/${id}/digital-invitation/publish`, { method: "POST", body: "{}" });
+      queryClient.setQueryData(["digital-invitation", id], published);
+      await queryClient.invalidateQueries({ queryKey: ["wedding", id] });
+      toast.success("Dijital davetiye yayınlandı.", {
+        description: wedding.data ? invitationShareUrl({ ...wedding.data, digital_invitation: published }) : undefined,
+      });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Davetiye yayınlanamadı.");
     } finally { setBusy(false); }
   }
 
   const stateLabel = !canEdit ? "Önizleme modu" : saveState === "saving" ? "Kaydediliyor…" : saveState === "dirty" ? "Değişiklikler bekliyor" : saveState === "error" ? "Kaydedilemedi" : invitation.data?.has_unpublished_changes ? "Yayınlanmamış değişiklik var" : "Tüm değişiklikler kaydedildi";
-  const publicUrl = wedding.data?.slug ? `https://${wedding.data.slug}.davetiye.shineqr.com` : "";
-  const isPublished = invitation.data?.status === "published" || publishedNow;
+  const isPublished = invitation.data?.status === "published";
+  const publicUrl = wedding.data && isPublished
+    ? invitationShareUrl({ ...wedding.data, digital_invitation: invitation.data ?? undefined })
+    : "";
   const whatsappUrl = publicUrl ? `https://wa.me/?text=${encodeURIComponent(`Dijital davetiyemizi sizinle paylaşmak istiyoruz:\n\n${publicUrl}`)}` : "";
   const purchaseWhatsappUrl = `https://wa.me/905512314736?text=${encodeURIComponent(
     `Merhaba, ${wedding.data?.title || "organizasyonum"} için Dijital Davetiye ek ürününü satın almak istiyorum. Organizasyon kodu: ${id}`,
@@ -289,6 +298,28 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
       toast.success("Davetiye bağlantısı panoya kopyalandı.");
     } catch {
       toast.error("Bağlantı kopyalanamadı. Adresi elle seçip kopyalayın.");
+    }
+  }
+
+  async function openShare() {
+    if (!isPublished && (!invitation.data?.share || saveState !== "saved")) {
+      if (!(await persist(latestForm.current, true))) return;
+    }
+    setShowShare(true);
+  }
+
+  async function regenerateShare() {
+    setRegenerating(true);
+    try {
+      const updated = await api<InvitationRecord>(`/admin/weddings/${id}/digital-invitation/share`, {
+        method: "POST", body: "{}",
+      });
+      queryClient.setQueryData(["digital-invitation", id], updated);
+      toast.success("Paylaşım görseli yenilendi.");
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Görsel oluşturulamadı.");
+    } finally {
+      setRegenerating(false);
     }
   }
 
@@ -367,7 +398,7 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
   const hasEditorialOptions = currentTheme?.cover === "pearl" || currentTheme?.cover === "pocket"
     || currentTheme?.design?.eucalyptusEdition === true;
 
-  const selectSection = (next: EditorSection) => {
+  const selectSection = (next: InvitationEditorSection) => {
     setSection(next);
     if (mobile) {
       const panel = sheet.current;
@@ -377,7 +408,7 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
       tabs.current?.querySelectorAll("button")[sections.findIndex(([key]) => key === next)]
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    const terms: Record<EditorSection,string[]> = { cover: [], families: ["Aile"], location: ["Davet Yeri", "Mekân", "Buluşma yeri"], program: ["Program", "Akışı"], menu: ["Menü"], rsvp: ["LCV", "Katılım"], gallery: ["Galeri", "Hatıralar", "kareler", "Fotoğraf albümü"], more: ["Hikâyemiz", "Özel Not", "Kıyafet"] };
+    const terms: Record<InvitationEditorSection,string[]> = { cover: [], families: ["Aile"], location: ["Davet Yeri", "Mekân", "Buluşma yeri"], program: ["Program", "Akışı"], menu: ["Menü"], rsvp: ["LCV", "Katılım"], gallery: ["Galeri", "Hatıralar", "kareler", "Fotoğraf albümü"], more: ["Hikâyemiz", "Özel Not", "Kıyafet"] };
     window.setTimeout(() => {
       const root = previewScroll.current;
       if (!root) return;
@@ -402,6 +433,10 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
     </nav>
   );
   const toolbarTools = <>
+    {canEdit && <button className={styles.toolButton} type="button" disabled={busy || saveState === "saving"}
+      aria-label="Bağlantı Paylaşım Önizlemesi" title="Bağlantı Paylaşım Önizlemesi" onClick={() => void openShare()}>
+      <Images size={16} /><span>{mobile ? "Bağlantı Paylaşım Önizlemesi" : "Paylaşım"}</span>
+    </button>}
     <button className={styles.toolButton} type="button" onClick={() => setShowHowTo(true)}><CircleHelp size={16} /><span>Nasıl kullanılır?</span></button>
     <button className={styles.toolButton} type="button" onClick={() => selectSection("more")}><Layers3 size={16} /><span>Bölümler</span></button>
     <button className={styles.toolButton} type="button" onClick={() => { if (previewScroll.current) previewScroll.current.scrollTop = 0; setReplayKey((value) => value + 1); }}><RotateCcw size={16} /><span>Açılışı oynat</span></button>
@@ -458,6 +493,10 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
   );
 
   return shell(<div className={styles.studioShell} data-invitation-studio data-dev={process.env.NODE_ENV === "development"}>
+    {showShare && invitation.data?.share && (
+      <SharePreview share={invitation.data.share} onClose={() => setShowShare(false)}
+        onCopy={copyPublicUrl} onRegenerate={regenerateShare} busy={regenerating} />
+    )}
     <header className={styles.topbar}>
       <div className={styles.toolbarStart}>
         {onClose ? (
@@ -465,7 +504,10 @@ export function DigitalInvitationEditor({ demo = false, demoTheme = null, onClos
             <ArrowLeft size={18} />
           </button>
         ) : (
-          <a className={styles.iconButton} href={demo ? "/urunlerimiz/dijital-davetiyeler" : `/admin/${id}`} aria-label={demo ? "Dijital davetiyelere geri dön" : "Etkinliğe geri dön"}><ArrowLeft size={18} /></a>
+          <a className={styles.iconButton}
+            href={customerDraft ? "/admin/drafts" : demo ? "/urunlerimiz/dijital-davetiyeler" : `/admin/${id}`}
+            aria-label={customerDraft ? "Taslaklarım’a dön" : demo ? "Dijital davetiyelere geri dön" : "Etkinliğe geri dön"}
+          ><ArrowLeft size={18} /></a>
         )}
         <span className={styles.toolbarDivider} aria-hidden="true" />
         <div className={styles.titleGroup}><p>{demo ? "CANLI ÖRNEK ÖNİZLEME" : "DAVETİYE STÜDYOSU"}</p><h1>{demo ? `${form.bride_name} & ${form.groom_name}` : wedding.data?.title || "Davetiyenizi hazırlayın"}</h1></div>

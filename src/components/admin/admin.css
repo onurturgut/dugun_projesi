@@ -2012,6 +2012,10 @@
   align-items: center;
   flex-wrap: wrap;
 }
+.admin-actions.draft-actions {
+  margin-top: 8px;
+  align-items: stretch;
+}
 .admin-button {
   display: inline-flex;
   align-items: center;
@@ -8354,6 +8358,11 @@ html[data-admin-theme="dark"] .admin-calendar-menu .rdp-day_button {
   .admin-actions .admin-button {
     flex: 1 1 100%;
     width: 100%;
+  }
+  .draft-actions .admin-button {
+    flex: 1 1 0;
+    padding-inline: 6px;
+    text-align: center;
   }
   .admin-app[data-role="owner"] .admin-heading > .admin-actions {
     grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));

@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
-import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { ArrowUpRight, Check, ChevronDown, Send, X } from "lucide-react";
+import { api } from "@/lib/api";
+import { contactInput, contactSubjects } from "@/lib/contact-message";
 import { faqs, themes } from "./data";
 import styles from "./marketing.module.css";
 
@@ -188,71 +190,84 @@ export function FaqList({ limit }: { limit?: number }) {
 }
 
 export function ContactForm() {
-  const [sent, setSent] = useState(false);
-  if (sent)
-    return (
-      <div className={styles.success}>
-        <Check size={28} />
-        <h2>Mesajınız hazır.</h2>
-        <p>
-          E-posta uygulamanız açıldıysa mesajı göndererek bizimle
-          paylaşabilirsiniz.
-        </p>
-        <button
-          type="button"
-          className={styles.ghost}
-          onClick={() => setSent(false)}
-        >
-          Yeni mesaj
-        </button>
-      </div>
-    );
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const requestId = useRef<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    const validation = contactInput.safeParse(fields);
+    if (!validation.success) {
+      const issue = validation.error.issues[0];
+      setError(issue.message);
+      form.querySelector<HTMLElement>(`[name="${issue.path[0]}"]`)?.focus();
+      return;
+    }
+    setSending(true);
+    setError("");
+    try {
+      requestId.current ??= crypto.randomUUID();
+      await api("/contact", {
+        method: "POST",
+        body: JSON.stringify({ ...fields, id: requestId.current }),
+      });
+      requestId.current = null;
+      form.reset();
+      confirmation.current?.showModal();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "İletiniz gönderilemedi. Lütfen tekrar deneyin.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
-    <form
-      className={styles.contactForm}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const subject = encodeURIComponent(
-          String(data.get("subject") || "ShineQR bilgi talebi"),
-        );
-        const body = encodeURIComponent(
-          `Ad soyad: ${data.get("name")}\nTelefon: ${data.get("phone") || "-"}\n\n${data.get("message")}`,
-        );
-        window.location.href = `mailto:info@shineqr.com?subject=${subject}&body=${body}`;
-        setSent(true);
-      }}
-    >
-      <label>
-        Ad soyad
-        <input name="name" required autoComplete="name" />
-      </label>
-      <label>
-        E-posta
-        <input name="email" type="email" required autoComplete="email" />
-      </label>
-      <label>
-        Telefon <small>(opsiyonel)</small>
-        <input name="phone" type="tel" autoComplete="tel" />
-      </label>
-      <label>
-        Konu
-        <select name="subject" defaultValue="">
-          <option value="" disabled>
-            Seçiniz
-          </option>
-          <option>ShineQR bilgi talebi</option>
-          <option>Kurumsal iş birliği</option>
-          <option>Teknik destek</option>
-        </select>
-      </label>
-      <label className={styles.fullField}>
-        Mesaj
-        <textarea name="message" rows={6} required />
-      </label>
-      <button className={styles.primary} type="submit">
-        Mesajı hazırla
-      </button>
-    </form>
+    <>
+      <form className={styles.contactForm} onSubmit={submit} onChange={() => {
+        requestId.current = null;
+        setError("");
+      }}>
+        <label>
+          Ad soyad
+          <input name="name" required minLength={2} maxLength={100} autoComplete="name" />
+        </label>
+        <label>
+          E-posta
+          <input name="email" type="email" required maxLength={254} autoComplete="email" />
+        </label>
+        <label>
+          WhatsApp numarası
+          <input name="phone" type="tel" required maxLength={32} autoComplete="tel" placeholder="05XX XXX XX XX" />
+        </label>
+        <label>
+          Konu
+          <select name="subject" defaultValue="" required>
+            <option value="" disabled>Konu seçin</option>
+            {contactSubjects.map((subject) => <option key={subject}>{subject}</option>)}
+          </select>
+        </label>
+        <label className={styles.fullField}>
+          Mesaj
+          <textarea name="message" rows={6} maxLength={3000} required placeholder="Size nasıl yardımcı olabiliriz?" />
+        </label>
+        {error && <p className={styles.contactError} role="alert">{error}</p>}
+        <button className={styles.primary} type="submit" disabled={sending}>
+          {sending ? "Gönderiliyor…" : "Mesajı gönder"} <Send size={17} aria-hidden="true" />
+        </button>
+      </form>
+      <dialog ref={confirmation} className={styles.success} aria-labelledby="contact-success"
+        aria-describedby="contact-follow-up">
+        <span><Check size={32} aria-hidden="true" /></span>
+        <h2 id="contact-success">İletiniz gönderildi</h2>
+        <p id="contact-follow-up">En kısa zamanda sizinle WhatsApp üzerinden iletişime geçilecektir.</p>
+        <button className={styles.primary} type="button" onClick={() => confirmation.current?.close()}>
+          Tamam
+        </button>
+      </dialog>
+    </>
   );
 }

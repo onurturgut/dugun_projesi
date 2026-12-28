@@ -230,12 +230,19 @@ function DraftCard({ draft }: { draft: CustomerInvitationDraft }) {
       ) : order?.status === "cancelled" ? (
         <p>Sipariş iptal edildi.</p>
       ) : (
-        <Link
-          className="admin-button primary"
-          href={`/checkout?invitationDraft=${draft.id}`}
-        >
-          {order ? "Ödeme bilgilerini görüntüle" : "Ödemeye geç"}
-        </Link>
+        <div className="admin-actions draft-actions">
+          <Link
+            className="admin-button primary"
+            href={`/checkout?invitationDraft=${draft.id}`}
+          >
+            {order ? "Ödeme bilgilerini görüntüle" : "Ödemeye geç"}
+          </Link>
+          {!order && (
+            <Link className="admin-button" href={`/admin/drafts/${draft.id}`}>
+              Düzenlemeye devam
+            </Link>
+          )}
+        </div>
       )}
     </article>
   );

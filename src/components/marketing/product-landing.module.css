@@ -2,7 +2,17 @@
 @media(max-width:900px){.hero{grid-template-columns:1fr}.scene{order:-1;min-height:620px}.heroCopy{padding:60px 28px 72px}.heroCopy h1{font-size:76px}.mainObject{left:50%;width:min(58vw,450px);transform:translateX(-62%) rotateY(-8deg)}.floatingObject{right:max(5%,calc(50% - 340px))}.storyIntro{grid-template-columns:1fr}.statement>div,.process>div,.collection>div{grid-template-columns:1fr}.statement span,.process article{border-right:0;border-bottom:1px solid #3c4447}.process article{min-height:150px}.process h3{margin-top:35px}.collection>div{max-width:620px;margin-inline:auto}.collection header>a{position:static;margin-top:25px}.homeGridHeading{grid-template-columns:1fr}.homeGrid{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.hero{min-height:0}.scene{min-height:510px}.mainObject{top:28px;bottom:28px;width:72vw;border-width:6px;transform:translateX(-59%) rotateY(-6deg)}.mainObject img{padding:20px 15px 78px}.floatingObject{top:100px!important;right:12px!important;width:92px;border-width:4px}.floatingObject[data-position="2"]{display:none}.heroWord{font-size:118px;bottom:0}.heroCopy{padding:50px 20px 62px}.heroCopy h1{font-size:54px}.heroCopy>div,.finalCta>div{flex-direction:column}.heroCopy a,.finalCta a{width:100%}.landingNav a{min-width:142px}.statement{padding:78px 20px}.statement h2{margin-bottom:52px;font-size:52px}.statement>div{grid-template-columns:1fr}.statement span{min-height:82px;padding-inline:8px}.process,.collection{padding:75px 20px}.process header{align-items:flex-start;flex-direction:column}.process h2,.collection h2{font-size:50px}.process>div{margin-top:45px}.process article{padding-inline:8px}.collection>div{grid-template-columns:1fr}.finalCta h2{font-size:52px}.homeGridSection{padding:75px 18px}.homeGridHeading h2{font-size:50px}.homeGrid{grid-template-columns:1fr;margin-top:48px}.homeCardVisual{height:290px}}
 
-/* The global site canvas remains white; collection surfaces retain the approved palette. */
-.page { background: #ffffff; }
-.hero { background: linear-gradient(120deg, #ffffff 0 47%, color-mix(in srgb, var(--accent) 10%, #f8f7f4) 47%); }
+.page { background: transparent; color: var(--brand-ink); }
+.hero { background: transparent; }
+:global(html[data-marketing-theme="dark"]) .page { --accent: var(--brand-accent-text); }
+:global(html[data-marketing-theme="dark"]) .page :is(.mainObject, .floatingObject, .process, .collection) {
+  color: #1d2529;
+  --accent: var(--landing-accent);
+}
+:global(html[data-marketing-theme="dark"]) .page .heroCopy > span { color: var(--brand-muted); }
+:global(html[data-marketing-theme="dark"]) .page :is(.heroCopy, .finalCta) a { border-color: var(--brand-border); }
+:global(html[data-marketing-theme="dark"]) .page :is(.heroCopy, .finalCta) a:first-child {
+  color: var(--brand-canvas);
+  background: var(--brand-strong);
+}
 @media(prefers-reduced-motion:reduce){.collection img,.homeCardVisual img{transition:none}}

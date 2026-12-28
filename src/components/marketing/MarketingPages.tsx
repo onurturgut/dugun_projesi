@@ -10,6 +10,7 @@ import {
   Heart,
   ImageIcon,
   LayoutDashboard,
+  Mail,
   QrCode,
   ShieldCheck,
   Smartphone,
@@ -133,7 +134,7 @@ export function HomePage() {
       <HomeSteps />
       <HomeInvitationGallery />
       <HomePhysicalInvitations />
-      <CtaBand />
+      <CtaBand softEdges />
     </MarketingShell>
   );
 }
@@ -442,32 +443,22 @@ export function FaqPage() {
 export function ContactPage() {
   return (
     <MarketingShell>
-      <PageHero
-        eyebrow="BİRLİKTE TASARLAYALIM"
-        title="İletişime geçin"
-        description="Etkinliğiniz, kurumsal iş birliği veya ShineQR hakkında merak ettikleriniz için bize yazın."
-        image="/brand/shineqr-lockup.png"
-      />
-      <section className={styles.section}>
-        <div className={styles.contactLayout}>
-          <ContactForm />
-          <aside className={styles.contactAside}>
-            <p className={styles.eyebrow}>SHINEQR</p>
-            <h2>En özel anlarınız için buradayız.</h2>
-            <p>
-              E-posta: <a href="mailto:info@shineqr.com">info@shineqr.com</a>
-            </p>
-            <p>
-              Kurumsal iş birliği taleplerinizde konu alanından “Kurumsal iş
-              birliği” seçeneğini kullanın.
-            </p>
-            <p>
-              Telefon ve adres bilgisi projede doğrulanmadığı için
-              yayınlanmamıştır.
-            </p>
-          </aside>
+      <main className={styles.contactLayout}>
+        <div className={styles.contactAside}>
+          <h1>İletişime geçin</h1>
+          <p>Etkinliğiniz, kurumsal iş birliği veya teknik destek için bize yazın. Size WhatsApp üzerinden ulaşalım.</p>
+          <a href="mailto:info@shineqr.com"><Mail size={19} aria-hidden="true" /> info@shineqr.com</a>
+          <Image
+            src="/marketing/celebration.webp"
+            width={560}
+            height={340}
+            sizes="(max-width: 760px) 100vw, 42vw"
+            alt=""
+            priority
+          />
         </div>
-      </section>
+        <ContactForm />
+      </main>
     </MarketingShell>
   );
 }

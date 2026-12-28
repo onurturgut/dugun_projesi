@@ -96,9 +96,9 @@ export function SectionHeading({
   );
 }
 
-export function CtaBand() {
+export function CtaBand({ softEdges = false }: { softEdges?: boolean }) {
   return (
-    <section className={styles.ctaBand}>
+    <section className={softEdges ? `${styles.ctaBand} ${styles.softEdges}` : styles.ctaBand}>
       <p className={styles.eyebrow}>ŞİMDİ SIRA SİZDE</p>
       <h2>
         Bir gün geçer.

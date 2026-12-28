@@ -683,9 +683,26 @@
 .sidebarBlock > a { display: flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; border: 1px solid #d7deef; border-radius: 9px; color: #285cff; font-size: 12px; font-weight: 800; }
 .sidebarBlock > a svg:last-child { margin-left: auto; }
 .sidebarBlock .sidebarWhatsapp { border-color: #b7e6c7; background: #e7f8ec; color: #099b57; }
-.sidebarBlock dl { display: grid; gap: 7px; margin: 0; font-size: 12px; }
-.sidebarBlock dl div { display: flex; justify-content: space-between; }
-.sidebarBlock dd { margin: 0; }
+.sidebarBlock dl {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sidebarBlock dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 7px 0;
+}
+.sidebarBlock dl div + div { border-top: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 12%, transparent); }
+.sidebarBlock dl div:first-child { padding-top: 0; }
+.sidebarBlock dl div:last-child { padding-bottom: 0; }
+.sidebarBlock dd {
+  margin: 0 0 0 auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .sidebarBlock .directions { border: 0; background: #2864ff; color: #ffffff; }
 .storefrontDetail .leadSection { scroll-margin-top: 90px; margin: 54px 0 0; border-radius: 18px; background: #f7f9ff; }
 
@@ -1383,6 +1400,18 @@
   background: #ffffff;
   color: #1d2529;
 }
+:global(html[data-marketing-theme="dark"]) .storefrontSite:has(.discoveryHero) {
+  color: var(--brand-ink);
+}
+:global(html[data-marketing-theme="dark"]) .discoveryBenefits small,
+:global(html[data-marketing-theme="dark"]) .discoveryDirectory header span {
+  color: var(--brand-muted);
+}
+:global(html[data-marketing-theme="dark"]) .discoveryDirectory header p,
+:global(html[data-marketing-theme="dark"]) .discoveryDirectory .state button {
+  color: var(--brand-accent-text);
+}
+:global(html[data-marketing-theme="dark"]) .discoverySearch input { color: #20202a; }
 .storefrontSite:has(.discoveryHero) .storefrontHeader {
   border-bottom-color: #e7e3db;
   background: rgb(255 255 255 / .96);

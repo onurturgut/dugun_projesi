@@ -23,6 +23,8 @@ type AuditRow = {
   target: Record<string, unknown>;
 };
 const actionLabels: Record<string, string> = {
+  "contact.received": "İletişim mesajı alındı",
+  "contact.messages_viewed": "İletişim mesajları görüntülendi",
   "auth.login": "Oturum açıldı",
   "auth.logout": "Oturum kapatıldı",
   "auth.password_changed": "Parola değiştirildi",
@@ -70,6 +72,7 @@ const actionLabels: Record<string, string> = {
   "photographer_sale.customer_consented":
     "Fotoğrafçı paketi müşteri tarafından onaylandı",
   "digital_invitation.draft_saved": "Dijital davetiye taslağı kaydedildi",
+  "digital_invitation.share_regenerated": "Davetiye paylaşım görseli yenilendi",
   "digital_invitation.organization_linked": "Dijital davetiye mevcut organizasyona bağlandı",
   "checkout.organization_linked": "Sipariş mevcut organizasyona bağlandı",
   "checkout.physical_quote_issued": "Fiziksel davetiye teklifi hazırlandı",

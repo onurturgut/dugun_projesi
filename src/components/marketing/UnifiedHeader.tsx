@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Account } from "@/lib/api";
 import { navigation } from "./data";
 import { CartPanel, FavoritesPanel } from "./ShoppingPanel";
+import { ThemeToggle } from "./ThemeToggle";
 import styles from "./unified-header.module.css";
 
 function isCurrent(pathname: string, href: string) {
@@ -78,7 +79,7 @@ export function UnifiedHeader() {
   const accountHref = signedIn ? "/admin" : "/auth";
 
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-site-header>
       <Link href="/" className={styles.brand} aria-label="ShineQR ana sayfa">
         <Image
           src="/brand/shineqr-lockup.png"
@@ -102,6 +103,7 @@ export function UnifiedHeader() {
         ))}
       </nav>
       <div className={styles.headerActions}>
+        <ThemeToggle />
         <button type="button" className={styles.iconLink} aria-label="Favorilerim"
           aria-haspopup="dialog" aria-expanded={open && panel === "favorites"}
           onClick={() => openPanel("favorites")}>

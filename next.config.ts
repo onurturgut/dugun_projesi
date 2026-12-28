@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 const isDevelopment = process.env.NODE_ENV === "development";
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -33,9 +34,12 @@ const securityHeaders = [
   },
 ];
 const config: NextConfig = {
+  serverExternalPackages: ["@pdf-lib/fontkit"],
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|TelegramBot|meta-externalagent|meta-externalfetcher`, "i"),
   distDir: process.env.NEXT_DIST_DIR || ".next",
   outputFileTracingIncludes: {
-    "/api/*": ["./node_modules/ffmpeg-static/ffmpeg*"],
+    "/api/*": ["./node_modules/ffmpeg-static/ffmpeg*", "./public/digital-invitation/**/*", "./public/fonts/qr/*.ttf", "./public/brand/shineqr-lockup.png"],
+    "/invitation/*/opengraph-image": ["./public/digital-invitation/**/*", "./public/fonts/qr/*.ttf", "./public/brand/shineqr-lockup.png"],
   },
   async headers() {
     return [

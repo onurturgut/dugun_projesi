@@ -18,6 +18,11 @@
   text-wrap: balance;
 }
 .discovery em { display: block; color: #806044; }
+:global(html[data-marketing-theme="dark"]) .discovery em { color: var(--brand-accent-text); }
+:global(html[data-marketing-theme="dark"]) .directory {
+  background: var(--brand-strong);
+  color: var(--brand-canvas);
+}
 .directory {
   display: inline-flex;
   align-items: center;

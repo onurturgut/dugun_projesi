@@ -959,6 +959,7 @@ export interface Wedding {
     theme_id?: DigitalInvitationContent["theme_id"];
     content?: DigitalInvitationContent;
     published_content?: DigitalInvitationContent | null;
+    share_revision?: string;
     has_unpublished_changes?: boolean;
     event_date: string;
     event_time: string;

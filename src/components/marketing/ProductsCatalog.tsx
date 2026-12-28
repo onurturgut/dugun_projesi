@@ -28,8 +28,7 @@ export function ProductsCatalog({
   const groups = collections.filter((key) => category === "tum-urunler" || key === category);
   const stylesInUse = [...new Set(groups.flatMap((key) => catalogs[key].items.map((item) => item.style)))];
   const navigation: ProductCategory[] = ["tum-urunler", ...collections];
-  if (preview || process.env.NODE_ENV === "development" || catalogs["fiziksel-davetiyeler"].items.length)
-    navigation.push("fiziksel-davetiyeler");
+  navigation.push("fiziksel-davetiyeler");
 
   return (
     <div className={styles.page} data-category={category}>

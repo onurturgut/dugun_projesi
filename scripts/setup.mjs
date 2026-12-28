@@ -54,6 +54,8 @@ try {
     db
       .collection("registration_attempts")
       .createIndex({ created_at: 1 }, { expireAfterSeconds: 3600 }),
+    db.collection("contact_messages").createIndex({ created_at: -1, id: -1 }),
+    db.collection("contact_messages").createIndex({ ip_key: 1, created_at: -1 }),
     db.collection("weddings").createIndex({ slug: 1 }, { unique: true }),
     db.collection("weddings").createIndex({ id: 1 }, { unique: true }),
     db.collection("design_snapshots").createIndex({ id: 1 }, { unique: true }),

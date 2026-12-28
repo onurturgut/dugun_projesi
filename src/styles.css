@@ -209,37 +209,59 @@ select {
   }
 }
 
-.site-theme-root::before,
-.site-theme-root::after {
+.site-theme-root::before {
   position: fixed;
   z-index: -1;
-  inset-block: 0;
-  width: min(36%, 576px);
-  background-image: url("/marketing/catalog-floral-frame.webp");
-  background-size: 278% auto;
-  background-repeat: no-repeat;
+  inset: 0;
+  background: url("/marketing/damask-day.webp") center top / clamp(720px, 80vw, 1120px) auto repeat;
   mix-blend-mode: multiply;
-  opacity: .5;
+  opacity: .22;
   pointer-events: none;
   content: "";
 }
 
-.site-theme-root::before {
-  left: 0;
-  background-position: left top;
-  mask-image: linear-gradient(to right, #000 82%, transparent);
+html[data-marketing-theme="dark"] .site-theme-root:has([data-site-header]) {
+  color-scheme: dark;
+  --brand-ink: #faf8f4;
+  --brand-muted: #cbd2e8;
+  --brand-surface: #101735;
+  --brand-raised: #151e43;
+  --brand-border: #38436a;
+  --brand-accent: #e6be7e;
+  --brand-accent-text: #f0cf98;
+  --brand-strong: #f4dcaf;
+  --brand-navy-900: var(--brand-ink);
+  --brand-navy-700: var(--brand-muted);
+  --brand-sage-400: var(--brand-border);
+  --brand-mist-300: var(--brand-raised);
+  --brand-cloud-200: var(--brand-surface);
+  --brand-canvas: #050922;
+  --gradient-card: linear-gradient(160deg, var(--brand-surface), var(--brand-canvas));
+  --gradient-page: linear-gradient(135deg, var(--brand-canvas), var(--brand-surface), #172757);
 }
 
-.site-theme-root::after {
-  right: 0;
-  background-position: right top;
-  mask-image: linear-gradient(to left, #000 82%, transparent);
+html[data-marketing-theme="dark"] .site-theme-root:has([data-site-header])::before {
+  /* Metallic tones sampled from the header's shineqr-lockup.png. */
+  background: repeating-linear-gradient(
+    135deg,
+    #874f1a 0, #d39753 56px, #f7cf98 105px, #fdf5da 135px,
+    #e2ad6b 184px, #ad763d 230px, #fddead 280px, #874f1a 340px
+  );
+  mask-image: url("/marketing/abstract-night.webp"),
+    linear-gradient(to right, #000 0%, #0003 24%, #0002 50%, #0003 76%, #000 100%);
+  mask-mode: luminance, alpha;
+  mask-size: clamp(800px, 95vw, 1500px) auto, 100% 100%;
+  mask-position: center top;
+  mask-composite: intersect;
+  mix-blend-mode: normal;
+  opacity: 1;
 }
 
 @media (max-width: 760px) {
-  .site-theme-root::before,
-  .site-theme-root::after {
-    opacity: .32;
+  .site-theme-root::before { opacity: .16; }
+  html[data-marketing-theme="dark"] .site-theme-root:has([data-site-header])::before {
+    mask-image: url("/marketing/abstract-night.webp"),
+      linear-gradient(to right, #000, #0003 15%, #0002 50%, #0003 85%, #000);
   }
 }
 

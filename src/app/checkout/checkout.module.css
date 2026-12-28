@@ -1,8 +1,9 @@
 .page {
   min-height: 100dvh;
-  background: #f6f4ef;
-  color: #1d2529;
+  color: var(--brand-ink);
 }
+.page :is(.card, .blocker, .result) { color: #1d2529; color-scheme: light; }
+.steps span { color: #1d2529; }
 .main {
   width: min(1240px, calc(100% - 36px));
   margin: auto;

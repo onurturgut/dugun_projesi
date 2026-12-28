@@ -9,6 +9,60 @@
   font-family: var(--font-sans);
 }
 
+:global(html[data-marketing-theme="dark"]) .page {
+  --ink: var(--brand-ink);
+  --muted: var(--brand-muted);
+  --wine: var(--brand-strong);
+  --line: var(--brand-border);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.lead, .breadcrumb, .previewTools, .purchaseSummary li) {
+  color: var(--brand-muted);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.digitalInvitationPrice span, .digitalInvitationPrice strong, .purchaseSummary small) {
+  color: var(--brand-accent-text);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.surfaceNav, .purchaseSummary, .process, .process li, .detailPanel, .memoryPages, .memoryPages a) {
+  border-color: var(--brand-border);
+  background: var(--brand-surface);
+}
+:global(html[data-marketing-theme="dark"]) .page:not([data-category="dijital-davetiyeler"]) .featureGrid {
+  border-color: var(--brand-border);
+  background: var(--brand-surface);
+}
+:global(html[data-marketing-theme="dark"]) .page .invitationPreview .previewTools {
+  color: #655e55;
+}
+:global(html[data-marketing-theme="dark"]) .page .invitationPreview .previewTools button { color: #1d2529; }
+:global(html[data-marketing-theme="dark"]) .page .process li { background: var(--brand-raised); }
+:global(html[data-marketing-theme="dark"]) .page .actions > button { color: var(--brand-canvas); }
+:global(html[data-marketing-theme="dark"]) .page .surfaceLinks a[data-active] { color: #fff; }
+:global(html[data-marketing-theme="dark"]) .page :is(.surfaceLinks a:not([data-active]), .surfaceNav > div:first-child span) {
+  color: var(--brand-muted);
+}
+:global(html[data-marketing-theme="dark"]) .page :is(.heroPackagePicker button, .heroPackagePicker li, .qrChooser) {
+  border-color: var(--brand-border);
+  background: var(--brand-surface);
+}
+:global(html[data-marketing-theme="dark"]) .page .heroPackagePicker button[data-selected] {
+  border-color: var(--brand-accent);
+  background: var(--brand-raised);
+  box-shadow: 0 0 0 1px var(--brand-accent);
+}
+:global(html[data-marketing-theme="dark"]) .page .heroPackagePicker button[data-selected] i {
+  border-color: var(--brand-accent);
+}
+:global(html[data-marketing-theme="dark"]) .page .heroPackagePicker svg { color: var(--brand-accent-text); }
+:global(html[data-marketing-theme="dark"]) .page .personalizeButton {
+  color: var(--brand-canvas);
+  background: var(--brand-strong);
+}
+:global(html[data-marketing-theme="dark"]) .page .personalizeButton svg { color: inherit; }
+:global(html[data-marketing-theme="dark"]) .page :is(.physicalUnitPrice span, .physicalUnitPrice strong) {
+  color: var(--brand-accent-text);
+}
+:global(html[data-marketing-theme="dark"]) .page .physicalPurchasePanel label { color: var(--brand-ink); }
+:global(html[data-marketing-theme="dark"]) .page .invitationScreen { color-scheme: light; color: #1d2529; }
+
 .page[data-category="qr-wedding-paketleri"] {
   color: var(--brand-ink);
   background-color: var(--brand-canvas);

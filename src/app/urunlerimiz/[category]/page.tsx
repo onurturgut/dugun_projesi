@@ -10,10 +10,8 @@ import {
   physicalCatalogQuery,
   type PhysicalCatalogQuery,
 } from "@/lib/physical-catalog";
-import {
-  localPhysicalCatalog,
-  physicalPreviewAllowed,
-} from "@/lib/server/local-physical-catalog";
+import { physicalPreviewAllowed } from "@/lib/server/local-physical-catalog";
+import { storefrontPhysicalCatalog } from "@/lib/server/storefront-physical-catalog";
 import { notFound } from "next/navigation";
 import { ProductsCatalog } from "@/components/marketing/ProductsCatalog";
 import type { ProductCategory } from "@/lib/product-collections";
@@ -32,14 +30,14 @@ export function generateStaticParams() {
   return categories.map((category) => ({ category }));
 }
 
-async function LocalCatalogResults({ query }: { query: PhysicalCatalogQuery }) {
-  const result = await localPhysicalCatalog.list(query).catch(() => null);
+async function CatalogResults({ query, host }: { query: PhysicalCatalogQuery; host: string | null }) {
+  const result = await storefrontPhysicalCatalog(host).then((catalog) => catalog.list(query)).catch(() => null);
   return (
     <ProductsCatalog
       category="fiziksel-davetiyeler"
       preview={{
         total: result?.total ?? 0,
-        results: <PhysicalCatalogPreview query={query} result={result} />,
+        results: <PhysicalCatalogPreview query={query} result={result} local={physicalPreviewAllowed(host)} />,
       }}
     />
   );
@@ -54,20 +52,17 @@ export default async function ProductCategoryPage({
 }) {
   const { category } = await params;
   if (!categories.includes(category as ProductCategory)) notFound();
-  if (
-    process.env.NODE_ENV === "development" &&
-    category === "fiziksel-davetiyeler" &&
-    physicalPreviewAllowed((await headers()).get("host"))
-  ) {
+  if (category === "fiziksel-davetiyeler") {
+    const host = (await headers()).get("host");
     const values = await searchParams;
-    if (values.preview !== "0") {
+    if (!physicalPreviewAllowed(host) || values.preview !== "0") {
       const query = physicalCatalogQuery(values);
       return (
         <Suspense
           key={JSON.stringify(query)}
           fallback={<PhysicalCatalogSkeleton />}
         >
-          <LocalCatalogResults query={query} />
+          <CatalogResults query={query} host={host} />
         </Suspense>
       );
     }

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, Camera, ChevronLeft, ChevronRight, Clock3, Expand, Home, MapPin, MessageCircle, Navigation, Phone, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Building2, Camera, ChevronLeft, ChevronRight, Expand, Home, MapPin, MessageCircle, Navigation, Phone, X } from "lucide-react";
 import { SiGoogleforms } from "react-icons/si";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import type { PublicCatalogItem } from "@/lib/business-catalog";
 import { DEMO_BUSINESS_SLUG, demoBusiness, demoCatalog } from "@/lib/demo-business";
 import styles from "./business.module.css";
 import { LeadForm } from "./LeadForm";
+import { WorkingHours } from "./WorkingHours";
 
 const fallbackImage = "/marketing/shineqr-wedding-hero-composition.png";
 const money = (cents: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(cents / 100);
@@ -122,7 +123,7 @@ export function BusinessDetail({ slug }: { slug: string }) {
         <aside className={styles.contactSidebar}>
           <div className={styles.sidebarBusiness}><span className={styles.sidebarLogo}>{item.logo_url.startsWith("/") ? <Image src={item.logo_url} alt="" width={55} height={55} /> : <Building2 />}</span><div><h2>{item.name}</h2>{item.unverified ? <p>İşletme tarafından henüz doğrulanmadı</p> : <p><BadgeCheck size={16} /> ShineQR<br />Doğrulanmış İş Ortağı</p>}</div></div>
           <div className={styles.sidebarBlock}><h3>Bize Ulaşın</h3><p>{item.short_description}</p>{whatsappHref ? <a className={styles.sidebarWhatsapp} href={whatsappHref} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /><span>WhatsApp ile İletişim</span></a> : null}{item.phone ? <a href={`tel:${item.phone}`}><Phone size={18} /><span>Ara</span></a> : null}</div>
-          {item.working_hours ? <div className={styles.sidebarBlock}><h3><Clock3 size={20} /> Çalışma Saatleri</h3>{isDemo ? <dl><div><dt>Pzt – Cuma</dt><dd>09:00 – 19:00</dd></div><div><dt>Cumartesi</dt><dd>09:00 – 18:00</dd></div><div><dt>Pazar</dt><dd>Kapalı</dd></div></dl> : <p>{item.working_hours}</p>}</div> : null}
+          <WorkingHours value={item.working_hours} isDemo={isDemo} />
           {socialLinks.length ? <div className={styles.sidebarBlock}><h3>Bizi Takip Edin</h3><div className={styles.socialLinks}>{socialLinks.map((social) => <a key={social.key} className={styles[social.key]} href={social.href || undefined} target="_blank" rel="noopener noreferrer" aria-label={`${item.name} ${social.label} sayfasını aç`}><Image src={social.icon} alt="" width={24} height={24} /><span>{social.label}</span><ChevronRight size={17} /></a>)}</div></div> : null}
           {item.address ? <div className={styles.sidebarBlock}><h3><MapPin size={20} /> Konum</h3><p>{item.address}</p>{directionsHref ? <a className={styles.directions} href={directionsHref} target="_blank" rel="noopener noreferrer"><Navigation size={17} /><span>Yol Tarifi Al</span></a> : null}</div> : null}
         </aside>

@@ -1,11 +1,15 @@
 import "server-only";
 import { resolveInvitationTheme } from "@/components/invitation/engine/themes";
+import { findPublicWedding } from "./public-wedding";
+import { isInvitationOnly } from "../invitation-url";
+import { ensureInvitationImage, invitationImageResponse, invitationShare, publicInvitationImage } from "./invitation-share";
+import { contactInput, type ContactMessage } from "../contact-message";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { invitationContentInput } from "./invitation-content-input";
 import { claimAction, claimCode, manageClaim, previewClaim, reserveClaim } from "./business-claim";
-import type { CustomerInvitationDraft } from "@/lib/digital-invitation";
+import { invitationEditorSections, type CustomerInvitationDraft } from "@/lib/digital-invitation";
 import { DIGITAL_INVITATION_PRICE_CENTS } from "@/lib/product-collections";
 import { isDigitalMemoryOrder, pendingCheckoutTransfer, pendingOnlinePayment } from "@/lib/checkout-order";
 import { ensureDigitalMemoryOrganization } from "./digital-memory-organization";
@@ -133,6 +137,7 @@ import {
   defaultDigitalInvitationContent,
   digitalInvitationAccessEnabled,
   invitationGalleryBelongsToWedding,
+  invitationSnapshot,
   priceSnapshotIncludesDigitalInvitation,
 } from "@/lib/digital-invitation";
 import { audit } from "./audit";
@@ -177,7 +182,7 @@ import { sendPasswordResetEmail } from "./email";
 import { createPaymentQuote } from "./payment-quote";
 import { LEGAL_DOCUMENT_VERSION } from "@/lib/legal-documents";
 import { physicalQuoteEstimate, physicalQuoteSelectionValid } from "@/lib/physical-catalog";
-import { localPhysicalCatalog, physicalPreviewAllowed } from "./local-physical-catalog";
+import { storefrontPhysicalCatalog } from "./storefront-physical-catalog";
 import {
   catalogs,
   productSlug,
@@ -658,21 +663,14 @@ async function linkCheckoutInvitation(
   return { id, created: true };
 }
 
+const invitationDetail = (event: Wedding) => event.digital_invitation
+  ? { ...event.digital_invitation, share: invitationShare(event)?.preview }
+  : null;
+
 const publishedDigitalInvitation = (w: Wedding) => {
   const invitation = w.digital_invitation;
   if (!invitation || invitation.status !== "published") return null;
-  const content = invitation.published_content ||
-    invitation.content || {
-      ...defaultDigitalInvitationContent,
-      bride_name: w.bride_name || defaultDigitalInvitationContent.bride_name,
-      groom_name: w.groom_name || defaultDigitalInvitationContent.groom_name,
-      event_type: w.event_type || defaultDigitalInvitationContent.event_type,
-      event_date: invitation.event_date,
-      event_time: invitation.event_time,
-      venue: invitation.venue,
-      map_url: invitation.map_url,
-      message: invitation.message,
-    };
+  const content = invitationSnapshot(w, true)!;
   return {
     template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
     status: invitation.status,
@@ -709,7 +707,10 @@ const publicEvent = (w: Wedding) => ({
   uploads_close_at: w.uploads_close_at,
   ...(digitalInvitationAccessEnabled(w) &&
   w.digital_invitation?.status === "published"
-    ? { digital_invitation: publishedDigitalInvitation(w) }
+    ? {
+        digital_invitation: publishedDigitalInvitation(w),
+        invitation_only: isInvitationOnly(w),
+      }
     : {}),
 });
 export async function handle(
@@ -726,6 +727,8 @@ export async function handle(
       method = req.method;
     if (route === "health/live" && (method === "GET" || method === "HEAD"))
       return json({ status: "ok", request_id: requestId });
+    if (path[0] === "invitation-share" && path.length === 3 && (method === "GET" || method === "HEAD"))
+      return await publicInvitationImage(path[1], path[2]);
     if (route === "health/ready" && (method === "GET" || method === "HEAD")) {
       await (await db()).command({ ping: 1 });
       return json({ status: "ready", request_id: requestId });
@@ -831,6 +834,43 @@ export async function handle(
     const database = await db(),
       weddings = database.collection<Wedding>("weddings"),
       media = database.collection<Media>("media");
+    if (route === "contact" && method === "POST") {
+      let raw: string;
+      try {
+        raw = await readUtf8BodyLimited(req, 24_000);
+      } catch (error) {
+        if (error instanceof RequestBodyTooLargeError)
+          throw new HttpError(413, "Mesajınız çok uzun.");
+        throw new HttpError(400, "Mesaj okunamadı.");
+      }
+      const { id, ...input } = contactInput.extend({ id: z.string().uuid() }).parse(JSON.parse(raw));
+      const messages = database.collection<ContactMessage & { _id: string; ip_key: string }>("contact_messages");
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") || "unknown";
+      const ip_key = hash(ip);
+      const since = new Date(Date.now() - 15 * 60_000).toISOString();
+      if (await messages.countDocuments({ ip_key, created_at: { $gt: since } }, { limit: 10 }) >= 10)
+        throw new HttpError(429, "Çok fazla mesaj gönderdiniz. 15 dakika sonra tekrar deneyin.");
+      const result = await messages.updateOne(
+        { _id: id },
+        { $setOnInsert: { id, ...input, ip_key, created_at: new Date().toISOString() } },
+        { upsert: true },
+      );
+      if (result.upsertedCount) await audit(req, "contact.received", null, { message_id: id });
+      return json({ ok: true }, result.upsertedCount ? 201 : 200);
+    }
+    if (route === "admin/messages" && method === "GET" && user) {
+      requirePlatform(user);
+      if (effectiveStaffRole(user) !== "platform_admin" || user.preview_read_only)
+        throw new HttpError(403, "Mesajları görüntülemek için yönetici yetkisi gerekli.");
+      const page = z.coerce.number().int().min(1).max(100_000).parse(req.nextUrl.searchParams.get("page") ?? 1);
+      const limit = 20;
+      const messages = database.collection<ContactMessage>("contact_messages");
+      const items = await messages.find({}, { projection: { _id: 0, ip_key: 0 } })
+        .sort({ created_at: -1, id: -1 }).skip((page - 1) * limit).limit(limit + 1).toArray();
+      await audit(req, "contact.messages_viewed", user, { page });
+      return json({ items: items.slice(0, limit), has_more: items.length > limit });
+    }
     if (path.length === 4 && path[0] === "admin" && path[1] === "partners" &&
         path[3] === "referral-code" && method === "PATCH" && user) {
       requirePlatform(user);
@@ -1363,11 +1403,10 @@ export async function handle(
       const exists = publicCatalogs[input.category].items.some(
         (item) => productSlug(item.name) === input.product_slug,
       );
-      const physicalPreview =
+      const physicalProduct =
         input.category === "fiziksel-davetiyeler" &&
-        physicalPreviewAllowed(req.headers.get("host")) &&
-        (await localPhysicalCatalog.find(input.product_slug));
-      if (!exists && !physicalPreview) throw new HttpError(404, "Ürün bulunamadı.");
+        (await (await storefrontPhysicalCatalog(req.headers.get("host"))).find(input.product_slug));
+      if (!exists && !physicalProduct) throw new HttpError(404, "Ürün bulunamadı.");
       const productKey = `${input.category}:${input.product_slug}`;
       const favorites = database.collection<ProductFavorite & { _id: string }>("product_favorites");
       const key = { user_id: user.id, product_key: productKey };
@@ -1481,8 +1520,8 @@ export async function handle(
         const legacy = catalogs["fiziksel-davetiyeler"].items.find(
           (item) => item.collection === input.collection_id && item.collection === input.product_slug,
         );
-        const preview = !legacy && physicalPreviewAllowed(req.headers.get("host"))
-          ? await localPhysicalCatalog.find(input.product_slug)
+        const preview = !legacy
+          ? await (await storefrontPhysicalCatalog(req.headers.get("host"))).find(input.product_slug)
           : null;
         const catalogItem = legacy ?? (preview?.collection === input.collection_id
           ? { name: preview.name, image: preview.cover }
@@ -1685,7 +1724,8 @@ export async function handle(
       }>("customer_invitation_drafts");
       const projection = { _id: 0, user_id: 0, checkout_order_id: 0 };
       if (method === "GET") {
-        const items = await drafts.find({ user_id: user.id }, { projection })
+        const id = z.string().uuid().nullable().parse(req.nextUrl.searchParams.get("id"));
+        const items = await drafts.find({ user_id: user.id, ...(id ? { id } : {}) }, { projection })
           .sort({ updated_at: -1 }).limit(100).toArray();
         const orders = await database.collection<CheckoutOrder>("checkout_orders")
           .find({ user_id: user.id, invitation_draft_id: { $in: items.map((draft) => draft.id) } })
@@ -1708,19 +1748,32 @@ export async function handle(
           gallery_images: z.array(z.never()).max(0).optional(),
           venue_image: z.literal("").optional(),
         });
-        const input = z.object({ id: z.string().uuid(), content: draftInput })
+        const input = z.object({
+          id: z.string().uuid(),
+          content: draftInput,
+          section: z.enum(invitationEditorSections).optional(),
+          expected_updated_at: z.string().datetime().optional(),
+        })
           .strict().parse(await req.json());
         const draft: CustomerInvitationDraft = {
           id: input.id,
           content: { ...defaultDigitalInvitationContent, ...input.content },
+          ...(input.section ? { section: input.section } : {}),
           updated_at: new Date().toISOString(),
         };
         try {
-          await drafts.updateOne(
-            { _id: input.id, user_id: user.id },
+          const result = await drafts.updateOne(
+            {
+              _id: input.id,
+              user_id: user.id,
+              checkout_order_id: { $exists: false },
+              ...(input.expected_updated_at ? { updated_at: input.expected_updated_at } : {}),
+            },
             { $set: draft, $setOnInsert: { user_id: user.id } },
-            { upsert: true },
+            { upsert: !input.expected_updated_at },
           );
+          if (!result.matchedCount && !result.upsertedCount)
+            throw new HttpError(409, "Taslak güncellenmiş veya siparişe bağlanmış. Taslaklarım’dan tekrar açın.");
         } catch (error) {
           if (error instanceof MongoServerError && error.code === 11000)
             throw new HttpError(409, "Taslak kaydedilemedi.");
@@ -2702,10 +2755,7 @@ export async function handle(
       path[1] === "slug" &&
       method === "GET"
     ) {
-      const w = await weddings.findOne({
-        slug: path[2],
-        lifecycle_status: { $nin: ["draft", "archived"] },
-      });
+      const w = await findPublicWedding(path[2]);
       if (!w) throw new HttpError(404, "Organizasyon bulunamadı.");
       return json(publicEvent(w));
     }
@@ -10953,12 +11003,33 @@ export async function handle(
       if (path.length >= 4 && path[3] === "digital-invitation") {
         const invitationEntitled = digitalInvitationAccessEnabled(event);
         if (path.length === 4 && method === "GET")
-          return json(event.digital_invitation || null);
+          return json(invitationDetail(event));
         if (!invitationEntitled)
           throw new HttpError(
             403,
             "Dijital davetiye yalnızca Premium v2 paket hakkıyla kullanılabilir.",
           );
+        if (path.length === 5 && path[4] === "share") {
+          requirePermission(user, "organization.update");
+          const share = invitationShare(event);
+          if (!share) throw new HttpError(409, "Önce davetiye taslağını kaydedin.");
+          if (method === "GET") return invitationImageResponse(share);
+          if (method === "POST") {
+            await ensureInvitationImage(share, true).catch(() => {
+              throw new HttpError(503, "Paylaşım görseli oluşturulamadı. Lütfen tekrar deneyin.");
+            });
+            if (!share.preview.published) return json(invitationDetail(event));
+            const updated = await weddings.findOneAndUpdate({
+              id, ...weddingScope(user),
+              "digital_invitation.status": "published",
+              "digital_invitation.published_at": event.digital_invitation?.published_at,
+              "digital_invitation.share_revision": event.digital_invitation?.share_revision ?? null,
+            }, { $set: { "digital_invitation.share_revision": randomUUID() } }, { returnDocument: "after" });
+            if (!updated) throw new HttpError(409, "Davetiye değişti. Sayfayı yenileyin.");
+            await audit(req, "digital_invitation.share_regenerated", user, { wedding_id: id });
+            return json(invitationDetail(updated));
+          }
+        }
         if (path.length === 5 && path[4] === "gallery" && method === "POST") {
           requirePermission(user, "organization.update");
           const { image_url } = z
@@ -11023,37 +11094,15 @@ export async function handle(
             ...event.digital_invitation?.content,
             ...input,
           };
-          const legacyPublishedContent =
-            event.digital_invitation?.status === "published" &&
-            !event.digital_invitation.published_content
-              ? event.digital_invitation.content || {
-                  ...defaultDigitalInvitationContent,
-                  bride_name:
-                    event.bride_name ||
-                    defaultDigitalInvitationContent.bride_name,
-                  groom_name:
-                    event.groom_name ||
-                    defaultDigitalInvitationContent.groom_name,
-                  event_type:
-                    event.event_type ||
-                    defaultDigitalInvitationContent.event_type,
-                  event_date: event.digital_invitation.event_date,
-                  event_time: event.digital_invitation.event_time,
-                  venue: event.digital_invitation.venue,
-                  map_url: event.digital_invitation.map_url,
-                  message: event.digital_invitation.message,
-                }
-              : null;
-          const publishedContent =
-            event.digital_invitation?.published_content ||
-            legacyPublishedContent ||
-            null;
+          const publishedContent = event.digital_invitation?.status === "published"
+            ? invitationSnapshot(event, true) : null;
           const invitation: NonNullable<Wedding["digital_invitation"]> = {
             template_version: resolveInvitationTheme(content.theme_id)?.version ?? 1,
             status: publishedContent ? "published" : "draft",
             theme_id: content.theme_id,
             content,
             published_content: publishedContent,
+            ...(event.digital_invitation?.share_revision ? { share_revision: event.digital_invitation.share_revision } : {}),
             has_unpublished_changes: Boolean(publishedContent),
             event_date: content.event_date,
             event_time: content.event_time,
@@ -11071,6 +11120,7 @@ export async function handle(
               ...weddingScope(user),
               "digital_invitation.updated_at": event.digital_invitation?.updated_at ?? null,
               "digital_invitation.published_at": event.digital_invitation?.published_at ?? null,
+              "digital_invitation.share_revision": event.digital_invitation?.share_revision ?? null,
             },
             { $set: { digital_invitation: invitation } },
           );
@@ -11079,7 +11129,7 @@ export async function handle(
             wedding_id: id,
             template_version: invitation.template_version,
           });
-          return json(invitation);
+          return json(invitationDetail({ ...event, digital_invitation: invitation }));
         }
         if (path.length === 5 && path[4] === "publish" && method === "POST") {
           requirePermission(user, "organization.update");
@@ -11099,24 +11149,7 @@ export async function handle(
             {
               $set: {
                 "digital_invitation.status": "published",
-                "digital_invitation.published_content": event.digital_invitation
-                  .content || {
-                  ...defaultDigitalInvitationContent,
-                  bride_name:
-                    event.bride_name ||
-                    defaultDigitalInvitationContent.bride_name,
-                  groom_name:
-                    event.groom_name ||
-                    defaultDigitalInvitationContent.groom_name,
-                  event_type:
-                    event.event_type ||
-                    defaultDigitalInvitationContent.event_type,
-                  event_date: event.digital_invitation.event_date,
-                  event_time: event.digital_invitation.event_time,
-                  venue: event.digital_invitation.venue,
-                  map_url: event.digital_invitation.map_url,
-                  message: event.digital_invitation.message,
-                },
+                "digital_invitation.published_content": invitationSnapshot(event, false),
                 "digital_invitation.has_unpublished_changes": false,
                 "digital_invitation.published_at": now,
                 "digital_invitation.published_by": user.id,
@@ -11133,7 +11166,11 @@ export async function handle(
             wedding_id: id,
             template_version: event.digital_invitation.template_version,
           });
-          return json(published.digital_invitation);
+          const share = invitationShare(published);
+          if (share) await ensureInvitationImage(share).catch(() => {
+            console.warn("Invitation share rendering unavailable", { wedding_id: id });
+          });
+          return json(invitationDetail(published));
         }
       }
       if (

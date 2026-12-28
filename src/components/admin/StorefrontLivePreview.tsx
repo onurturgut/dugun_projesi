@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { BadgeCheck, Building2, Camera, ChevronRight, Clock3, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
+import { BadgeCheck, Building2, Camera, ChevronRight, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
 import { AiFillTikTok } from "react-icons/ai";
 import { FaFacebook } from "react-icons/fa";
 import { RiInstagramFill } from "react-icons/ri";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { BUSINESS_TYPE_LABELS } from "@/lib/business-directory";
 import type { BusinessCatalogItem, BusinessStorefront, BusinessType, PartnerSettings } from "@/lib/models";
 import businessStyles from "../business/business.module.css";
+import { WorkingHours } from "../business/WorkingHours";
 
 const fallbackImage = "/marketing/shineqr-wedding-hero-composition.png";
 
@@ -80,7 +81,7 @@ export function StorefrontLivePreview({ storefront, partner, profile, businessTy
                 <aside className={businessStyles.contactSidebar}>
                   <div className={businessStyles.sidebarBusiness}><span className={businessStyles.sidebarLogo}>{partner.logo_url ? <Image src={partner.logo_url} alt="" width={55} height={55} unoptimized /> : <Building2 />}</span><div><h2>{name}</h2><p><BadgeCheck size={16} /> ShineQR<br />Doğrulanmış İş Ortağı</p></div></div>
                   <div className={businessStyles.sidebarBlock}><h3>Bize Ulaşın</h3><p>{storefront.short_description || "Kısa mağaza açıklamanız burada görünecek."}</p>{storefront.whatsapp_phone ? <a href="#preview" onClick={(event) => event.preventDefault()} className={businessStyles.sidebarWhatsapp}><MessageCircle size={18} /> WhatsApp ile İletişim</a> : null}{storefront.show_phone ? <a href="#preview" onClick={(event) => event.preventDefault()}><Phone size={18} /> Ara</a> : null}</div>
-                  {profile.working_hours ? <div className={businessStyles.sidebarBlock}><h3><Clock3 size={20} /> Çalışma Saatleri</h3><p>{profile.working_hours}</p></div> : null}
+                  <WorkingHours value={profile.working_hours} />
                   {socialLinks.length ? <div className={businessStyles.sidebarBlock}><h3>Bizi Takip Edin</h3><div className={businessStyles.socialLinks}>{socialLinks.map(({ href, label, icon: Icon }) => <a href="#preview" onClick={(event) => event.preventDefault()} key={href}><Icon size={20} /> {label}<ChevronRight size={17} /></a>)}</div></div> : null}
                   {address ? <div className={businessStyles.sidebarBlock}><h3><MapPin size={20} /> Konum</h3><p>{address}</p><a href="#preview" onClick={(event) => event.preventDefault()} className={businessStyles.directions}><Navigation size={17} /> Yol Tarifi Al</a></div> : null}
                 </aside>

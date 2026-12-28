@@ -60,10 +60,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html
       lang="tr"
       data-auth-theme="light"
+      data-marketing-theme="light"
       className={`${manrope.variable} ${cormorant.variable}`}
       suppressHydrationWarning
     >
       <body>
+        <Script id="shineqr-marketing-theme" strategy="beforeInteractive">
+          {`try { if (localStorage.getItem("shineqr-marketing-theme") === "dark") document.documentElement.dataset.marketingTheme = "dark"; } catch {}`}
+        </Script>
         <Script id="shineqr-auth-theme" strategy="beforeInteractive">
           {authThemeScript}
         </Script>

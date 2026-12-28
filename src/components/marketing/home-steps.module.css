@@ -4,7 +4,6 @@
   align-items: center;
   gap: clamp(36px, 7vw, 112px);
   padding: clamp(55px, 7vw, 104px) max(5vw, calc((100vw - 1140px) / 2));
-  background: #fff;
   scroll-margin-top: 64px;
 }
 .content h2 {
@@ -67,7 +66,6 @@
   overflow: hidden;
   border-radius: 18px;
   aspect-ratio: 5 / 6;
-  background: #eeeae4;
 }
 .mobileVisual { display: none; }
 .mobileVisual img { object-fit: cover; }
@@ -75,6 +73,12 @@
 .visual img { object-fit: cover; opacity: 0; transform: scale(1.07); }
 .visual img[aria-hidden="false"] { opacity: 1; transform: scale(1); }
 .content button:focus-visible { outline: 2px solid #80632f; outline-offset: 3px; }
+:global(html[data-marketing-theme="dark"]) .content li { border-color: var(--brand-border); }
+:global(html[data-marketing-theme="dark"]) .content :is(button, small) { color: var(--brand-muted); }
+:global(html[data-marketing-theme="dark"]) .content button[aria-pressed="true"] { color: var(--brand-ink); }
+:global(html[data-marketing-theme="dark"]) .content :is(button > span:first-child, .action, .label) {
+  color: var(--brand-accent-text);
+}
 @media (prefers-reduced-motion: no-preference) {
   .visual img { transition: opacity .5s ease, transform .85s ease; }
   .content button { transition: padding .35s ease, color .35s ease; }

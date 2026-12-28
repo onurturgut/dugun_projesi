@@ -44,6 +44,7 @@ import { VideoPreview } from "@/components/admin/VideoPreview";
 import { Notice } from "@/components/admin/Fields";
 import { formatBytes } from "@/lib/config";
 import { uploadsOpen } from "@/lib/policy";
+import { guestPageSlug } from "@/lib/invitation-url";
 import {
   GIB,
   packageStorageLimit,
@@ -1006,7 +1007,7 @@ export default function EventDetail() {
           )}
           {section === "share" && !isPhotographer && (
             <div className="admin-panels">
-              <QrPanel slug={w.slug} active={w.lifecycle_status !== "draft"} />
+              <QrPanel slug={guestPageSlug(w)} active={w.lifecycle_status !== "draft"} />
               <div className="admin-panel">
                 <h2>Anılara bir davet</h2>
                 <p className="admin-hint">
@@ -1019,7 +1020,7 @@ export default function EventDetail() {
                   sahibi ve yetkili ShineQR yöneticisi görebilir.
                 </p>
                 {w.lifecycle_status !== "draft" ? (
-                  <Link className="admin-button" href={`/wedding/${w.slug}`}>
+                  <Link className="admin-button" href={`/wedding/${guestPageSlug(w)}`}>
                     Misafir sayfasını aç
                   </Link>
                 ) : null}
