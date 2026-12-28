@@ -15,11 +15,13 @@ import styles from "./physical-catalog.module.css";
 export function PhysicalCatalogPreview({
   query,
   result,
+  local,
 }: {
+  local: boolean;
   query: PhysicalCatalogQuery;
   result: PhysicalCatalogPage | null;
 }) {
-  const favorites = useProductFavorites({ preview: true });
+  const favorites = useProductFavorites({ preview: local });
 
   function href(
     page: number,
@@ -68,7 +70,7 @@ export function PhysicalCatalogPreview({
       </form>
       {!result ? (
         <p role="alert" className={styles.notice}>
-          Yerel katalog yüklenemedi.
+          Davetiye kataloğu yüklenemedi.
         </p>
       ) : (
         <>

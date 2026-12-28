@@ -1,5 +1,7 @@
 import "server-only";
 import type { Collection, Filter } from "mongodb";
+import { db } from "./db";
+import { physicalCatalogCollection } from "@/lib/physical-catalog-storage";
 import {
   physicalCatalogPageInfo,
   physicalPageSize,
@@ -25,14 +27,18 @@ const cardProjection = {
   saleVatIncluded: 1,
 } as const;
 
-const published = { status: "published", salePriceCents: { $gt: 0 } } as const;
+export const publishedPhysicalFilter = { status: "published", salePriceCents: { $gt: 0 }, saleVatIncluded: true } as const;
+
+export async function publishedPhysicalCatalog() {
+  return mongoPhysicalCatalog((await db()).collection<PhysicalCatalogProduct>(physicalCatalogCollection));
+}
 
 export function mongoPhysicalCatalog(
   products: Collection<PhysicalCatalogProduct>,
 ): PhysicalCatalogRepository {
   return {
     async list(query) {
-      const filter: Filter<PhysicalCatalogProduct> = { ...published };
+      const filter: Filter<PhysicalCatalogProduct> = { ...publishedPhysicalFilter };
       if (query.category) filter.collection = query.category;
       if (query.code && !/^\d+$/.test(query.code)) {
         return { ...physicalCatalogPageInfo(0, query.page), items: [] };
@@ -52,7 +58,7 @@ export function mongoPhysicalCatalog(
     },
     find(slug) {
       return products.findOne(
-        { ...published, slug },
+        { ...publishedPhysicalFilter, slug },
         {
           projection: {
             ...cardProjection,

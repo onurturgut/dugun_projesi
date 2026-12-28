@@ -218,10 +218,12 @@ export function ProductDetail({
   category,
   item,
   physicalProduct,
+  localPreview = false,
 }: {
   category: ProductCategory;
   item: CatalogItem;
   physicalProduct?: PhysicalPurchaseProduct;
+  localPreview?: boolean;
 }) {
   const galleryDialog = useRef<HTMLDialogElement>(null);
   const invitationTheme = category === "dijital-davetiyeler"
@@ -234,7 +236,7 @@ export function ProductDetail({
   const unitPriceCents = physicalProduct
     ? physicalProduct.salePriceCents
     : (item.unitPriceCents ?? PHYSICAL_INVITATION_UNIT_PRICE_CENTS);
-  const favorites = useProductFavorites({ preview: Boolean(physicalProduct) });
+  const favorites = useProductFavorites({ preview: localPreview });
   const favoriteSlug = physicalProduct?.slug ?? productSlug(item.name);
   const favorite = favorites.has(category, favoriteSlug);
   const digitalMemoryGallery = [

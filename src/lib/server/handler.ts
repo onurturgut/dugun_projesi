@@ -177,7 +177,7 @@ import { sendPasswordResetEmail } from "./email";
 import { createPaymentQuote } from "./payment-quote";
 import { LEGAL_DOCUMENT_VERSION } from "@/lib/legal-documents";
 import { physicalQuoteEstimate, physicalQuoteSelectionValid } from "@/lib/physical-catalog";
-import { localPhysicalCatalog, physicalPreviewAllowed } from "./local-physical-catalog";
+import { storefrontPhysicalCatalog } from "./storefront-physical-catalog";
 import {
   catalogs,
   productSlug,
@@ -1363,11 +1363,10 @@ export async function handle(
       const exists = publicCatalogs[input.category].items.some(
         (item) => productSlug(item.name) === input.product_slug,
       );
-      const physicalPreview =
+      const physicalProduct =
         input.category === "fiziksel-davetiyeler" &&
-        physicalPreviewAllowed(req.headers.get("host")) &&
-        (await localPhysicalCatalog.find(input.product_slug));
-      if (!exists && !physicalPreview) throw new HttpError(404, "Ürün bulunamadı.");
+        (await (await storefrontPhysicalCatalog(req.headers.get("host"))).find(input.product_slug));
+      if (!exists && !physicalProduct) throw new HttpError(404, "Ürün bulunamadı.");
       const productKey = `${input.category}:${input.product_slug}`;
       const favorites = database.collection<ProductFavorite & { _id: string }>("product_favorites");
       const key = { user_id: user.id, product_key: productKey };
@@ -1481,8 +1480,8 @@ export async function handle(
         const legacy = catalogs["fiziksel-davetiyeler"].items.find(
           (item) => item.collection === input.collection_id && item.collection === input.product_slug,
         );
-        const preview = !legacy && physicalPreviewAllowed(req.headers.get("host"))
-          ? await localPhysicalCatalog.find(input.product_slug)
+        const preview = !legacy
+          ? await (await storefrontPhysicalCatalog(req.headers.get("host"))).find(input.product_slug)
           : null;
         const catalogItem = legacy ?? (preview?.collection === input.collection_id
           ? { name: preview.name, image: preview.cover }
